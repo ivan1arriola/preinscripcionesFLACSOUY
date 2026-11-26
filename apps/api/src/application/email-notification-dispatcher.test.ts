@@ -13,7 +13,6 @@ import {
   loadEmailConfig,
   SETTING_EMAIL_NOTIFICATIONS_ENABLED,
   SETTING_EMAIL_PROVIDER,
-  SETTING_SES_AWS_ACCESS_KEY_ID,
   SETTING_SMTP_HOST,
 } from '../infrastructure/email/email-config.js';
 import { MemorySystemSettingsRepository } from '../infrastructure/fixtures/memory-system-settings-repository.js';
@@ -61,7 +60,7 @@ describe('EmailNotificationDispatcher', () => {
       label: 'sólo existe una configuración SES heredada',
       configure: async (settings: EncryptedSettingsService) => {
         await settings.setEncryptedSetting(SETTING_EMAIL_PROVIDER, 'ses');
-        await settings.setEncryptedSetting(SETTING_SES_AWS_ACCESS_KEY_ID, 'legacy-access-key');
+        await settings.setEncryptedSetting('ses_aws_access_key_id', 'legacy-access-key');
       },
     },
   ])('does not claim or modify pending jobs when $label', async ({ configure }) => {

@@ -24,15 +24,6 @@ const SMTP_CONNECTION_SETTING_KEYS = new Set([
   SETTING_SMTP_PASSWORD,
 ]);
 
-// Legacy exports remain until the runtime and admin routes migrate in later tasks.
-export const SETTING_SES_AWS_ACCESS_KEY_ID = 'ses_aws_access_key_id';
-export const SETTING_SES_AWS_SECRET_ACCESS_KEY = 'ses_aws_secret_access_key';
-export const SETTING_SES_AWS_SESSION_TOKEN = 'ses_aws_session_token';
-export const SETTING_SES_REGION = 'ses_region';
-export const SETTING_SES_FROM_EMAIL = 'ses_from_email';
-export const SETTING_SES_REPLY_TO_EMAIL = 'ses_reply_to_email';
-export const SETTING_SES_CONFIGURATION_SET = 'ses_configuration_set';
-
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function parseMasterEmails(raw: string | null | undefined): string[] {
@@ -93,16 +84,6 @@ export function isValidEmailOrMasked(value: string): boolean {
 export function maskString(str: string): string {
   if (str.length <= 4) return '****';
   return `${str.slice(0, 2)}****${str.slice(-2)}`;
-}
-
-export interface SesCredentialsConfig {
-  accessKeyId: string;
-  secretAccessKey: string;
-  sessionToken?: string;
-  region: string;
-  fromEmail: string;
-  replyToEmail?: string;
-  configurationSet?: string;
 }
 
 export type SmtpSecurity = 'starttls' | 'tls';

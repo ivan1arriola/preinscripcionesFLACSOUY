@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely';
 
 const SMTP_DEFAULT_SETTINGS = [
   ['email_provider', 'smtp', 'Proveedor de correo activo'],
-  ['smtp_host', 'email-smtp.us-east-1.amazonaws.com', 'Servidor SMTP'],
+  ['smtp_host', '', 'Servidor SMTP'],
   ['smtp_port', '587', 'Puerto SMTP'],
   ['smtp_security', 'starttls', 'Seguridad SMTP'],
   ['smtp_username', '', 'Usuario SMTP'],

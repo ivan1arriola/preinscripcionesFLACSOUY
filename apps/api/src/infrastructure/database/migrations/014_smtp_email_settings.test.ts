@@ -45,6 +45,13 @@ integrationDescribe('014_smtp_email_settings migration', () => {
 
   it('seeds non-secret SMTP defaults idempotently without changing legacy SES values', async () => {
     await runMigrations(db!);
+    const initialRows = await db!
+      .selectFrom('system_settings')
+      .select(['key', 'value'])
+      .execute();
+    const initialSettings = Object.fromEntries(initialRows.map((row) => [row.key, row.value]));
+    expect(initialSettings.smtp_host).toBe('');
+
     await db!
       .insertInto('system_settings')
       .values([
