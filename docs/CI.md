@@ -38,7 +38,7 @@ El repositorio no tiene habilitado GitHub Dependency Graph, por lo que no se usa
 
 La línea base se generó el 2026-11-30 y contiene 22 pares GHSA/paquete conocidos: 1 hallazgo bajo, 12 moderados, 7 altos y 2 críticos. Esos hallazgos históricos siguen visibles en el artefacto `pnpm-audit.json` y no bloquean por sí solos mientras E2 sanea la deuda.
 
-**Bloqueo activo:** cualquier advisory nuevo de severidad moderada, alta o crítica que no esté en la línea base hace fallar `Seguridad e higiene`. La comparación usa GHSA + nombre de paquete, no solo el identificador, para evitar que una vulnerabilidad conocida en un paquete silencie la misma alerta en otro.
+**Bloqueo activo:** cualquier advisory nuevo de severidad moderada, alta o crítica que no esté en la línea base, o cualquier escalada de severidad de un advisory conocido, hace fallar `Seguridad e higiene`. La comparación usa GHSA + nombre de paquete, no solo el identificador, para evitar que una vulnerabilidad conocida en un paquete silencie la misma alerta en otro.
 
 La línea base es una lista de excepciones, no una lista blanca permanente. Cuando se corrige un advisory, debe eliminarse de la línea base. Solo se agregan excepciones nuevas con revisión, justificación y registro en el plan/bitácora. Los hallazgos bajos nuevos quedan visibles en el informe, pero no bloquean.
 
@@ -63,6 +63,8 @@ Los nombres de checks deben seleccionarse después de que esta versión del CI h
 pnpm install --frozen-lockfile
 pnpm ci:policy:test
 pnpm ci:policy
+pnpm audit --json > pnpm-audit.json || true
+node scripts/ci/check-dependency-audit.mjs pnpm-audit.json
 ```
 
 El control incremental usa `BASE_SHA` cuando está disponible; en CI se entrega el SHA base del PR o el SHA anterior del push.
