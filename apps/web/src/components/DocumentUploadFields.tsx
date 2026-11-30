@@ -32,11 +32,12 @@ export const DocumentUploadFields: React.FC<DocumentUploadFieldsProps> = ({
   onRemoveToken,
 }) => {
 
+  const [deferErrors, setDeferErrors] = React.useState<Record<string, string>>({});
+  const [removingDeferred, setRemovingDeferred] = React.useState<string[]>([]);
+
   if (documents.length === 0) return null;
 
   const progress = getDocumentProgress(documents, files);
-  const [deferErrors, setDeferErrors] = React.useState<Record<string, string>>({});
-  const [removingDeferred, setRemovingDeferred] = React.useState<string[]>([]);
 
   const handleRemoveFile = async (file: SubmissionFileToken) => {
     await apiClient.removeUpload(file.token);
