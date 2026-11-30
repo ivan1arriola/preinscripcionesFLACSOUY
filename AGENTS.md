@@ -17,6 +17,8 @@ Registro de entregas y estado actual: [`docs/plans/bitacora.md`](docs/plans/bita
 - `pnpm test:coverage`: ejecuta Vitest con cobertura V8 y candado mínimo.
 - `pnpm build`: compila `contracts`, `api` y `web`.
 - `pnpm e2e`: corre Playwright (con `WEB_URL` apunta a un stack ya levantado sin lanzar servidores de desarrollo).
+- `pnpm ci:policy:test`: prueba las reglas automáticas de integridad de tests y antipatrones.
+- `pnpm ci:policy`: aplica las guardas AST de tests y antipatrones del diff (usar `BASE_SHA` para indicar la base del PR).
 - `docker compose config --quiet` / `docker compose --env-file .env.production.example -f deploy/docker-compose.production.yml config --quiet`: valida sintaxis y variables requeridas de Compose.
 - En producción **no existe `tsx`** (es `devDependency`): todo script operativo corre con `docker compose run --rm api node apps/api/dist/...`.
 

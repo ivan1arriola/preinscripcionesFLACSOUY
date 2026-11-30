@@ -65,9 +65,9 @@ if [[ "$mode" == deploy ]]; then
     .status == \"completed\" and .conclusion == \"success\" and
     ([.jobs[] | select(.status == \"completed\" and .conclusion == \"success\") | .name] as \$passed |
       [\"Verificar y cobertura\", \"Compilar e imágenes Docker\", \"Migraciones (aditivas e idempotentes)\",
-       \"Docker Compose config\", \"Playwright E2E sobre imágenes Docker\", \"Seguridad e higiene\"] - \$passed == [])
-  ")"
-  [[ "$verified" == true ]] || fail "La CI $run_id de $sha debe tener las seis puertas de E1 en verde."
+       \"Docker Compose config\", \"Playwright E2E sobre imágenes Docker\", \"Políticas de calidad y workflows\",
+       \"CodeQL\", \"Seguridad e higiene\"] - \$passed == [])
+  [[ "$verified" == true ]] || fail "La CI $run_id de $sha debe tener las ocho puertas de CI en verde."
   echo "SHA validado: $sha (CI $run_id)."
 elif [[ "$ref" != HEAD ]]; then
   fail "--rollback usa la release registrada en last-deploy."

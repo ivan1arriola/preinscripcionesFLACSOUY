@@ -110,7 +110,7 @@ scripts/deploy-production.sh --sha "$(git rev-parse HEAD)"
 El script:
 
 1. Exige un árbol de trabajo limpio y GitHub CLI autenticado (`gh auth login`). Actualiza `origin/main` y comprueba que contiene el SHA.
-2. Exige los seis jobs exitosos en la ejecución más reciente de `ci.yml` para el *push* de ese SHA a `main`.
+2. Exige los ocho jobs exitosos en la ejecución más reciente de `ci.yml` para el *push* de ese SHA a `main`: typecheck/cobertura, build de imágenes y escaneo Trivy, migraciones, Compose, E2E, políticas/actionlint, CodeQL y seguridad/higiene.
 3. Transfiere el árbol del commit a `/opt/flacso/preinscripcionesFLACSOUY/releases/<sha>` y conserva las releases existentes.
 4. Respalda la configuración y, cuando ya existe, la base de datos del stack de preinscripciones.
 5. Construye las imágenes y levanta Compose. Comprueba la web, `/api/health`, `/api/health/catalog` y `GET /api/targets` a través del puerto local. Una indisponibilidad temporal de WordPress se registra como aviso si el listado de ofertas sigue respondiendo.

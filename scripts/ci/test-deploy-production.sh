@@ -71,7 +71,7 @@ case "$1 $2" in
     event=push
     status=completed
     conclusion=success
-    jobs='["Verificar y cobertura","Compilar e imágenes Docker","Migraciones (aditivas e idempotentes)","Docker Compose config","Playwright E2E sobre imágenes Docker","Seguridad e higiene"]'
+    jobs='["Verificar y cobertura","Compilar e imágenes Docker","Migraciones (aditivas e idempotentes)","Docker Compose config","Playwright E2E sobre imágenes Docker","Políticas de calidad y workflows","CodeQL","Seguridad e higiene"]'
     case "$TEST_RESULT" in
       old-ci) jobs='["Typecheck, tests y compose"]' ;;
       failed) conclusion=failure ;;

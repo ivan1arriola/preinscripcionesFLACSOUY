@@ -4,9 +4,9 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -17,7 +17,8 @@ jobs:
     name: Verificar y cobertura
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:16
@@ -32,81 +33,106 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
-
     env:
-      # Activa las suites de integración con PostgreSQL 16 y el candado de cobertura.
       PREINSCRIPTIONS_TEST_DATABASE_URL: postgres://test:test@localhost:5432/preinscripciones_test
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.14.0
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-
+          package-manager-cache: false
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
-
       - name: Compilar contratos
         run: pnpm --filter @flacso/contracts build
-
       - name: Typecheck
         run: pnpm typecheck
-
       - name: Tests y cobertura (candado mínimo)
         run: pnpm test:coverage
-
       - name: Guardar resumen de cobertura
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: coverage-summary
           if-no-files-found: warn
           path: |
             apps/api/coverage/coverage-summary.json
             apps/web/coverage/coverage-summary.json
+          retention-days: 14
 
   build:
     name: Compilar e imágenes Docker
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.14.0
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-
+          package-manager-cache: false
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
-
       - name: Compilar monorepo
         run: pnpm build
-
       - name: Verificar dist/ de API sin tests
         run: |
           if find apps/api/dist -type f \( -name '*.test.js' -o -name '*.spec.js' \) | grep -q .; then
             echo "Se encontraron archivos de prueba compilados dentro de apps/api/dist/" >&2
             exit 1
           fi
-
       - name: Construir imagen Docker de API
         run: docker build -f apps/api/Dockerfile -t preinscripciones-api:ci .
-
       - name: Construir imagen Docker de Web
         run: docker build -f apps/web/Dockerfile -t preinscripciones-web:ci .
-
+      # E2 mantiene vulnerabilidades conocidas: se publica el inventario sin convertir deuda previa en bloqueo accidental.
+      - name: Escanear imagen API (vulnerabilidades, secretos y configuración)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: preinscripciones-api:ci
+          version: v0.76.2
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+          format: json
+          output: trivy-api.json
+          timeout: 10m
+      - name: Escanear imagen Web (vulnerabilidades, secretos y configuración)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: preinscripciones-web:ci
+          version: v0.76.2
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+          format: json
+          output: trivy-web.json
+          timeout: 10m
+      - name: Guardar informes de seguridad de imágenes
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: container-security-reports
+          path: |
+            trivy-api.json
+            trivy-web.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Verificar imagen de producción de API
         run: |
           docker run --rm --entrypoint sh preinscripciones-api:ci -c '
@@ -119,7 +145,8 @@ jobs:
     name: Migraciones (aditivas e idempotentes)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:16
@@ -134,32 +161,27 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
+          persist-credentials: false
       - name: Rechazar DROP/RENAME en migraciones nuevas
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci/check-migrations.mjs
-
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.14.0
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-
+          package-manager-cache: false
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
-
       - name: Compilar contratos y API
         run: pnpm --filter @flacso/contracts build && pnpm --filter api build
-
       - name: Aplicar migraciones sobre base vacía y reaplicar (idempotencia)
         env:
           DATABASE_URL: postgres://test:test@localhost:5432/preinscripciones_test
@@ -171,16 +193,16 @@ jobs:
     name: Docker Compose config
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Validar docker-compose de producción
         run: docker compose --env-file .env.production.example -f deploy/docker-compose.production.yml config --quiet
-
       - name: Validar docker-compose de desarrollo
         run: docker compose -f docker-compose.yml config --quiet
-
       - name: Probar despliegue y rollback con dobles locales
         run: |
           bash scripts/ci/test-deploy-production.sh
@@ -189,31 +211,29 @@ jobs:
   e2e:
     name: Playwright E2E sobre imágenes Docker
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.14.0
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-
+          package-manager-cache: false
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
-
       - name: Instalar Chromium de Playwright
         run: pnpm exec playwright install --with-deps chromium
-
       - name: Construir imágenes Docker
         run: |
           docker build -f apps/api/Dockerfile -t preinscripciones-api:ci .
           docker build -f apps/web/Dockerfile -t preinscripciones-web:ci .
-
       - name: Levantar stack Docker de pruebas (PostgreSQL 16 + API + Web)
         run: |
           docker network create ci-e2e
@@ -240,55 +260,145 @@ jobs:
           done
           echo "El stack e2e no respondió a tiempo." >&2
           exit 1
-
       - name: Ejecutar Playwright E2E
         env:
           WEB_URL: http://127.0.0.1:5173
           DATABASE_URL: postgres://test:test@127.0.0.1:5433/preinscripciones_test
           ADMIN_ALLOWED_EMAILS: admin@example.test
         run: pnpm e2e
-
       - name: Logs del stack en caso de fallo
         if: failure()
         run: |
           docker logs --tail=120 ci-e2e-api || true
           docker logs --tail=120 ci-e2e-web || true
-
+          docker logs --tail=120 ci-e2e-pg || true
       - name: Limpiar contenedores y red e2e
         if: always()
         run: |
           docker rm -f ci-e2e-web ci-e2e-api ci-e2e-pg >/dev/null 2>&1 || true
           docker network rm ci-e2e >/dev/null 2>&1 || true
 
-  security:
-    name: Seguridad e higiene
+  policy:
+    name: Políticas de calidad y workflows
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      - uses: pnpm/action-setup@v4
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: 12.14.0
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
-
+          package-manager-cache: false
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
+      - name: Probar las propias guardas de CI
+        run: pnpm ci:policy:test
+      - name: Bloquear pruebas enfocadas y omisiones incondicionales
+        run: node scripts/ci/check-test-integrity.mjs
+      - name: Bloquear antipatrones nuevos en el diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci/check-diff-policy.mjs
+      - name: Comprobar espacios en blanco del diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
+            git diff --check "$BASE_SHA...HEAD"
+          else
+            git diff --check HEAD~1..HEAD
+          fi
+      - name: Validar sintaxis y expresiones de GitHub Actions (actionlint)
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output /tmp/actionlint.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum --check
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          /tmp/actionlint -color
 
+  codeql:
+    name: CodeQL
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - name: Analizar código
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:javascript-typescript
+
+  security:
+    name: Seguridad e higiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.14.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+          package-manager-cache: false
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
       - name: Guarda de correos reales y secretos
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci/check-hygiene.mjs
-
-      # En E1 y E2 hay vulnerabilidades conocidas que se resuelven recién en las actualizaciones de E2;
-      # pasa a bloqueante al cerrar E2.
+      - name: Buscar secretos en el historial (Gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+      - name: Auditar seguridad de GitHub Actions (zizmor)
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .
+          persona: auditor
+          min-severity: medium
+          min-confidence: medium
+          strict-collection: true
+          online-audits: false
+          version: 1.33.1
+          advanced-security: false
+          annotations: true
+      # La auditoría completa pasa a bloqueante al cerrar E2, según el plan maestro.
       - name: Auditoría de dependencias (aviso hasta cerrar E2)
+        id: dependency-audit
         continue-on-error: true
         run: pnpm audit --audit-level=high
+      - name: Informar vulnerabilidades preexistentes
+        if: steps.dependency-audit.outcome == 'failure'
+        run: echo "::warning::pnpm audit encontró vulnerabilidades conocidas. Se mantiene como aviso hasta cerrar E2; Dependency Review bloquea vulnerabilidades nuevas introducidas por un PR."

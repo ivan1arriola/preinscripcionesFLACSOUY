@@ -11,12 +11,12 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 
 ## Estado general de épicas
 
-> Estado verificado al 2026-11-26: `main` en GitHub está en `1b97dd4` (**PR #19**: E1 / Incremento 4 con los 6 jobs paralelos de CI en verde).
+> Estado verificado al 2026-11-30 13:08 -03:00: `main` en GitHub está en `dce3b48` (PR #22 fusionado; E1.5 de despliegue/rollback ya está en `main`).
 
 | Épica | Estado | Rama | Responsable / Autor | Notas |
 |---|---|---|---|---|
 | **E0** Hotfixes inmediatos | Cerrada en `main` (PR #15) | `main` (`cbe04e6`) | Iván Arriola + Claude (código/plan); Codex y Antigravity (revisiones, QA e integración) | 4 commits de código E0 sobre `main` (`586a378`) + `.max-w-md`/`.shadow-xl`/`border: 0`, `keepMessages` en `AdminSpreadsheetSettingsCard`, no disparo GA4/Meta sin sesión y `overflow-x: clip` en E2E; fusionada por squash en `cbe04e6`. |
-| **E1** Base de calidad (reducida) | En cierre (E1.1–E1.4 en main #16–#19; E1.5 en PR; resta activar protección de main en GitHub) | `ci/e1-5-despliegue-rollback` (sobre `main` `1b97dd4`) | Iván Arriola (decisiones), Antigravity (planificación y ejecución) y Codex (CI y despliegue) | E1.1–E1.4 fusionados en `main` (`e9041e1` PR #16, `bfa4959` PR #17, `207f1de` PR #18, `1b97dd4` PR #19); E1.5 en `ci/e1-5-despliegue-rollback` (implementación inicial `8b874a3` integrada sobre `main` `1b97dd4`). Restan PR de E1.5, CI en GitHub y activación de protección de `main`. |
+| **E1** Base de calidad (reducida) | E1.1–E1.5 en `main`; endurecimiento adicional de CI en revisión; falta activar protección de `main` | `ci/hardening-quality-gates` | Iván Arriola (decisiones), ChatGPT (implementación) | E1.1–E1.5 integrados en `main` (PR #19 y PR #20; `dce3b48` tras PR #22). Este incremento amplía el CI de 6 a 8 jobs, añade controles de seguridad y hace que el deploy exija las 8 puertas. La protección de `main` sigue pendiente de activación en GitHub. |
 | **E2** Dependencias (`a` / `b` / `c`) | **En curso** (E2a adelantada localmente; E2b y E2c pendientes) | `epica/e2-dependencias` (`56f8ee6`) | Por asignar | E2a adelantada localmente (pendiente de alinear tras cerrar E1); E2b y E2c bloqueadas hasta cerrar E1 y protección de `main`. |
 | **E3** Seguridad (reducida) | Pendiente | — | Por asignar | — |
 | **E4** Panel: navegación y base de UI | Asignada (no iniciada) | — | Antigravity con equipo de agentes (ver [`AGENTS.md`](../../AGENTS.md)); Iván Arriola (decisiones) | Roles y modelos en [`AGENTS.md`](../../AGENTS.md). Arranca cuando E1, E2, E3 y E5 estén cerradas y `main` protegida. |
@@ -42,6 +42,19 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+
+### 2026-11-30 13:08 -03:00 — E1 / Endurecimiento adicional de CI y cadena de suministro
+
+- **Quién y rama.** Iván Arriola solicitó endurecer integralmente los controles de CI. ChatGPT implementó el incremento en `ci/hardening-quality-gates`, tomando como base `main` después de la fusión del PR #22 (`dce3b48`).
+- **Tubería CI.** Se amplía de seis a ocho jobs: se añade `Políticas de calidad y workflows` (actionlint, integridad AST de tests, control incremental de antipatrones y diff limpio) y `CodeQL` con consultas `security-extended`. Las acciones existentes y nuevas se fijan a SHA completos, se reducen permisos del token por job y se desactiva la persistencia de credenciales del checkout.
+- **Seguridad y dependencias.** `Seguridad e higiene` incorpora Gitleaks sobre el historial y zizmor para revisar workflows. Se agrega Dependency Review bloqueante para vulnerabilidades nuevas de severidad moderada o superior y Dependabot semanal para pnpm y GitHub Actions. Trivy genera informes JSON de vulnerabilidades, secretos y configuración para las imágenes de API y Web.
+- **Guardas propias.** Se incorporan scripts basados en AST TypeScript para impedir pruebas enfocadas, TODOs y omisiones incondicionales; otra guarda bloquea antipatrones nuevos como `any`, conversiones dobles, supresiones de tipos/lint, `debugger`, evaluación dinámica e inyección directa de HTML. Las reglas tienen pruebas negativas y positivas con Node Test Runner.
+- **Despliegue y documentación.** `scripts/deploy-production.sh` y sus pruebas ahora exigen los ocho jobs de `ci.yml`. Se actualizan `docs/DEPLOY.md`, `docs/CI.md`, `AGENTS.md` y este plan.
+- **Decisiones preservadas.** `pnpm audit` continúa como aviso hasta cerrar E2, según el plan maestro. Trivy publica el inventario en modo informativo mientras se sanea la deuda histórica; Dependency Review sí bloquea vulnerabilidades nuevas introducidas por PR.
+- **Verificaciones.** Los archivos y workflows quedaron escritos en la rama. La CI remota, las pruebas de las guardas y actionlint aún no se han ejecutado en GitHub al registrar esta entrada. No se modificó producción ni se activó la protección de ramas.
+- **Pendiente.** Abrir PR, ejecutar las ocho puertas y Dependency Review, corregir cualquier hallazgo y, una vez aprobado, configurar manualmente el ruleset de `main` con los checks documentados en `docs/CI.md`.
+
 
 ### 2026-11-26 17:55 -03:00 — E1 / Incremento 5: Despliegue verificado por CI, prueba de humo y --rollback
 - **Quién y rama.** Codex + Antigravity (implementación inicial `8b874a3`, integración sobre `main` `1b97dd4`): `Orchestrator` (`Gemini 4 Carbon Medium`), `Implementer` (`inherit`), `Reviewer` (`pro`), `QA` (`inherit` / `qa-verifier`). Rama: `ci/e1-5-despliegue-rollback`.
