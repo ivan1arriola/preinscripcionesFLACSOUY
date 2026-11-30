@@ -1,0 +1,117 @@
+{
+  "generatedAt": "2026-11-30",
+  "source": "pnpm audit --json",
+  "policy": "Known advisory/package pairs remain report-only until E2; newly introduced moderate, high, or critical advisories fail CI.",
+  "advisories": [
+    {
+      "id": "GHSA-wmrf-hv6w-mr66",
+      "package": "kysely",
+      "severity": "high"
+    },
+    {
+      "id": "GHSA-8cpq-38p9-67gx",
+      "package": "kysely",
+      "severity": "high"
+    },
+    {
+      "id": "GHSA-pv5w-4p9q-p3v2",
+      "package": "kysely",
+      "severity": "high"
+    },
+    {
+      "id": "GHSA-hq66-cqwq-w95j",
+      "package": "pdfjs-dist",
+      "severity": "high"
+    },
+    {
+      "id": "GHSA-82fw-gwwq-j7x9",
+      "package": "vitest",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-82fw-gwwq-j7x9",
+      "package": "@vitest/mocker",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-5gmw-xhrv-c9v3",
+      "package": "tinypool",
+      "severity": "critical"
+    },
+    {
+      "id": "GHSA-85c8-ppgw-ccpr",
+      "package": "tinypool",
+      "severity": "critical"
+    },
+    {
+      "id": "GHSA-698v-4r3x-3vcv",
+      "package": "vite",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-r825-w8mm-5pxw",
+      "package": "vite",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-587h-7wmj-h5pm",
+      "package": "vite",
+      "severity": "high"
+    },
+    {
+      "id": "GHSA-9jrq-w75r-8gcw",
+      "package": "vite",
+      "severity": "low"
+    },
+    {
+      "id": "GHSA-rq7h-c2jc-7f22",
+      "package": "vite",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-qxg6-89mg-rqv8",
+      "package": "@vitest/mocker",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "severity": "high"
+    },
+    {
+      "id": "GHSA-27r3-jxmh-p828",
+      "package": "body-parser",
+      "severity": "high"
+    },
+    {
+      "id": "GHSA-8c8m-p3m8-cjg8",
+      "package": "nodemailer",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-m943-m63m-w62w",
+      "package": "nodemailer",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-85x2-q946-cp5h",
+      "package": "nodemailer",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-6pq8-jhm2-2vcw",
+      "package": "qs",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-3g3m-2fjr-6pw4",
+      "package": "glob",
+      "severity": "moderate"
+    },
+    {
+      "id": "GHSA-g3hv-75wg-m249",
+      "package": "minimatch",
+      "severity": "moderate"
+    }
+  ]
+}
