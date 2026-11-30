@@ -34,29 +34,41 @@ export const TitleDocumentFields: React.FC<TitleDocumentFieldsProps> = ({
   const { max, multi, full } = fileLimitInfo(document, uploadedFiles.length);
   const denominationError = errors.tituloDenominacion;
   const fileError = errors[document.key];
+  const [removalError, setRemovalError] = React.useState<string | null>(null);
+  const [removingFiles, setRemovingFiles] = React.useState(false);
 
   const handleToggleAbsence = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const checked = e.target.checked;
-    if (checked) {
-      onChange('sinTituloActual', 'Si');
-      onChange('tituloDenominacion', '');
+    setRemovalError(null);
+    if (!checked) {
+      onChange('sinTituloActual', 'No');
+      return;
+    }
+
+    setRemovingFiles(true);
+    const failedFiles: string[] = [];
+    try {
       for (const file of uploadedFiles) {
         try {
           await apiClient.removeUpload(file.token);
+          onRemoveToken(file);
         } catch {
-          // ignore if already removed
+          failedFiles.push(file.originalName);
         }
-        onRemoveToken(file);
       }
-    } else {
-      onChange('sinTituloActual', 'No');
+      if (failedFiles.length > 0) {
+        setRemovalError('No se pudieron quitar todos los archivos del servidor. La declaración no cambió; reintentá quitar los archivos pendientes.');
+        return;
+      }
+      onChange('sinTituloActual', 'Si');
+      onChange('tituloDenominacion', '');
+    } finally {
+      setRemovingFiles(false);
     }
   };
 
   const handleRemoveFile = async (file: SubmissionFileToken) => {
-    try {
-      await apiClient.removeUpload(file.token);
-    } catch {}
+    await apiClient.removeUpload(file.token);
     onRemoveToken(file);
   };
 
@@ -81,7 +93,7 @@ export const TitleDocumentFields: React.FC<TitleDocumentFieldsProps> = ({
             id="toggle-sin-titulo"
             type="checkbox"
             checked={isAbsent}
-            disabled={disabled}
+            disabled={disabled || removingFiles}
             onChange={handleToggleAbsence}
           />
           <div>
@@ -96,6 +108,7 @@ export const TitleDocumentFields: React.FC<TitleDocumentFieldsProps> = ({
           </div>
         </label>
       </div>
+      {removalError && <p className="field-error" role="alert">{removalError}</p>}
 
       {!isAbsent && (
         <div className="fields-grid" style={{ marginTop: '1rem' }}>
