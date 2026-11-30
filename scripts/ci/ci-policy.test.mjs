@@ -148,4 +148,22 @@ describe('check-dependency-audit', () => {
     assert.throws(() => inspectDependencyAudit({}, { advisories: [] }));
     assert.throws(() => inspectDependencyAudit({ advisories: {} }, {}));
   });
+
+  it('blocks a severity escalation for an already known advisory', () => {
+    const result = inspectDependencyAudit(
+      {
+        advisories: {
+          known: {
+            github_advisory_id: 'GHSA-old-1234-abcd',
+            module_name: 'kysely',
+            severity: 'critical',
+          },
+        },
+      },
+      { advisories: [{ id: 'GHSA-old-1234-abcd', package: 'kysely', severity: 'high' }] }
+    );
+
+    assert.equal(result.newFindings.length, 1);
+    assert.equal(result.newFindings[0].reason, 'severity increased from high');
+  });
 });
