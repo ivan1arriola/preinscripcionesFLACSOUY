@@ -6,8 +6,8 @@ const BLOCKING_SEVERITIES = new Set(['moderate', 'high', 'critical']);
 const BASELINE_PATH = '.github/security/dependency-audit-baseline.json';
 
 function advisoryKey(advisory) {
-  const id = advisory.github_advisory_id ?? String(advisory.url ?? '').match(/GHSA-[a-z0-9-]+/i)?.[0];
-  const packageName = advisory.module_name;
+  const id = advisory.github_advisory_id ?? advisory.id ?? String(advisory.url ?? '').match(/GHSA-[a-z0-9-]+/i)?.[0];
+  const packageName = advisory.module_name ?? advisory.package;
   if (!id || !packageName) {
     throw new Error('El informe contiene un advisory sin GHSA ID o nombre de paquete; no se puede validar de forma segura.');
   }
