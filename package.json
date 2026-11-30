@@ -2,7 +2,6 @@
   "name": "preinscripciones-flacso",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@12.14.0",
   "type": "module",
   "scripts": {
     "dev": "pnpm -r --parallel run dev",
