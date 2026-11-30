@@ -395,10 +395,22 @@ jobs:
           advanced-security: false
           annotations: true
       # La auditoría completa pasa a bloqueante al cerrar E2, según el plan maestro.
-      - name: Auditoría de dependencias (aviso hasta cerrar E2)
-        id: dependency-audit
+      - name: Generar inventario de vulnerabilidades (JSON)
         continue-on-error: true
-        run: pnpm audit --audit-level=high
-      - name: Informar vulnerabilidades preexistentes
-        if: steps.dependency-audit.outcome == 'failure'
-        run: echo "::warning::pnpm audit encontró vulnerabilidades conocidas. Se mantiene como aviso hasta cerrar E2; Dependency Review bloquea vulnerabilidades nuevas introducidas por un PR."
+        run: |
+          set +e
+          pnpm audit --json > pnpm-audit.json
+          status=$?
+          cat pnpm-audit.json
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::pnpm audit encontró vulnerabilidades. Se mantiene como aviso hasta cerrar E2."
+          fi
+          exit 0
+      - name: Guardar informe de dependencias
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: dependency-audit-report
+          path: pnpm-audit.json
+          if-no-files-found: warn
+          retention-days: 14
