@@ -13,7 +13,9 @@
     "compose:up": "docker compose up",
     "db:migrate": "pnpm --filter api db:migrate",
     "migrate:spreadsheets": "pnpm --filter api migrate:spreadsheets",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "ci:policy": "node scripts/ci/check-test-integrity.mjs && node scripts/ci/check-diff-policy.mjs",
+    "ci:policy:test": "node --test scripts/ci/ci-policy.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
