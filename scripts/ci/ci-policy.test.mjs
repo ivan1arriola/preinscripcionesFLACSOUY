@@ -115,7 +115,7 @@ describe('check-diff-policy', () => {
 describe('check-dependency-audit', () => {
   it('allows known advisories and blocks new moderate-or-higher advisories', () => {
     const baseline = {
-      advisories: [{ id: 'GHSA-old-1234-abcd', package: 'kysely' }],
+      advisories: [{ id: 'GHSA-old-1234-abcd', package: 'kysely', severity: 'high' }],
     };
     const report = {
       advisories: {
