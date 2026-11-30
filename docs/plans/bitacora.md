@@ -11,12 +11,12 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 
 ## Estado general de épicas
 
-> Estado verificado al 2026-11-30 13:08 -03:00: `main` en GitHub está en `dce3b48` (PR #22 fusionado; E1.5 de despliegue/rollback ya está en `main`).
+> Estado verificado al 2026-11-30 13:28 -03:00: `main` en GitHub está en `dce3b48` (PR #22 fusionado); PR #23 está abierto con los ocho jobs de CI en verde.
 
 | Épica | Estado | Rama | Responsable / Autor | Notas |
 |---|---|---|---|---|
 | **E0** Hotfixes inmediatos | Cerrada en `main` (PR #15) | `main` (`cbe04e6`) | Iván Arriola + Claude (código/plan); Codex y Antigravity (revisiones, QA e integración) | 4 commits de código E0 sobre `main` (`586a378`) + `.max-w-md`/`.shadow-xl`/`border: 0`, `keepMessages` en `AdminSpreadsheetSettingsCard`, no disparo GA4/Meta sin sesión y `overflow-x: clip` en E2E; fusionada por squash en `cbe04e6`. |
-| **E1** Base de calidad (reducida) | E1.1–E1.5 en `main`; endurecimiento adicional de CI en revisión; falta activar protección de `main` | `ci/hardening-quality-gates` | Iván Arriola (decisiones), ChatGPT (implementación) | E1.1–E1.5 integrados en `main` (PR #19 y PR #20; `dce3b48` tras PR #22). Este incremento amplía el CI de 6 a 8 jobs, añade controles de seguridad y hace que el deploy exija las 8 puertas. La protección de `main` sigue pendiente de activación en GitHub. |
+| **E1** Base de calidad (reducida) | E1.1–E1.5 en `main`; E1.6 en PR #23 con CI 8/8 verde; falta integrar y activar protección de `main` | `ci/hardening-quality-gates` | Iván Arriola (decisiones), ChatGPT (implementación) | PR #23 abierto; ejecución CI #94 completada con los ocho jobs exitosos. E1.6 añade controles de calidad, seguridad, cadena de suministro y deploy. No se fusionó ni desplegó. La protección de `main` sigue pendiente de activación manual en GitHub. |
 | **E2** Dependencias (`a` / `b` / `c`) | **En curso** (E2a adelantada localmente; E2b y E2c pendientes) | `epica/e2-dependencias` (`56f8ee6`) | Por asignar | E2a adelantada localmente (pendiente de alinear tras cerrar E1); E2b y E2c bloqueadas hasta cerrar E1 y protección de `main`. |
 | **E3** Seguridad (reducida) | Pendiente | — | Por asignar | — |
 | **E4** Panel: navegación y base de UI | Asignada (no iniciada) | — | Antigravity con equipo de agentes (ver [`AGENTS.md`](../../AGENTS.md)); Iván Arriola (decisiones) | Roles y modelos en [`AGENTS.md`](../../AGENTS.md). Arranca cuando E1, E2, E3 y E5 estén cerradas y `main` protegida. |
@@ -35,7 +35,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estado real del repo y confirmadas por Iván Arriola antes de iniciar los cambios:
 
 1. **Guarda de correos reales en CI:** en E1 bloquea correos reales nuevos introducidos en el diff del PR (conservando excepción explícita para `inscripciones@flacso.edu.uy`); la limpieza completa y el chequeo sobre todo el repo se activan en E3.
-2. **`pnpm audit` en CI:** corre en CI como aviso (`continue-on-error: true`) durante E1 y E2 mientras existan vulnerabilidades conocidas pendientes de las actualizaciones de E2 (hoy 2 críticas en dev y 6 altas en prod); pasa a bloqueante al cerrar E2.
+2. **`pnpm audit` en CI:** el informe completo permanece como aviso hasta cerrar E2 mientras existan vulnerabilidades históricas. La comparación diferencial contra la línea base bloquea advisories nuevos moderados/altos/críticos y escaladas de severidad.
 3. **Ajustes técnicos mínimos en E1 para que `docker build` y `e2e` pasen en verde:** alinear `pnpm@12.14.0` en Dockerfiles y CI, agregar `apps/api/tsconfig.build.json` para no compilar `*.test.ts` en `dist/`, ajustar los e2e desactualizados respecto a E0 (`overflow-x: clip`, rutas relativas `/api/` y modo `WEB_URL` sin `webServer` en `playwright.config.ts`).
 4. **Ramas y validación de CI en despliegue:** rama lineal `epica/e1-base-calidad` desde `epica/e0-hotfixes` con un commit atómico por incremento; `scripts/deploy-production.sh` usa `gh` CLI para exigir un SHA de `main` con CI verde.
 
@@ -52,8 +52,8 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 - **Guardas propias.** Se incorporan scripts basados en AST TypeScript para impedir pruebas enfocadas, TODOs y omisiones incondicionales; otra guarda bloquea antipatrones nuevos como `any`, conversiones dobles, supresiones de tipos/lint, `debugger`, evaluación dinámica e inyección directa de HTML. Las reglas tienen pruebas negativas y positivas con Node Test Runner.
 - **Despliegue y documentación.** `scripts/deploy-production.sh` y sus pruebas ahora exigen los ocho jobs de `ci.yml`. Se actualizan `docs/DEPLOY.md`, `docs/CI.md`, `AGENTS.md` y este plan.
 - **Decisiones preservadas.** `pnpm audit` continúa como aviso hasta cerrar E2, según el plan maestro. Trivy publica el inventario en modo informativo mientras se sanea la deuda histórica. La línea base del 2026-11-30 registra 22 pares GHSA/paquete (1 bajo, 12 moderados, 7 altos y 2 críticos). `pnpm audit` conserva los hallazgos históricos como aviso hasta E2; los nuevos moderados/altos/críticos bloquean CI.
-- **Verificaciones.** Los archivos y workflows quedaron escritos en la rama. La CI remota, las pruebas de las guardas y actionlint aún no se han ejecutado en GitHub al registrar esta entrada. No se modificó producción ni se activó la protección de ramas.
-- **Pendiente.** Abrir PR, ejecutar las ocho puertas y confirmar que el control diferencial bloquea un advisory nuevo, corregir cualquier hallazgo y, una vez aprobado, configurar manualmente el ruleset de `main` con los checks documentados en `docs/CI.md`.
+- **Verificaciones reales.** PR #23 abierto: [`ci/hardening-quality-gates`](https://github.com/ivan1arriola/preinscripcionesFLACSOUY/pull/23). Ejecución [CI #94](https://github.com/ivan1arriola/preinscripcionesFLACSOUY/actions/runs/46461725977): **8/8 jobs exitosos** — typecheck/cobertura, build de imágenes y Trivy, migraciones, Docker Compose y pruebas de deploy/rollback, Playwright E2E, políticas AST/actionlint, CodeQL y Seguridad e higiene. El job de seguridad verificó Gitleaks, zizmor, informe `pnpm audit` y bloqueo diferencial contra la línea base. El job de políticas ejecutó las pruebas positivas/negativas de las guardas, AST de tests, diff policy, `git diff --check` y actionlint. No se modificó producción, no se fusionó el PR ni se activó la protección de ramas.
+- **Pendiente.** Revisión e integración por squash del PR #23. Después, configurar manualmente el ruleset de `main` con los ocho checks documentados en `docs/CI.md` y verificar que un PR con un control fallido no pueda integrarse.
 
 
 ### 2026-11-26 17:55 -03:00 — E1 / Incremento 5: Despliegue verificado por CI, prueba de humo y --rollback
