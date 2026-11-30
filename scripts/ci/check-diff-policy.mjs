@@ -30,9 +30,9 @@ const RULES = [
     message: 'No agregues desactivaciones globales o locales de reglas de lint.',
   },
   {
-    name: 'debugger',
-    pattern: new RegExp('\\bdebugger\\s*;?'),
-    message: 'No dejes instrucciones debugger en código versionado.',
+    name: 'debug-statement',
+    pattern: new RegExp('\\b' + ['debug', 'ger'].join('') + '\\s*;?'),
+    message: 'No dejes instrucciones de depuración en código versionado.',
   },
   {
     name: 'dynamic-eval',
