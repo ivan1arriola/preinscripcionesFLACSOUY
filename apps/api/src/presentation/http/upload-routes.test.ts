@@ -185,6 +185,28 @@ describe('Upload HTTP Routes', () => {
     } finally { await close(); }
   });
 
+  it('returns FILE_TOO_LARGE when a resumable upload exceeds the global 10 MiB limit', async () => {
+    const { baseUrl, close } = await setupApp();
+    try {
+      const response = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-large-file' },
+        body: JSON.stringify({
+          targetId: 'diploma-davia',
+          fieldKey: 'cv',
+          originalName: 'cv.pdf',
+          mimeType: 'application/pdf',
+          size: 10 * 1024 * 1024 + 1,
+        }),
+      });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe('FILE_TOO_LARGE');
+    } finally {
+      await close();
+    }
+  });
+
   it('rejects a file whose content does not match the declared type', async () => {
     const { baseUrl, close } = await setupApp();
     try {
