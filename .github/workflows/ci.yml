@@ -66,6 +66,9 @@ jobs:
             apps/web/coverage/coverage-summary.json
           retention-days: 14
 
+      - name: Bloquear vulnerabilidades nuevas fuera de la línea base
+        run: node scripts/ci/check-dependency-audit.mjs pnpm-audit.json
+
   build:
     name: Compilar e imágenes Docker
     runs-on: ubuntu-latest
