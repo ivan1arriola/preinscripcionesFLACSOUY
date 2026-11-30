@@ -17,13 +17,7 @@ Cada pull request debe demostrar que mantiene la integridad funcional, la seguri
 | \`Playwright E2E sobre imágenes Docker\` | Flujo E2E contra las imágenes de producción y PostgreSQL 16 |
 | \`Políticas de calidad y workflows\` | Pruebas de las guardas, ausencia de tests enfocados/omitidos, antipatrones nuevos, diff limpio y actionlint |
 | \`CodeQL\` | Análisis estático de seguridad para JavaScript/TypeScript |
-| \`Seguridad e higiene\` | Secretos, higiene institucional, auditoría de GitHub Actions con zizmor y auditoría de dependencias |
-
-### Workflow Dependency Review
-
-| Check | Qué verifica |
-|---|---|
-| \`Revisión de dependencias\` | Bloquea vulnerabilidades nuevas de severidad moderada, alta o crítica en dependencias de producción y desarrollo |
+| \`Seguridad e higiene\` | Gitleaks, higiene institucional, auditoría de GitHub Actions con zizmor e inventario de dependencias |
 
 ## Controles implementados
 
@@ -38,13 +32,15 @@ Cada pull request debe demostrar que mantiene la integridad funcional, la seguri
 - Política incremental para impedir nuevos casts inseguros, \`any\`, supresiones de TypeScript/lint, \`debugger\`, ejecución dinámica e inyección directa de HTML.
 - Los propios controles tienen pruebas positivas y negativas.
 
-## Deuda de dependencias conocida
+## Auditoría de dependencias y línea base
 
-La auditoría completa \`pnpm audit\` continúa como aviso hasta cerrar E2, tal como establece el plan maestro. No se debe convertir en bloqueo global mientras sigan presentes vulnerabilidades históricas conocidas.
+El repositorio aún no tiene habilitado GitHub Dependency Graph. Por eso, el workflow oficial Dependency Review no puede ejecutarse aquí y no se presenta como una puerta activa.
 
-La puerta Dependency Review sí bloquea vulnerabilidades nuevas introducidas por cada PR. Trivy publica el inventario de las imágenes para disponer de una línea base antes de convertir el escaneo de contenedores en bloqueo.
+El CI genera \`pnpm-audit.json\` y lo conserva como artefacto. La auditoría completa \`pnpm audit\` continúa como aviso hasta cerrar E2, tal como establece el plan maestro. Al cerrar E2, revisar la deuda residual, resolver o documentar cada excepción y convertir la auditoría en bloqueo.
 
-Al cerrar E2, revisar la deuda residual, resolver o documentar cada excepción y convertir \`pnpm audit\` y el escaneo de imágenes en controles bloqueantes con umbrales acordados.
+No se debe afirmar que las dependencias nuevas están protegidas por Dependency Review mientras Dependency Graph no esté habilitado. La habilitación manual se realiza en GitHub: **Settings → Code security and analysis → Dependency graph → Enable**. Luego de activarlo, se puede reintroducir el workflow Dependency Review con umbral moderado o superior y hacerlo obligatorio.
+
+Trivy publica el inventario de las imágenes para disponer de una línea base antes de convertir el escaneo de contenedores en bloqueo.
 
 ## Protección de la rama main
 
@@ -52,7 +48,7 @@ La configuración del workflow no activa por sí sola la protección de la rama.
 
 1. Exigir pull request; no permitir push directo.
 2. Exigir que la rama esté actualizada antes de integrar.
-3. Exigir todos los checks anteriores, incluyendo \`Revisión de dependencias\`.
+3. Exigir los ocho checks del workflow \`ci.yml\`.
 4. Exigir resolución de conversaciones de revisión.
 5. Exigir historial lineal y bloquear force-push y borrado.
 6. Permitir únicamente squash merge como método de integración.
