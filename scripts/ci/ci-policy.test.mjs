@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { findTestPolicyViolations } from './check-test-integrity.mjs';
 import { inspectAddedLines } from './check-diff-policy.mjs';
+import { inspectDependencyAudit } from './check-dependency-audit.mjs';
 
 describe('check-test-integrity', () => {
   it('rejects focused tests and unconditional skips', () => {
@@ -107,5 +108,44 @@ describe('check-diff-policy', () => {
     ].join('\n');
 
     assert.deepEqual(inspectAddedLines(diff), []);
+  });
+});
+
+
+describe('check-dependency-audit', () => {
+  it('allows known advisories and blocks new moderate-or-higher advisories', () => {
+    const baseline = {
+      advisories: [{ id: 'GHSA-old-1234-abcd', package: 'kysely' }],
+    };
+    const report = {
+      advisories: {
+        known: {
+          github_advisory_id: 'GHSA-old-1234-abcd',
+          module_name: 'kysely',
+          severity: 'high',
+        },
+        introduced: {
+          github_advisory_id: 'GHSA-new-1234-abcd',
+          module_name: 'new-package',
+          severity: 'moderate',
+          title: 'New vulnerability',
+        },
+        low: {
+          github_advisory_id: 'GHSA-low-1234-abcd',
+          module_name: 'low-package',
+          severity: 'low',
+        },
+      },
+    };
+
+    const result = inspectDependencyAudit(report, baseline);
+    assert.equal(result.currentCount, 3);
+    assert.deepEqual(result.counts, { low: 1, moderate: 1, high: 1, critical: 0 });
+    assert.deepEqual(result.newFindings.map((finding) => finding.id), ['GHSA-new-1234-abcd']);
+  });
+
+  it('fails closed when the report or baseline is malformed', () => {
+    assert.throws(() => inspectDependencyAudit({}, { advisories: [] }));
+    assert.throws(() => inspectDependencyAudit({ advisories: {} }, {}));
   });
 });
