@@ -146,8 +146,14 @@ export function createUploadRoutes(
     };
 
     if (!sessionId || !parsed.success) {
-      logUploadDiagnostic({ event: 'resumable.start', stage: 'start', ...requestContext, status: 400, code: 'INVALID_REQUEST' });
-      res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Faltan datos para iniciar la carga.' } });
+      const code = sessionId && typeof body.size === 'number' && body.size > MAX_UPLOAD_FILE_BYTES
+        ? 'FILE_TOO_LARGE'
+        : 'INVALID_REQUEST';
+      const message = code === 'FILE_TOO_LARGE'
+        ? 'El archivo supera el tamaño máximo permitido de 10 MiB.'
+        : 'Faltan datos para iniciar la carga.';
+      logUploadDiagnostic({ event: 'resumable.start', stage: 'start', ...requestContext, status: 400, code });
+      res.status(400).json({ error: { code, message } });
       return;
     }
     if (!storage.beginResumable) {
