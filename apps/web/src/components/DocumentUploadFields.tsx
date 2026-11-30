@@ -94,7 +94,7 @@ export const DocumentUploadFields: React.FC<DocumentUploadFieldsProps> = ({
                     type="radio"
                     name={`choice-${document.key}`}
                     checked={!isDeferred}
-                    disabled={disabled}
+                    disabled={disabled || removingDeferred.includes(document.key)}
                     onChange={() => {
                       setDeferErrors((current) => {
                         const next = { ...current };
