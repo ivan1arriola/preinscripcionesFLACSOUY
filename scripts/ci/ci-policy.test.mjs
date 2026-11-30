@@ -74,7 +74,7 @@ describe('check-diff-policy', () => {
       'dynamic-function',
       'dangerous-html',
       'raw-html-sink',
-      'debugger',
+      'debug-statement',
       'explicit-any',
       'ts-nocheck',
       'lint-disable',
