@@ -252,9 +252,12 @@ jobs:
             preinscripciones-api:ci
           docker run -d --name ci-e2e-web --network ci-e2e --network-alias web \
             -p 127.0.0.1:5173:80 preinscripciones-web:ci
-          for i in $(seq 1 30); do
+          for attempt in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:5173/api/health | grep -q '"status":"ok"'; then
               exit 0
+            fi
+            if [ "$((attempt % 10))" -eq 0 ]; then
+              echo "Esperando el stack E2E: intento $attempt/30."
             fi
             sleep 2
           done
