@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import { createUploadRoutes } from './upload-routes.js';
 import { TemporaryFileStorage } from '../../infrastructure/files/temporary-file-storage.js';
@@ -448,4 +448,43 @@ describe('Upload HTTP Routes', () => {
       await close();
     }
   });
+  it('logs resumable rejections with a pseudonymized session and safe upload metadata', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { baseUrl, close } = await setupApp();
+    try {
+      const response = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-private-value' },
+        body: JSON.stringify({
+          targetId: 'seminar-ia',
+          fieldKey: 'campo-inexistente',
+          originalName: 'documento-personal.pdf',
+          mimeType: 'application/pdf',
+          size: 123,
+        }),
+      });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe('INVALID_FIELD');
+      expect(warning).toHaveBeenCalledWith('[UploadDiagnostic]', expect.any(String));
+      const diagnostic = JSON.parse(String(warning.mock.calls[0]?.[1])) as Record<string, unknown>;
+      expect(diagnostic).toMatchObject({
+        event: 'resumable.start',
+        stage: 'start',
+        targetId: 'seminar-ia',
+        fieldKey: 'campo-inexistente',
+        mimeType: 'application/pdf',
+        sizeBytes: 123,
+        status: 400,
+        code: 'INVALID_FIELD',
+      });
+      expect(diagnostic.sessionRef).toMatch(/^[a-f0-9]{16}$/);
+      expect(JSON.stringify(diagnostic)).not.toContain('session-private-value');
+      expect(JSON.stringify(diagnostic)).not.toContain('documento-personal.pdf');
+    } finally {
+      warning.mockRestore();
+      await close();
+    }
+  });
+
 });
