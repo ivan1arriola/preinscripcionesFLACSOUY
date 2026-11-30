@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { SubmissionFileToken } from '@flacso/contracts';
 import { UploadedFileChip } from './UploadedFileChip.js';
 import { forgetPreview, getPreview, previewKind, rememberPreview } from '../domain/file-previews.js';
@@ -53,15 +53,29 @@ describe('UploadedFileChip', () => {
     expect(screen.getByTitle('Vista previa de cv.pdf')).toHaveAttribute('src', 'blob:local/cv.pdf');
   });
 
-  it('removes the file and frees the local copy', () => {
-    const onRemove = vi.fn();
+  it('removes the file and frees the local copy only after the server confirms deletion', async () => {
+    const onRemove = vi.fn().mockResolvedValue(undefined);
     rememberPreview(image.token, new File(['x'], 'cedula.jpg', { type: 'image/jpeg' }));
     render(<ul><UploadedFileChip file={image} disabled={false} onRemove={onRemove} removeLabel="Quitar cedula.jpg" /></ul>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Quitar cedula.jpg' }));
     expect(onRemove).toHaveBeenCalledWith(image);
+    await waitFor(() => expect(getPreview(image.token)).toBeUndefined());
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:local/cedula.jpg');
-    expect(getPreview(image.token)).toBeUndefined();
+  });
+
+  it('keeps the file and preview when the server rejects deletion', async () => {
+    const onRemove = vi.fn().mockRejectedValue(new Error('El servidor no pudo quitar el archivo.'));
+    rememberPreview(image.token, new File(['x'], 'cedula.jpg', { type: 'image/jpeg' }));
+    render(<ul><UploadedFileChip file={image} disabled={false} onRemove={onRemove} removeLabel="Quitar cedula.jpg" /></ul>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar cedula.jpg' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('El servidor no pudo quitar el archivo.');
+    expect(screen.getByText('cedula.jpg')).toBeInTheDocument();
+    expect(getPreview(image.token)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Quitar cedula.jpg' })).toBeEnabled();
+    expect(revokeObjectURL).not.toHaveBeenCalledWith('blob:local/cedula.jpg');
   });
 
   it('still lists the file, without preview buttons, when no local copy is available', () => {

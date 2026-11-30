@@ -49,4 +49,23 @@ describe('PreinscriptionSummary file previews', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+  it('makes clear that reviewing the summary does not submit the preinscription', () => {
+    const result = getCanonicalFormDefinition(target);
+    if (!result.ok) throw new Error(result.error.message);
+
+    render(
+      <PreinscriptionSummary
+        form={result.value}
+        values={{}}
+        files={[]}
+        onEditStep={vi.fn()}
+        onConfirm={vi.fn()}
+        disabled={false}
+      />
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Tu preinscripción todavía no fue enviada.');
+    expect(screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i })).toBeInTheDocument();
+  });
+
 });

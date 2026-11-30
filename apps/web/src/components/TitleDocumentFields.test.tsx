@@ -80,11 +80,11 @@ describe('TitleDocumentFields Component', () => {
     // Check "No poseo actualmente título"
     fireEvent.click(checkbox);
 
-    expect(onChange).toHaveBeenCalledWith('sinTituloActual', 'Si');
-    expect(onChange).toHaveBeenCalledWith('tituloDenominacion', '');
     await waitFor(() => {
       expect(apiClient.removeUpload).toHaveBeenCalledWith('tok-tit-123');
       expect(onRemoveToken).toHaveBeenCalledWith(uploadedFile);
+      expect(onChange).toHaveBeenCalledWith('sinTituloActual', 'Si');
+      expect(onChange).toHaveBeenCalledWith('tituloDenominacion', '');
     });
 
     // Rerender with sinTituloActual: 'Si' and no files
@@ -157,4 +157,40 @@ describe('TitleDocumentFields Component', () => {
       screen.getByText(/Ha declarado no poseer título. Se omitirá la denominación y la carga del comprobante./i)
     ).toBeInTheDocument();
   });
+  it('keeps the title file and does not activate absence when server deletion fails', async () => {
+    vi.mocked(apiClient.removeUpload).mockRejectedValueOnce(new Error('No se pudo quitar el archivo del servidor.'));
+    const onChange = vi.fn();
+    const onRemoveToken = vi.fn();
+    const uploadedFile: SubmissionFileToken = {
+      token: 'tok-tit-failed',
+      fieldKey: 'titulo',
+      originalName: 'titulo.pdf',
+      size: 1024,
+      mimeType: 'application/pdf',
+    };
+
+    render(
+      <TitleDocumentFields
+        document={tituloDoc}
+        values={{ sinTituloActual: 'No', tituloDenominacion: 'Licenciada' }}
+        errors={{}}
+        files={[uploadedFile]}
+        disabled={false}
+        onChange={onChange}
+        onUpload={vi.fn()}
+        onFileToken={vi.fn()}
+        onRemoveToken={onRemoveToken}
+      />
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: /No poseo actualmente título/i });
+    fireEvent.click(checkbox);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron quitar todos los archivos');
+    expect(checkbox).not.toBeChecked();
+    expect(screen.getByText('titulo.pdf')).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onRemoveToken).not.toHaveBeenCalled();
+  });
+
 });
