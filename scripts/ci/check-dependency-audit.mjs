@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const SEVERITY_RANK = { low: 1, moderate: 2, high: 3, critical: 4 };
 const BLOCKING_SEVERITIES = new Set(['moderate', 'high', 'critical']);
 const BASELINE_PATH = '.github/security/dependency-audit-baseline.json';
 
@@ -22,7 +23,7 @@ export function inspectDependencyAudit(report, baseline) {
     throw new Error('La línea base de vulnerabilidades no es válida.');
   }
 
-  const baselineKeys = new Set(baseline.advisories.map(advisoryKey));
+  const baselineLevels = new Map(baseline.advisories.map((advisory) => [advisoryKey(advisory), String(advisory.severity ?? 'unknown').toLowerCase()]));
   const current = Object.values(report.advisories);
   const counts = { low: 0, moderate: 0, high: 0, critical: 0 };
   const newFindings = [];
@@ -32,11 +33,15 @@ export function inspectDependencyAudit(report, baseline) {
     if (Object.hasOwn(counts, severity)) counts[severity] += 1;
 
     const key = advisoryKey(advisory);
-    if (BLOCKING_SEVERITIES.has(severity) && !baselineKeys.has(key)) {
+    const previousSeverity = baselineLevels.get(key);
+    const isNew = previousSeverity === undefined;
+    const severityEscalated = previousSeverity !== undefined && (SEVERITY_RANK[severity] ?? 0) > (SEVERITY_RANK[previousSeverity] ?? 0);
+    if (BLOCKING_SEVERITIES.has(severity) && (isNew || severityEscalated)) {
       newFindings.push({
         id: advisory.github_advisory_id,
         package: advisory.module_name,
         severity,
+        reason: isNew ? 'new advisory' : 'severity increased from ' + previousSeverity,
         title: advisory.title ?? 'Sin título',
         vulnerableVersions: advisory.vulnerable_versions ?? 'No especificado',
         patchedVersions: advisory.patched_versions ?? 'No especificado',
