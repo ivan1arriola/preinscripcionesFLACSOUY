@@ -159,7 +159,7 @@ export const UploadedFileChip: React.FC<UploadedFileChipProps> = ({ file, disabl
           <button
             type="button"
             className="file-chip__remove"
-            aria-label={removeLabel ?? `Quitar ${file.originalName}`}
+            aria-label={removeLabel}
             disabled={disabled || isRemoving || !onRemove}
             onClick={() => void handleRemove()}
           >
