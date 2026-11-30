@@ -443,4 +443,3 @@ jobs:
           retention-days: 14
       - name: Bloquear vulnerabilidades nuevas fuera de la línea base
         run: node scripts/ci/check-dependency-audit.mjs pnpm-audit.json
-
