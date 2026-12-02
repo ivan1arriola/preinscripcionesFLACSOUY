@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import Busboy from 'busboy';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -8,6 +9,38 @@ import { getCanonicalFormDefinition } from '../../domain/canonical-forms.js';
 
 const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB per file
 const MAX_TOTAL_SESSION_BYTES = 60 * 1024 * 1024; // 60 MiB total per preinscription (hasta 2 archivos por campo)
+
+interface UploadDiagnostic {
+  event: 'resumable.start' | 'resumable.complete';
+  stage: 'start' | 'complete';
+  status: number;
+  code: string;
+  targetId?: string;
+  fieldKey?: string;
+  sizeBytes?: number;
+  mimeType?: string;
+  sessionRef?: string;
+  uploadId?: string;
+}
+
+function safeDiagnosticString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim();
+  return normalized ? normalized.slice(0, 128) : undefined;
+}
+
+function safeDiagnosticSize(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function fingerprintSession(sessionId?: string): string | undefined {
+  return sessionId ? createHash('sha256').update(sessionId).digest('hex').slice(0, 16) : undefined;
+}
+
+function logUploadDiagnostic(record: UploadDiagnostic): void {
+  const output = JSON.stringify({ at: new Date().toISOString(), ...record });
+  (record.status >= 400 ? console.warn : console.info)('[UploadDiagnostic]', output);
+}
 
 const STORAGE_ERROR_STATUS: Partial<Record<FileStorageErrorCode, number>> = {
   NOT_FOUND: 404,
@@ -98,11 +131,33 @@ export function createUploadRoutes(
   router.post('/resumable', async (req, res, next) => {
     const sessionId = req.header('x-preinscription-session')?.trim();
     const parsed = beginSchema.safeParse(req.body ?? {});
+    const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+    const rawTargetId = safeDiagnosticString(body.targetId);
+    const rawFieldKey = safeDiagnosticString(body.fieldKey);
+    const rawMimeType = safeDiagnosticString(body.mimeType);
+    const rawSize = safeDiagnosticSize(body.size);
+    const sessionRef = fingerprintSession(sessionId);
+    const requestContext = {
+      ...(rawTargetId ? { targetId: rawTargetId } : {}),
+      ...(rawFieldKey ? { fieldKey: rawFieldKey } : {}),
+      ...(rawMimeType ? { mimeType: rawMimeType } : {}),
+      ...(rawSize !== undefined ? { sizeBytes: rawSize } : {}),
+      ...(sessionRef ? { sessionRef } : {}),
+    };
+
     if (!sessionId || !parsed.success) {
-      res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Faltan datos para iniciar la carga.' } });
+      const code = sessionId && typeof body.size === 'number' && body.size > MAX_UPLOAD_FILE_BYTES
+        ? 'FILE_TOO_LARGE'
+        : 'INVALID_REQUEST';
+      const message = code === 'FILE_TOO_LARGE'
+        ? 'El archivo supera el tamaño máximo permitido de 10 MiB.'
+        : 'Faltan datos para iniciar la carga.';
+      logUploadDiagnostic({ event: 'resumable.start', stage: 'start', ...requestContext, status: 400, code });
+      res.status(400).json({ error: { code, message } });
       return;
     }
     if (!storage.beginResumable) {
+      logUploadDiagnostic({ event: 'resumable.start', stage: 'start', ...requestContext, status: 501, code: 'NOT_SUPPORTED' });
       res.status(501).json({ error: { code: 'NOT_SUPPORTED', message: 'La carga reanudable no está disponible.' } });
       return;
     }
@@ -110,11 +165,19 @@ export function createUploadRoutes(
     try {
       const rejection = await checkFieldQuota(sessionId, { targetId, fieldKey, mimeType, size }, await storage.countResumable?.(sessionId, fieldKey) ?? 0);
       if (rejection) {
+        logUploadDiagnostic({ event: 'resumable.start', stage: 'start', ...requestContext, status: rejection.status, code: rejection.code });
         res.status(rejection.status).json({ error: { code: rejection.code, message: rejection.message } });
         return;
       }
-      res.status(201).json(await storage.beginResumable(sessionId, fieldKey, { targetId, originalName, mimeType, size }));
+      const started = await storage.beginResumable(sessionId, fieldKey, { targetId, originalName, mimeType, size });
+      logUploadDiagnostic({ event: 'resumable.start', stage: 'start', ...requestContext, status: 201, code: 'OK', uploadId: started.uploadId });
+      res.status(201).json(started);
     } catch (error) {
+      const status = error instanceof FileStorageError ? STORAGE_ERROR_STATUS[error.code] ?? 500 : 500;
+      logUploadDiagnostic({
+        event: 'resumable.start', stage: 'start', ...requestContext, status,
+        code: error instanceof FileStorageError ? error.code : 'INTERNAL_ERROR',
+      });
       sendStorageError(error, res, next);
     }
   });
@@ -157,26 +220,62 @@ export function createUploadRoutes(
 
   router.post('/resumable/:uploadId/complete', async (req, res, next) => {
     const sessionId = req.header('x-preinscription-session')?.trim();
-    if (!sessionId || !storage.finishResumable) { res.sendStatus(400); return; }
+    const sessionRef = fingerprintSession(sessionId);
+    const uploadId = safeDiagnosticString(req.params.uploadId);
+    if (!sessionId || !storage.finishResumable) {
+      logUploadDiagnostic({
+        event: 'resumable.complete', stage: 'complete', status: 400, code: !sessionId ? 'INVALID_REQUEST' : 'NOT_SUPPORTED',
+        ...(sessionRef ? { sessionRef } : {}), ...(uploadId ? { uploadId } : {}),
+      });
+      res.sendStatus(400);
+      return;
+    }
     // Las cargas pudieron empezar en paralelo: los límites se comprueban de nuevo contra lo ya terminado.
     const rejected: { value?: Rejection } = {};
+    let uploadContext: { targetId?: string; fieldKey?: string; sizeBytes?: number } = {};
     try {
       const saved = await storage.finishResumable(req.params.uploadId, sessionId, async (upload) => {
+        uploadContext = {
+          ...(upload.targetId ? { targetId: upload.targetId } : {}),
+          fieldKey: upload.fieldKey,
+          sizeBytes: upload.size,
+        };
         rejected.value = await checkFieldQuota(sessionId, upload) ?? undefined;
         if (rejected.value) throw new Error(rejected.value.code);
       });
       const uploaded = await storage.open(saved.token, sessionId);
       if (!matchesDeclaredType(uploaded.data, uploaded.mimeType)) {
         await storage.remove(saved.token, sessionId);
+        logUploadDiagnostic({
+          event: 'resumable.complete', stage: 'complete', ...uploadContext,
+          status: 400, code: 'INVALID_FILE_CONTENT', mimeType: uploaded.mimeType,
+          ...(sessionRef ? { sessionRef } : {}), ...(uploadId ? { uploadId } : {}),
+        });
         res.status(400).json({ error: { code: 'INVALID_FILE_CONTENT', message: 'El contenido del archivo no coincide con su tipo. Subí un PDF, JPG, PNG o WebP válido.' } });
         return;
       }
+      logUploadDiagnostic({
+        event: 'resumable.complete', stage: 'complete', ...uploadContext,
+        status: 201, code: 'OK', mimeType: saved.mimeType,
+        ...(sessionRef ? { sessionRef } : {}), ...(uploadId ? { uploadId } : {}),
+      });
       res.status(201).json({ token: saved.token, fieldKey: saved.fieldKey, originalName: saved.originalName, size: saved.size, mimeType: saved.mimeType });
     } catch (error) {
       if (rejected.value) {
+        logUploadDiagnostic({
+          event: 'resumable.complete', stage: 'complete', ...uploadContext,
+          status: rejected.value.status, code: rejected.value.code,
+          ...(sessionRef ? { sessionRef } : {}), ...(uploadId ? { uploadId } : {}),
+        });
         res.status(rejected.value.status).json({ error: { code: rejected.value.code, message: rejected.value.message } });
         return;
       }
+      const status = error instanceof FileStorageError ? STORAGE_ERROR_STATUS[error.code] ?? 500 : 500;
+      logUploadDiagnostic({
+        event: 'resumable.complete', stage: 'complete', ...uploadContext, status,
+        code: error instanceof FileStorageError ? error.code : 'INTERNAL_ERROR',
+        ...(sessionRef ? { sessionRef } : {}), ...(uploadId ? { uploadId } : {}),
+      });
       sendStorageError(error, res, next);
     }
   });

@@ -228,6 +228,11 @@ export const PreinscriptionSummary: React.FC<PreinscriptionSummaryProps> = ({
         </p>
       </div>
 
+      <div className="summary-submit-notice" role="status">
+        <strong>Tu preinscripción todavía no fue enviada.</strong>
+        <p>Revisar los datos no completa el trámite. Para registrarla, seleccioná «Confirmar y enviar preinscripción» al final de esta página.</p>
+      </div>
+
       <div className="summary-sections">
         {sections.map((section) => (
           <section

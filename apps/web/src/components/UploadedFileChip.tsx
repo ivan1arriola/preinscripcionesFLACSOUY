@@ -104,7 +104,7 @@ const PreviewDialog: React.FC<{ preview: FilePreviewEntry; name: string; onClose
 export interface UploadedFileChipProps {
   file: SubmissionFileToken;
   disabled: boolean;
-  onRemove?: (file: SubmissionFileToken) => void;
+  onRemove?: (file: SubmissionFileToken) => void | Promise<void>;
   /** Solo para mirar (pantalla de revisión): sin botón para quitar. */
   readOnly?: boolean;
   /** Texto accesible del botón «Quitar» (por ejemplo, con el nombre del archivo). */
@@ -114,7 +114,23 @@ export interface UploadedFileChipProps {
 export const UploadedFileChip: React.FC<UploadedFileChipProps> = ({ file, disabled, onRemove, readOnly = false, removeLabel }) => {
   const preview = getPreview(file.token);
   const [open, setOpen] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const size = formatSize(file.size);
+
+  const handleRemove = async () => {
+    if (!onRemove || isRemoving) return;
+    setIsRemoving(true);
+    setRemoveError(null);
+    try {
+      await onRemove(file);
+      forgetPreview(file.token);
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : 'No se pudo quitar el archivo. Intentá nuevamente.');
+    } finally {
+      setIsRemoving(false);
+    }
+  };
 
   return (
     <li className={`file-chip file-chip--preview${readOnly ? ' file-chip--readonly' : ''}`}>
@@ -131,6 +147,7 @@ export const UploadedFileChip: React.FC<UploadedFileChipProps> = ({ file, disabl
       <div className="file-chip__meta">
         <span className="file-chip__name">{file.originalName}</span>
         {size && <span className="file-chip__size">{size}</span>}
+        {removeError && <span className="file-chip__remove-error" role="alert">{removeError}</span>}
       </div>
       <div className="file-chip__actions">
         {preview && (
@@ -139,8 +156,14 @@ export const UploadedFileChip: React.FC<UploadedFileChipProps> = ({ file, disabl
           </button>
         )}
         {!readOnly && (
-          <button type="button" className="file-chip__remove" aria-label={removeLabel} disabled={disabled} onClick={() => { forgetPreview(file.token); onRemove?.(file); }}>
-            Quitar
+          <button
+            type="button"
+            className="file-chip__remove"
+            aria-label={removeLabel}
+            disabled={disabled || isRemoving || !onRemove}
+            onClick={() => void handleRemove()}
+          >
+            {isRemoving ? 'Quitando…' : 'Quitar'}
           </button>
         )}
       </div>
