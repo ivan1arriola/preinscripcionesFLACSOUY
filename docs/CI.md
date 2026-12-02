@@ -68,3 +68,11 @@ node scripts/ci/check-dependency-audit.mjs pnpm-audit.json
 ```
 
 El control incremental usa `BASE_SHA` cuando está disponible; en CI se entrega el SHA base del PR o el SHA anterior del push.
+
+## Integridad de ejecución y arquitectura (E1.7)
+
+- API y Web ejecutan cobertura por separado, aunque el typecheck falle. Los reportes JSON bloquean ejecuciones vacías, pruebas omitidas, pendientes, fallidas y conteos incoherentes. La API exige las 13 suites PostgreSQL históricas y la variable de conexión. Se verifican los cuatro mínimos de cobertura existentes. Playwright rechaza resultados vacíos, omitidos, inestables o fallidos.
+- Guarda AST incremental contra el merge-base: tipos sin control, afirmaciones no nulas, modificadores de pruebas, dependencias prohibidas entre capas y paquetes, ciclos de imports relativos, y crecimiento de deuda de archivos de más de 400 líneas no vacías, funciones de más de 80 y complejidad estimada superior a 15. Los tests quedan fuera de los presupuestos de tamaño y arquitectura. No sustituye un analizador semántico.
+- Las métricas son por archivo; mover deuda a otro archivo requiere corregirla o revisar la política. Los ciclos se comparan por arista. Imports mixtos de tipos y valores se cuentan conservadoramente como dependencias de ejecución.
+- Sintaxis Bash de scripts versionados. Sin dependencias nuevas ni cambios en los ocho jobs que exige el despliegue.
+- Pendientes: ESLint semántico, Prettier, Knip, duplicación, mutación, accesibilidad, rendimiento y pruebas funcionales de idempotencia, leases, recuperación y migraciones fallidas.

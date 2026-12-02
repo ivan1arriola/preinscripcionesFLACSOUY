@@ -15,7 +15,7 @@
     "migrate:spreadsheets": "pnpm --filter api migrate:spreadsheets",
     "e2e": "playwright test",
     "ci:policy": "node scripts/ci/check-test-integrity.mjs && node scripts/ci/check-diff-policy.mjs",
-    "ci:policy:test": "node --test scripts/ci/ci-policy.test.mjs"
+    "ci:policy:test": "node --test scripts/ci/ci-policy.test.mjs scripts/ci/quality-ratchet.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

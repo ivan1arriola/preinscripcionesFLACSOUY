@@ -50,11 +50,20 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
       - name: Compilar contratos
+        id: contracts
         run: pnpm --filter @flacso/contracts build
       - name: Typecheck
         run: pnpm typecheck
-      - name: Tests y cobertura (candado mínimo)
-        run: pnpm test:coverage
+      - name: API — pruebas y cobertura
+        if: ${{ steps.contracts.outcome == 'success' && !cancelled() }}
+        run: |
+          pnpm --filter api test:coverage --reporter=json --outputFile="$RUNNER_TEMP/api-tests.json"
+          node scripts/ci/check-test-report.mjs api "$RUNNER_TEMP/api-tests.json" apps/api/coverage/coverage-summary.json
+      - name: Web — pruebas y cobertura
+        if: ${{ steps.contracts.outcome == 'success' && !cancelled() }}
+        run: |
+          pnpm --filter web test:coverage --reporter=json --outputFile="$RUNNER_TEMP/web-tests.json"
+          node scripts/ci/check-test-report.mjs web "$RUNNER_TEMP/web-tests.json" apps/web/coverage/coverage-summary.json
       - name: Guardar resumen de cobertura
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -269,7 +278,9 @@ jobs:
           WEB_URL: http://127.0.0.1:5173
           DATABASE_URL: postgres://test:test@127.0.0.1:5433/preinscripciones_test
           ADMIN_ALLOWED_EMAILS: admin@example.test
-        run: pnpm e2e
+        run: |
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/e2e-tests.json" pnpm e2e --reporter=list,json
+          node scripts/ci/check-test-report.mjs e2e "$RUNNER_TEMP/e2e-tests.json"
       - name: Logs del stack en caso de fallo
         if: failure()
         run: |
@@ -307,6 +318,12 @@ jobs:
         run: pnpm ci:policy:test
       - name: Bloquear pruebas enfocadas y omisiones incondicionales
         run: node scripts/ci/check-test-integrity.mjs
+      - name: Bloquear regresiones de arquitectura, complejidad y seguridad de tipos
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci/check-quality-ratchet.mjs
+      - name: Validar sintaxis de scripts de shell
+        run: git ls-files -z '*.sh' | xargs -0 -r -n 1 bash -n
       - name: Bloquear antipatrones nuevos en el diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
