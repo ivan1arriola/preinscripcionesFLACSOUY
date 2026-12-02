@@ -228,3 +228,11 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
   - `75a7ae2`: rechazo temprano de envíos con archivos sin sesión (`submission-routes.ts`) y eliminación de parseo manual de cookies redundante en `admin-session.ts` y `admin-auth-routes.ts`.
   - `a496b2d`: permisos `700`/`600` (`umask 077`) en volcados de base de `scripts/deploy-production.sh`.
 - **Nota de relevo:** El e2e `tests/e2e/mobile-preinscription.spec.ts` quedó con aserción vieja (`overflow-x: hidden` vs `clip`); se corrige en E1 / Incremento 2.
+
+### 2026-12-02 00:38 -03:00 — E1 / Incremento 7: integridad de pruebas y arquitectura incremental
+
+- **Quién:** ChatGPT (GPT-6.2; revisión estática e implementación).
+- **Rama:** ci/endurecimiento-integridad, basada en el PR #23 (73eacdff).
+- **Cambios:** guardas AST incrementales de arquitectura, ciclos, complejidad, tamaño, tipos y omisiones; validación de reportes Vitest/Playwright y cobertura; eliminación de permiso de ejecución vacía en Web; ejecución independiente de las suites; sintaxis shell; ocho pruebas unitarias nuevas de las guardas. Se conservan los ocho jobs y los umbrales.
+- **Verificación:** revisión de contenido y referencias de workflow; ejecución de guardas, typecheck, cobertura, build y E2E pendientes en GitHub Actions; revisión independiente pendiente. No se declara CI verde ni se fusiona.
+- **Pendientes:** controles semánticos de lint, formato, duplicación, exportaciones sin uso, mutación, accesibilidad y rendimiento; pruebas funcionales y protección de rama.
