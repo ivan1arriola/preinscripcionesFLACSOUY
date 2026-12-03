@@ -4,21 +4,28 @@ import type { Kysely } from 'kysely';
 import { createKyselyDb } from '../kysely.js';
 import { runMigrations } from '../migrate.js';
 
-const testDatabaseUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL ?? process.env.SMTP_MIGRATION_TEST_DATABASE_URL;
-const integrationDescribe = testDatabaseUrl ? describe : describe.skip;
-const sourceUrl = new URL(testDatabaseUrl ?? 'postgres://flacso:flacso_password@localhost:5433/flacso_preinscripciones');
+const testDatabaseUrl =
+  process.env.PREINSCRIPTIONS_TEST_DATABASE_URL?.trim() ||
+  process.env.SMTP_MIGRATION_TEST_DATABASE_URL?.trim() ||
+  undefined;
 
-integrationDescribe('014_smtp_email_settings migration', () => {
+describe.skipIf(!testDatabaseUrl)('014_smtp_email_settings migration', () => {
   const databaseName = `flacso_smtp_migration_${process.pid}_${Date.now()}`;
-  const adminUrl = new URL(sourceUrl);
-  const testUrl = new URL(sourceUrl);
-  adminUrl.pathname = '/postgres';
-  testUrl.pathname = `/${databaseName}`;
 
+  let adminUrl: URL | undefined;
   let db: Kysely<any> | undefined;
   let databaseCreated = false;
 
   beforeAll(async () => {
+    if (!testDatabaseUrl) {
+      throw new Error('PREINSCRIPTIONS_TEST_DATABASE_URL es obligatoria para ejecutar esta prueba.');
+    }
+    const sourceUrl = new URL(testDatabaseUrl);
+    adminUrl = new URL(sourceUrl);
+    const testUrl = new URL(sourceUrl);
+    adminUrl.pathname = '/postgres';
+    testUrl.pathname = `/${databaseName}`;
+
     const admin = new Client({ connectionString: adminUrl.toString() });
     await admin.connect();
     try {
@@ -32,7 +39,7 @@ integrationDescribe('014_smtp_email_settings migration', () => {
 
   afterAll(async () => {
     await db?.destroy();
-    if (!databaseCreated) return;
+    if (!databaseCreated || !adminUrl) return;
 
     const admin = new Client({ connectionString: adminUrl.toString() });
     await admin.connect();

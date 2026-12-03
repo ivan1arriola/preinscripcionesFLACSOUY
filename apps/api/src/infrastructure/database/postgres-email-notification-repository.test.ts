@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import crypto from 'node:crypto';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { runMigrations } from './migrate.js';
 import { PostgresEmailNotificationRepository } from './postgres-email-notification-repository.js';
 import type { SubmissionNotificationSnapshot } from '../../application/notification-snapshot.js';
@@ -9,8 +9,8 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('PostgresEmailNotificationRepository (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
-  const repository = new PostgresEmailNotificationRepository(db);
+  let db: KyselyDb;
+  let repository: PostgresEmailNotificationRepository;
 
   const sampleSnapshot: SubmissionNotificationSnapshot = {
     submissionId: '',
@@ -55,6 +55,8 @@ integrationDescribe('PostgresEmailNotificationRepository (Integration with Postg
   }
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    repository = new PostgresEmailNotificationRepository(db);
     await runMigrations(db);
   });
 
@@ -63,7 +65,7 @@ integrationDescribe('PostgresEmailNotificationRepository (Integration with Postg
   });
 
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   it('ensures notifications idempotently without duplicating deliveries', async () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { sql } from 'kysely';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { PostgresSubmissionRepository } from './postgres-submission-repository.js';
 import { runMigrations } from './migrate.js';
 
@@ -8,15 +8,17 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('PostgresSubmissionRepository (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
-  const repository = new PostgresSubmissionRepository(db);
+  let db: KyselyDb;
+  let repository: PostgresSubmissionRepository;
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    repository = new PostgresSubmissionRepository(db);
     await runMigrations(db);
   });
 
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   it('guarda el seguimiento de campaña junto con la preinscripción y lo lista por fecha', async () => {

@@ -82,7 +82,11 @@ Tablas normalizadas creadas mediante Kysely:
 
 ### Inicio rápido con Docker Compose:
 ```bash
-# Levantar todos los servicios y compilar imágenes
+# Preparar variables de entorno locales (POSTGRES_PASSWORD y DATABASE_URL son obligatorias)
+cp .env.example .env
+# Editá .env reemplazando POSTGRES_PASSWORD y DATABASE_URL antes de levantar el stack
+
+# Levantar todos los servicios y compilar imágenes (o `pnpm compose:up`)
 docker compose up -d --build
 
 # Verificar estado de salud de la API
@@ -101,6 +105,9 @@ pnpm test
 # Ejecutar comprobación estática de tipos estricta
 pnpm typecheck
 
-# Ejecutar migraciones sobre PostgreSQL local
+# Fuera de Docker, tsx no carga .env automáticamente: exportá DATABASE_URL en la shell
+# antes de correr migraciones, API dev, sweep:once o pnpm e2e local
+export DATABASE_URL="postgres://flacso:<tu_password_local>@127.0.0.1:5433/flacso_preinscripciones"
 pnpm db:migrate
+# Ejemplos equivalentes: pnpm --filter api dev | pnpm --filter api sweep:once | pnpm e2e
 ```

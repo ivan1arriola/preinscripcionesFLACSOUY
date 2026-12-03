@@ -21,12 +21,20 @@ La especificación funcional y arquitectónica se encuentra en:
 
 ## Ejecución Local y Docker
 
+Antes de levantar servicios con Docker Compose, copiá `.env.example` a `.env` y definí `POSTGRES_PASSWORD` (obligatoria para `docker compose`) y `DATABASE_URL`:
+
 ```bash
-# Iniciar servicios con Docker Compose
+cp .env.example .env
+# Editá .env definiendo POSTGRES_PASSWORD y DATABASE_URL
+
+# Iniciar servicios con Docker Compose (o `pnpm compose:up`; expone puertos solo en 127.0.0.1)
 docker compose up -d --build
 
-# Ejecutar migraciones (si se corre fuera de Docker)
+# Ejecutar migraciones o scripts fuera de Docker:
+# tsx no carga .env automáticamente, por lo que debés exportar DATABASE_URL en la shell
+export DATABASE_URL="postgres://flacso:<tu_password_local>@127.0.0.1:5433/flacso_preinscripciones"
 pnpm --filter api db:migrate
+# También aplica a: pnpm --filter api dev | pnpm --filter api sweep:once | pnpm e2e
 
 # Ejecutar pruebas unitarias y de integración (PREINSCRIPTIONS_TEST_DATABASE_URL habilita PostgreSQL 16)
 pnpm test

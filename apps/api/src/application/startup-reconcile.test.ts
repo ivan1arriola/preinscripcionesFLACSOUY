@@ -3,7 +3,7 @@ import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'node:crypto';
-import { createKyselyDb } from '../infrastructure/database/kysely.js';
+import { createKyselyDb, type KyselyDb } from '../infrastructure/database/kysely.js';
 import { runMigrations } from '../infrastructure/database/migrate.js';
 import { PostgresSubmissionRepository } from '../infrastructure/database/postgres-submission-repository.js';
 import { PostgresSubmissionRecoveryRepository } from '../infrastructure/database/postgres-submission-recovery-repository.js';
@@ -28,20 +28,24 @@ function pdf(content = 'pdf-bytes') {
 }
 
 integrationDescribe('startupReconcile (Integración)', () => {
-  const db = createKyselyDb(dbUrl);
-  const submissions = new PostgresSubmissionRepository(db);
-  const recoveryRepo = new PostgresSubmissionRecoveryRepository(db);
-  const processingRepo = new PostgresSubmissionProcessingRepository(db);
+  let db: KyselyDb;
+  let submissions: PostgresSubmissionRepository;
+  let recoveryRepo: PostgresSubmissionRecoveryRepository;
+  let processingRepo: PostgresSubmissionProcessingRepository;
 
   let rootDir: string;
   let fileStorage: TemporaryFileStorage;
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    submissions = new PostgresSubmissionRepository(db);
+    recoveryRepo = new PostgresSubmissionRecoveryRepository(db);
+    processingRepo = new PostgresSubmissionProcessingRepository(db);
     await runMigrations(db);
   }, 30000);
 
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
