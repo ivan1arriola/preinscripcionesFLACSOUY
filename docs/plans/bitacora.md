@@ -11,13 +11,13 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 
 ## Estado general de épicas
 
-> Estado verificado al 2026-11-26: `main` en GitHub está en `3a63f0d` (**PR #20**: E1 / Incremento 5 con los 6 jobs en verde + protección de `main` verificada con **PR #21** bloqueado).
+> Estado contrastado al 2026-12-02: `main` en GitHub está en `dce3b48` (PR #22, corrección de adjuntos). E0 y E1 están integradas. E2a está implementada en una rama local y se valida para su integración. Los PR #23 y #24 corresponden a refuerzos de CI, no a E2a.
 
 | Épica | Estado | Rama | Responsable / Autor | Notas |
 |---|---|---|---|---|
 | **E0** Hotfixes inmediatos | Cerrada en `main` (PR #15) | `main` (`cbe04e6`) | Iván Arriola + Claude (código/plan); Codex y Antigravity (revisiones, QA e integración) | 4 commits de código E0 sobre `main` (`586a378`) + `.max-w-md`/`.shadow-xl`/`border: 0`, `keepMessages` en `AdminSpreadsheetSettingsCard`, no disparo GA4/Meta sin sesión y `overflow-x: clip` en E2E; fusionada por squash en `cbe04e6`. |
 | **E1** Base de calidad (reducida) | Cerrada en main (PRs #16–#20) | `main` (`3a63f0d`) | Iván Arriola (decisiones), Antigravity (planificación y ejecución) y Codex (CI y despliegue) | Incrementos 1–5 integrados en `main` con los 6 jobs en verde, protección de rama `main` activada (`squash` obligatorio, `enforce_admins: true`, 6 checks requeridos) y rechazo empírico verificado en PR #21. |
-| **E2** Dependencias (`a` / `b` / `c`) | En curso (E2a en PR sobre main; E2b y E2c pendientes) | `chore/e2a-menores-y-retiro-ses` (sobre `main` `3a63f0d`) | Iván Arriola (E2a base) y Antigravity (integración/revisión) | E2a (menores/parches + retiro `@aws-sdk/client-sesv2` / `SETTING_SES_*`) en PR tras cerrar E1; E2b y E2c pendientes. |
+| **E2** Dependencias (`a` / `b` / `c`) | En curso (E2a en validación para integración; E2b y E2c pendientes) | `chore/e2a-cierre` sobre `main` `dce3b48` | Iván Arriola, Antigravity y Codex | E2a contiene menores/parches y retiro de `@aws-sdk/client-sesv2` / `SETTING_SES_*`. Pendientes su CI, integración y despliegue antes de E2b. |
 | **E3** Seguridad (reducida) | Pendiente | — | Por asignar | — |
 | **E4** Panel: navegación y base de UI | Asignada (no iniciada) | — | Antigravity con equipo de agentes (ver [`AGENTS.md`](../../AGENTS.md)); Iván Arriola (decisiones) | Roles y modelos en [`AGENTS.md`](../../AGENTS.md). Arranca cuando E1, E2, E3 y E5 estén cerradas y `main` protegida. |
 | **E5** Administradores por UI | Pendiente | — | Por asignar | — |
@@ -42,6 +42,12 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-02 23:40 -03:00 — E2a: cierre e integración del incremento pendiente
+- **Quién y alcance.** Codex (`gpt-6.1-sol`) retoma el código existente de Iván Arriola y Antigravity en `c306634`, actualizado con `main` en `f94fd45`. Rama aislada `chore/e2a-cierre`, worktree `worktrees/preinscripciones-e2a-cierre`. Revisión y QA independientes antes del PR, sin cambios funcionales ajenos a E2a.
+- **Estado comprobado.** `main` remoto en `dce3b48`. El PR #22 corrigió adjuntos y no integró E2a. PR #23 hacia `main` y PR #24 hacia #23 siguen abiertos y contienen refuerzos de CI. Se conserva su trabajo separado.
+- **Revisión y QA independientes.** `Reviewer` y `QA` (`gpt-6.1-sol`) aprobaron el incremento. El revisor comprobó el diff completo contra `origin/main`, los consumidores retirados, lockfile y conservación de ajustes SMTP existentes. QA ejecutó con Node 24.20.0 / pnpm 12.14.0 `pnpm install --frozen-lockfile`, contratos, `pnpm typecheck`, `pnpm test` y `pnpm build`, todos con salida 0. API: 83 suites aprobadas, 13 saltadas, 681 tests aprobados y 68 saltados (66 requieren PostgreSQL y 2 POSIX). Web: 38 suites y 186 tests aprobados, sin saltos. Build: 195 módulos Vite, `main.js` presente y ningún test compilado en API. Guardas de higiene (437 archivos) y migraciones aprobadas.
+- **Pendiente de CI e integración.** Abrir PR y comprobar PostgreSQL 16, cobertura, imágenes Docker y E2E antes del squash. Docker local no disponible. Los avisos de React `act(...)` y tamaño de chunks son no bloqueantes. El despliegue sigue siendo un paso del operador según las reglas del proyecto y precede al inicio de E2b.
 
 ### 2026-11-26 18:17 -03:00 — E2a: Actualización de dependencias menores/parches y retiro de cliente/ajustes SES
 - **Quién y rama.** Iván Arriola (commit base `56f8ee6`) y Antigravity en integración/revisión sobre `main` (`3a63f0d`): `Orchestrator` (`Gemini 4 Carbon Medium`), `Implementer` (`inherit`), `Reviewer` (`pro`), `QA` (`inherit` / `qa-verifier`). Rama: `chore/e2a-menores-y-retiro-ses`.
