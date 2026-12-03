@@ -11,7 +11,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 
 ## Estado general de épicas
 
-> Estado contrastado al 2026-12-03: `main` está en `8246e536` (PR #43, **E5 Entrega 3a**: endpoints `GET/POST/DELETE /api/admin/settings/admins` y endurecimiento de repositorios), aprobada en CI (`47179381582` **6/6**) y desplegada en `servidor-flacso`. En curso **E5 — Administradores por UI** (**Entrega 3b**: `AdminAdminsSettingsCard` y cierre funcional de E5) sobre la rama `feat/e5-admin-admins-ui` desde `main` (`8246e536`), quedando únicamente pendiente **E5.4** (contracción de `admin_users` tras la ventana de rollback). Los PR #23 y #24 corresponden a refuerzos de CI.
+> Estado contrastado al 2026-12-03: `main` está en `f375444b` (PR #44, **E5 Entrega 3b**: `AdminAdminsSettingsCard` y cierre funcional de E5), aprobada en CI (`47195113849` **6/6**) y con `QA` (`cfb9219a`) **`APROBADO`**, quedando únicamente pendiente **E5.4** (contracción de `admin_users`) tras la ventana de rollback. En curso **E4 — Panel: navegación y base de UI** (**Incremento 1**: `wouter`, `React.lazy` para páginas admin y `<button>` nativo en el logo) sobre la rama `feat/e4-wouter-lazy-admin` desde `main` (`f375444b`). Los PR #23 y #24 corresponden a refuerzos de CI.
 
 | Épica | Estado | Rama | Responsable / Autor | Notas |
 |---|---|---|---|---|
@@ -19,14 +19,14 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E1** Base de calidad (reducida) | Cerrada en main (PRs #16–#20) | `main` (`3a63f0d`) | Iván Arriola (decisiones), Antigravity (planificación y ejecución) y Codex (CI y despliegue) | Incrementos 1–5 integrados en `main` con los 6 jobs en verde, protección de rama `main` activada (`squash` obligatorio, `enforce_admins: true`, 6 checks requeridos) y rechazo empírico verificado en PR #21. |
 | **E2** Dependencias (`a` / `b` / `c`) | Cerrada en `main` (`21231d44`, PR #40) y desplegada | `main` (`21231d44`) | Iván Arriola, Codex y Antigravity | E2a (`db51ffa`), E2b 7/7 (`635ada74`), E2c paso 1 (PR #39 `35257d4e`, `React 19.3.1`) y E2c paso 2 (PR #40 `21231d44ed6b8e16ff217432922faa1f501fabda`, `pdfjs-dist 6.5.438`, CI `47156980835` 6/6, `pnpm audit --audit-level=high` bloqueante en CI, `PREVIOUS_SHA=35257d4e`, `QA` `inherit` post-despliegue `APROBADO`). |
 | **E3** Seguridad (reducida) | Cerrada en `main` (PRs #34–#38) y desplegada en `fe17f42a` | `main` (`fe17f42a`) | Antigravity | Incremento 1 cerrado en PR #34 (`f38a0295`, CI `47075280774` 6/6). Incremento 2 cerrado en PR #35 (`999a8a38`, CI `47081848522` 6/6). Incremento 3 cerrado en PR #36 (`2b81d256`, CI `47088193337` 6/6). Incremento 4 cerrado en PR #37 (`a82553f2`, CI `47093851022` 6/6). Incremento 5 (cierre de E3 reducida, PR #38 `fe17f42a`, CI `47141927017` 6/6): retiro total de correos institucionales heredados, fixture `TEST_ADMIN_EMAIL = 'admin@example.test'` y activación de `check-hygiene.mjs --all` en CI; desplegado en `servidor-flacso` (`QA` `inherit` post-despliegue `APROBADO`). |
-| **E4** Panel: navegación y base de UI | Asignada (no iniciada) | — | Antigravity con equipo de agentes (ver [`AGENTS.md`](../../AGENTS.md)); Iván Arriola (decisiones) | Roles y modelos en [`AGENTS.md`](../../AGENTS.md). Arranca cuando E1, E2, E3 y E5 estén cerradas y `main` protegida. |
-| **E5** Administradores por UI | En curso (Entrega 3b; cierre funcional previo a E5.4) | `feat/e5-admin-admins-ui` | Antigravity | Entregas 1/4 (`ec81f949`, PR #41, `QA` `fb594831` `APROBADO`), 2/4 (`bf4825ea`, PR #42, CI `47171889434` 6/6, `QA` `5af24370` `APROBADO`) y 3a (`8246e536`, PR #43, CI `47179381582` 6/6, desplegada) cerradas en `main`. Entrega 3b completa la UI (`AdminAdminsSettingsCard` en pestaña Seguridad); queda E5.4 (contracción de `admin_users`) tras la ventana de rollback. |
+| **E4** Panel: navegación y base de UI | En curso (Incremento 1) | `feat/e4-wouter-lazy-admin` | Antigravity con equipo de agentes (ver [`AGENTS.md`](../../AGENTS.md)); Iván Arriola (decisiones) | Roles y modelos en [`AGENTS.md`](../../AGENTS.md). Incremento 1 incorpora `wouter` (`^3.13.0`), carga diferida (`React.lazy` + `Suspense`) de `AdminLoginPage` y `AdminProfilesPage` y `<button>` nativo accesible en el logo de cabecera. |
+| **E5** Administradores por UI | Cerrada funcionalmente en `main` (`f375444b`, PR #44); resta E5.4 tras rollback | `main` (`f375444b`) | Antigravity | Entregas 1/4 (`ec81f949`, PR #41, `QA` `fb594831` `APROBADO`), 2/4 (`bf4825ea`, PR #42, CI `47171889434` 6/6, `QA` `5af24370` `APROBADO`), 3a (`8246e536`, PR #43, CI `47179381582` 6/6, desplegada) y 3b (`f375444b`, PR #44, CI `47195113849` 6/6, `QA` `cfb9219a` `APROBADO`) integradas en `main`; queda únicamente **E5.4** (contracción de `admin_users`) después de la ventana de rollback. |
 | **E6** Configuración en UI | Pendiente | — | Por asignar | — |
 | **E7** Portal y wizard | Pendiente | — | Por asignar | — |
 | **E8** Analítica mínima | Pendiente | — | Por asignar | — |
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
-| **E11** Rendimiento (quick wins) | Pendiente (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). |
+| **E11** Rendimiento (quick wins) | En curso (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). En E4 Incremento 1 (`wouter` + `React.lazy` admin), `index-*.js` baja de `770.53 kB` (`200.79 kB` gzip) a `674.09 kB` (`181.89 kB` gzip). |
 
 ---
 
@@ -42,6 +42,29 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-03 17:38 -03:00 — E4 Incremento 1: `wouter`, `React.lazy` para páginas admin, botón nativo en logo y cierre funcional de E5 (`f375444b`)
+- **Quién y alcance.** Antigravity (`Implementer` `inherit`) en rama `feat/e4-wouter-lazy-admin` creada desde `main` (`f375444b`). Alcance estricto: incorporar únicamente `wouter` (`^3.13.0`) en `apps/web`, cargar `AdminLoginPage` y `AdminProfilesPage` con `React.lazy` + `Suspense`, reemplazar el manejo manual de `window.history` y `popstate` en `apps/web/src/App.tsx` por `useLocation` de `wouter`, convertir el logo `.app-brand` en un `<button type="button">` nativo accesible, ampliar `apps/web/src/App.test.tsx`, verificar compatibilidad con `tests/e2e/` y medir el impacto en el bundle inicial (sin agregar otras librerías ni modificar `apps/api/`).
+- **Cierre funcional verificado de E5 (`f375444b`).** E5 Entrega 3b (PR #44, SHA `f375444b`) superó GitHub Actions CI (`47195113849`, **6/6** jobs en verde) y obtuvo `QA` (`cfb9219a`) **`APROBADO`**; **E5** queda funcionalmente cerrada en `main`, quedando únicamente **E5.4** (contracción de `admin_users` y retiro de `schema.ts`) para después de la ventana de rollback.
+- **Qué se hizo en E4 Incremento 1.**
+  - `apps/web/package.json` y `pnpm-lock.yaml`: agregado `wouter` (`^3.13.0`) vía `pnpm --filter web add wouter`, manteniendo el lockfile consistente (`pnpm install --frozen-lockfile`) y `0` vulnerabilidades `high`/`critical`.
+  - `apps/web/src/App.tsx`:
+    - Carga diferida de `AdminLoginPage` y `AdminProfilesPage` mediante `lazy(() => import(...).then((mod) => ({ default: mod.Admin... })))`.
+    - Reemplazo del estado manual `path` y el `useEffect` de `popstate` por `const [location, setLocation] = useLocation(); const path = normalizePath(location);`.
+    - Reemplazo de `window.history.pushState`/`replaceState` por `setLocation(HOME_PATH)`, `setLocation(legacyPath)`, `setLocation('/admin/perfiles/', { replace: true })` y `setLocation('/admin/perfiles')`.
+    - Envoltura de la rama `{isAdminPath(path) ? (...)}` en `<Suspense fallback={<div className="text-center py-12"><p className="text-gray-500">Cargando panel administrativo...</p></div>}>`.
+    - Reemplazo de `<div className="app-brand ..." role="button" tabIndex={0} onKeyDown={...}>` por `<button type="button" className="app-brand flex items-center cursor-pointer" onClick={handleGoHome}>` con `<img ...>`, `<span className="app-brand-divider" aria-hidden="true" />` y `<span className="app-brand-title">Preinscripciones</span>`.
+  - `apps/web/src/app.css`: agregados `font: inherit; color: inherit;` a `.app-brand` junto a sus reglas base y `:focus-visible`.
+  - `apps/web/src/App.test.tsx`: **12/12** tests en verde (los 9 existentes más cobertura para el `<button>` nativo del logo + navegación con `wouter` a `/admin/perfiles`, redirección `replace` desde `/accounts/google/login/callback/` tras login OAuth y renderizado del fallback de `Suspense` durante la carga diferida de `AdminLoginPage`).
+  - Compatibilidad con `tests/e2e/admin-session.spec.ts` y `tests/e2e/preinscriptions.spec.ts`: verificada por lectura (las rutas `/`, `/admin/perfiles`, `/seminario/.../`, encabezados y selectores se conservan intactos).
+- **Medición del impacto en bundle (E11) con `pnpm build` (`vite v8.4.1`, `192` módulos en `902ms`).**
+  - Bundle inicial `dist/assets/index-C3-Ra_7S.js`: **`674.09 kB` crudos / `181.89 kB` gzip** vs. **`770.53 kB` crudos / `200.79 kB` gzip** en E5.3b (`-96.44 kB` crudos / `-18.90 kB` gzip en el bundle inicial).
+  - CSS inicial `dist/assets/index-Dyq9qBlm.css`: `51.29 kB` crudos / `10.99 kB` gzip.
+  - Nuevos chunks diferidos de administración: `dist/assets/AdminProfilesPage-BHAS3Are.js` (`97.07 kB` crudos / `20.36 kB` gzip), `dist/assets/AdminProfilesPage-Cq2wwjDm.css` (`11.88 kB` crudos / `2.63 kB` gzip) y `dist/assets/AdminLoginPage-WWm8QlkG.js` (`2.91 kB` crudos / `1.44 kB` gzip).
+  - Chunks PDF y HTML: `dist/index.html` (`0.41 kB` / `0.28 kB` gzip), `dist/assets/pdf.worker.min-B5Yc7dP4.mjs` (`1,327.59 kB`), `dist/assets/pdf.worker.min-B7U8ptvh.js` (`0.06 kB` / `0.08 kB` gzip) y `dist/assets/pdf-BtDmaPWW.js` (`500.13 kB` / `152.65 kB` gzip).
+- **Verificaciones ejecutadas en local tras la última edición.**
+  - `node scripts/ci/check-migrations.mjs`, `node scripts/ci/check-hygiene.mjs --all`, `pnpm typecheck`, `pnpm --filter web test:coverage` (**39/39** suites, **200/200** tests; cobertura global `76.57 % líneas / 74.65 % sentencias / 69.26 % funciones / 65.52 % ramas`, sobre `75 / 73 / 67 / 64`), `pnpm build` y `pnpm audit --audit-level=high` (`0` high/critical; `1` moderate preexistente en `qs` vía `apps__api>express>qs`).
+- **Pendiente:** revisión independiente (`Reviewer`), verificación `QA` y corrida en GitHub Actions CI para fusionar por squash en `main` antes de avanzar con los siguientes incrementos de E4 (Radix, lucide-react, TanStack Query y migración gradual de secciones).
 
 ### 2026-12-03 16:45 -03:00 — E5 Entrega 3b: UI de gestión de administradores (`AdminAdminsSettingsCard`) y cierre funcional de E5
 - **Quién y alcance.** Antigravity (`Implementer` `inherit`) en rama `feat/e5-admin-admins-ui` creada desde `main` (`8246e536`). Alcance estricto: agregar tipos y métodos CRUD de administradores en `apps/web/src/api/client.ts`, crear `AdminAdminsSettingsCard`, encapsular estilos responsivos con paleta FLACSO en `apps/web/src/pages/admin-responsive.css`, montarla en la pestaña Seguridad de `AdminProfilesPage` y cubrirla con tests unitarios e integración de página (sin usar `window.confirm`/`window.alert`, sin correos `@flacso.edu.uy` y sin tocar `apps/api/` ni `admin_users`).

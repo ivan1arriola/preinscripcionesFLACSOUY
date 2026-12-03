@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useLocation } from 'wouter';
 import type { DiagnosticTarget } from '@flacso/contracts';
 import { apiClient } from './api/client';
 import { initTracking } from './api/meta-pixel';
 import { HomePage } from './pages/HomePage';
 import { TargetPage } from './pages/TargetPage';
-import { AdminLoginPage } from './pages/AdminLoginPage';
-import { AdminProfilesPage } from './pages/AdminProfilesPage';
 import { ClosedRegistrationNotice } from './components/ClosedRegistrationNotice';
 import {
   HOME_PATH,
@@ -13,6 +12,13 @@ import {
   legacyPathForTarget,
   resolveLegacyPermalink,
 } from './domain/legacy-permalink-resolution';
+
+const AdminLoginPage = lazy(() =>
+  import('./pages/AdminLoginPage').then((mod) => ({ default: mod.AdminLoginPage })),
+);
+const AdminProfilesPage = lazy(() =>
+  import('./pages/AdminProfilesPage').then((mod) => ({ default: mod.AdminProfilesPage })),
+);
 
 const ADMIN_CALLBACK_PATH = '/accounts/google/login/callback/';
 
@@ -22,7 +28,8 @@ const isAdminPath = (path: string): boolean =>
 export function App() {
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [closedNotice, setClosedNotice] = useState<{ isConflict: boolean; title?: string } | null>(null);
-  const [path, setPath] = useState(() => normalizePath(window.location.pathname));
+  const [location, setLocation] = useLocation();
+  const path = normalizePath(location);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [isAdminChecking, setIsAdminChecking] = useState(() => isAdminPath(path) && path !== ADMIN_CALLBACK_PATH);
@@ -31,12 +38,6 @@ export function App() {
     if (isAdminPath(path)) return;
     apiClient.getPublicConfig().then(initTracking).catch(() => {});
   }, [path]);
-
-  useEffect(() => {
-    const onPopState = () => setPath(normalizePath(window.location.pathname));
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
 
   useEffect(() => {
     if (!isAdminPath(path) || path === ADMIN_CALLBACK_PATH || isAdminLoggedIn) {
@@ -111,8 +112,7 @@ export function App() {
   }, [path]);
 
   const handleGoHome = () => {
-    window.history.pushState({}, '', HOME_PATH);
-    setPath(HOME_PATH);
+    setLocation(HOME_PATH);
     setSelectedTargetId(null);
     setClosedNotice(null);
     setRouteError(null);
@@ -121,8 +121,7 @@ export function App() {
   const handleSelectTarget = (target: DiagnosticTarget) => {
     const legacyPath = legacyPathForTarget(target);
     if (legacyPath) {
-      window.history.pushState({}, '', legacyPath);
-      setPath(legacyPath);
+      setLocation(legacyPath);
       return;
     }
 
@@ -132,8 +131,7 @@ export function App() {
   const handleAdminLoginSuccess = () => {
     setIsAdminLoggedIn(true);
     if (path === ADMIN_CALLBACK_PATH) {
-      window.history.replaceState({}, '', '/admin/perfiles/');
-      setPath('/admin/perfiles/');
+      setLocation('/admin/perfiles/', { replace: true });
     }
   };
 
@@ -141,19 +139,15 @@ export function App() {
     <div className="app-shell min-h-screen bg-gray-50 flex flex-col">
       <header className="app-header">
         <div className="app-header-content max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div
+          <button
+            type="button"
             className="app-brand flex items-center cursor-pointer"
             onClick={handleGoHome}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') handleGoHome();
-            }}
           >
             <img className="app-brand-logo" src="/logo-flacso-claro.png" alt="FLACSO Uruguay" width="104" height="42" />
             <span className="app-brand-divider" aria-hidden="true" />
-            <p className="app-brand-title">Preinscripciones</p>
-          </div>
+            <span className="app-brand-title">Preinscripciones</span>
+          </button>
 
           <div>
             {isAdminPath(path) ? (
@@ -167,10 +161,7 @@ export function App() {
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  window.history.pushState({}, '', '/admin/perfiles');
-                  setPath('/admin/perfiles/');
-                }}
+                onClick={() => setLocation('/admin/perfiles')}
                 className="app-header-action"
               >
                 Administración
@@ -182,23 +173,31 @@ export function App() {
 
       <main className="app-main flex-1 max-w-5xl w-full mx-auto px-4 py-8">
         {isAdminPath(path) ? (
-          isAdminChecking ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">Verificando sesión administrativa...</p>
-            </div>
-          ) : isAdminLoggedIn ? (
-            <AdminProfilesPage
-              onRequireLogin={() => setIsAdminLoggedIn(false)}
-              onLogout={() => {
-                setIsAdminLoggedIn(false);
-                handleGoHome();
-              }}
-            />
-          ) : (
-            <AdminLoginPage
-              onLoginSuccess={handleAdminLoginSuccess}
-            />
-          )
+          <Suspense
+            fallback={
+              <div className="text-center py-12">
+                <p className="text-gray-500">Cargando panel administrativo...</p>
+              </div>
+            }
+          >
+            {isAdminChecking ? (
+              <div className="text-center py-12">
+                <p className="text-gray-500">Verificando sesión administrativa...</p>
+              </div>
+            ) : isAdminLoggedIn ? (
+              <AdminProfilesPage
+                onRequireLogin={() => setIsAdminLoggedIn(false)}
+                onLogout={() => {
+                  setIsAdminLoggedIn(false);
+                  handleGoHome();
+                }}
+              />
+            ) : (
+              <AdminLoginPage
+                onLoginSuccess={handleAdminLoginSuccess}
+              />
+            )}
+          </Suspense>
         ) : selectedTargetId ? (
           <TargetPage targetId={selectedTargetId} onBack={handleGoHome} />
         ) : closedNotice ? (
