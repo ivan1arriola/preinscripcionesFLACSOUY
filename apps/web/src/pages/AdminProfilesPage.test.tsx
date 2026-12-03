@@ -56,6 +56,20 @@ vi.mock('../api/client.js', async () => {
       listRecoveries: vi.fn().mockResolvedValue({
         recoveries: [],
       }),
+      getRecaptchaSettings: vi.fn().mockResolvedValue({
+        recaptcha: {
+          enabled: false,
+          siteKey: '',
+          hasSecretKey: false,
+          minScore: 0.5,
+        },
+      }),
+      getAdminUsers: vi.fn().mockResolvedValue({
+        admins: [],
+        currentUserEmail: 'admin@example.test',
+      }),
+      addAdminUser: vi.fn(),
+      removeAdminUser: vi.fn(),
     },
   };
 });
@@ -117,6 +131,28 @@ describe('AdminProfilesPage Component', () => {
     });
     vi.mocked(apiClient.listRecoveries).mockResolvedValue({
       recoveries: [],
+    });
+    vi.mocked(apiClient.getRecaptchaSettings).mockResolvedValue({
+      recaptcha: {
+        enabled: false,
+        siteKey: '',
+        hasSecretKey: false,
+        minScore: 0.5,
+      },
+    });
+    vi.mocked(apiClient.getAdminUsers).mockResolvedValue({
+      admins: [
+        {
+          email: 'admin@example.test',
+          source: 'env',
+          removable: false,
+          nonRemovableReason: 'env_protected',
+          isCurrentUser: true,
+          addedBy: null,
+          addedAt: null,
+        },
+      ],
+      currentUserEmail: 'admin@example.test',
     });
   });
 
@@ -210,5 +246,19 @@ describe('AdminProfilesPage Component', () => {
       expect(apiClient.adminLogout).toHaveBeenCalledWith('csrf-123');
       expect(handleLogout).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('renders AdminAdminsSettingsCard inside the Seguridad tab', async () => {
+    vi.mocked(apiClient.getAdminMe).mockResolvedValue({ user: mockAdminUser, csrfToken: 'csrf-123' });
+
+    render(<AdminProfilesPage onRequireLogin={vi.fn()} onLogout={vi.fn()} />);
+
+    const securityTab = await screen.findByRole('tab', { name: /Seguridad/i });
+    fireEvent.click(securityTab);
+
+    expect(await screen.findByRole('heading', { name: 'Administradores del panel' })).toBeInTheDocument();
+    expect(await screen.findByText(/Protección anti-spam/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Seguimiento de campañas' })).toBeInTheDocument();
+    expect(apiClient.getAdminUsers).toHaveBeenCalledTimes(1);
   });
 });

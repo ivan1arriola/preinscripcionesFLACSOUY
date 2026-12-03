@@ -687,7 +687,64 @@ export const apiClient = {
     }
     return res.json();
   },
+
+  async getAdminUsers(): Promise<{ admins: AdminAllowedEntry[]; currentUserEmail: string }> {
+    const res = await fetch('/api/admin/settings/admins');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error?.code || 'ADMIN_USERS_ERROR', err.error?.message || 'Error al obtener la lista de administradores');
+    }
+    return res.json();
+  },
+
+  async addAdminUser(
+    csrfToken: string,
+    email: string,
+  ): Promise<{ ok: boolean; message: string; admin: AdminAllowedEntry }> {
+    const res = await fetch('/api/admin/settings/admins', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-csrf-token': csrfToken,
+      },
+      body: JSON.stringify({ email }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error?.code || 'ADD_ADMIN_ERROR', err.error?.message || 'No se pudo agregar el administrador');
+    }
+    return res.json();
+  },
+
+  async removeAdminUser(
+    csrfToken: string,
+    email: string,
+  ): Promise<{ ok: boolean; message: string; email: string; revokedSessions: number }> {
+    const res = await fetch(`/api/admin/settings/admins/${encodeURIComponent(email)}`, {
+      method: 'DELETE',
+      headers: {
+        'x-csrf-token': csrfToken,
+      },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error?.code || 'REMOVE_ADMIN_ERROR', err.error?.message || 'No se pudo quitar el administrador');
+    }
+    return res.json();
+  },
 };
+
+export type AdminNonRemovableReason = 'env_protected' | 'self';
+
+export interface AdminAllowedEntry {
+  email: string;
+  source: 'env' | 'database' | 'both';
+  removable: boolean;
+  nonRemovableReason: AdminNonRemovableReason | null;
+  isCurrentUser: boolean;
+  addedBy: string | null;
+  addedAt: string | null;
+}
 
 export interface PublicConfig {
   recaptcha: { enabled: boolean; siteKey?: string; action?: string };
