@@ -120,7 +120,7 @@
 - Produce: evidencia de aceptación o una lista concreta de bloqueos.
 
 - [ ] Ejecutar deploy a un puerto/hostname de staging o prueba interna antes de cambiar el dominio.
-- [ ] Probar login Google con `web@flacso.edu.uy` y callback productivo exacto.
+- [ ] Probar login Google con cuenta autorizada (`admin@example.com`) y callback productivo exacto.
 - [ ] Leer ofertas desde WordPress y comprobar separación entre ofertas académicas y seminarios.
 - [ ] Crear una preinscripción de prueba, cargar documentos y comprobar Sheets/Drive y limpieza temporal.
 - [ ] Confirmar que la solicitud de prueba esté identificada y pueda eliminarse o marcarse como prueba sin tocar información histórica.

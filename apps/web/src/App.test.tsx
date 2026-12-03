@@ -98,7 +98,7 @@ describe('App legacy registration routes', () => {
     window.history.replaceState({}, '', '/admin/perfiles');
     vi.mocked(apiClient.getAdminMe).mockResolvedValue({
       user: {
-        email: 'web@flacso.edu.uy',
+        email: 'admin@example.test',
         name: 'Webmaster FLACSO',
         role: 'admin',
       },
@@ -108,7 +108,7 @@ describe('App legacy registration routes', () => {
     render(<App />);
 
     expect(await screen.findByText('Administración de Preinscripciones')).toBeInTheDocument();
-    expect(screen.getByText('web@flacso.edu.uy')).toBeInTheDocument();
+    expect(screen.getByText('admin@example.test')).toBeInTheDocument();
   });
 
   it('renders login page when visiting /admin/perfiles with expired or absent session', async () => {

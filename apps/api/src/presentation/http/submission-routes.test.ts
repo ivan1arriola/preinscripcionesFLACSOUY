@@ -396,7 +396,7 @@ describe('Submission HTTP Routes', () => {
           ensureForTarget: async () => ({ spreadsheetId: 'sheet-abc', sheetName: 'Inscripciones' }),
         } as any,
         emailNotificationRepository: notifRepo,
-        getMasterEmails: async () => ['master@flacso.edu.uy'],
+        getMasterEmails: async () => ['master@example.test'],
       });
 
       const tempServer = app.listen(0);

@@ -4,10 +4,10 @@ import type { AdminUser } from '../domain/admin-user.js';
 
 export const getAllowedAdminEmails = (): string[] => {
   const envVal = process.env.ADMIN_ALLOWED_EMAILS;
-  if (envVal) {
-    return envVal.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (!envVal) {
+    return [];
   }
-  return ['web@flacso.edu.uy'];
+  return envVal.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 };
 
 export const getAdminSessionTtlMs = (): number => {
@@ -23,7 +23,6 @@ export const getAdminSessionTtlMs = (): number => {
   return 12 * 60 * 60 * 1000;
 };
 
-export const ALLOWED_ADMIN_EMAIL = 'web@flacso.edu.uy';
 export const ADMIN_SESSION_COOKIE = 'flacso_admin_session';
 
 export interface AdminSession {

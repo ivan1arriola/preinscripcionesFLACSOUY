@@ -1,11 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import { GoogleIdentityVerifier } from './google-oidc.js';
+import { TEST_ADMIN_EMAIL } from '../fixtures/test-emails.js';
 
 describe('GoogleIdentityVerifier', () => {
-  it('successfully verifies a valid authorization code for web@flacso.edu.uy with verified email and matching nonce', async () => {
+  it('successfully verifies a valid authorization code for admin user with verified email and matching nonce', async () => {
     const mockExchange = vi.fn().mockResolvedValue({
       sub: 'google-sub-123',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       email_verified: true,
       name: 'FLACSO Uruguay Web',
       picture: 'https://flacso.edu.uy/avatar.png',
@@ -27,7 +28,7 @@ describe('GoogleIdentityVerifier', () => {
     });
 
     expect(identity.sub).toBe('google-sub-123');
-    expect(identity.email).toBe('web@flacso.edu.uy');
+    expect(identity.email).toBe(TEST_ADMIN_EMAIL);
     expect(identity.emailVerified).toBe(true);
     expect(identity.name).toBe('FLACSO Uruguay Web');
     expect(identity.picture).toBe('https://flacso.edu.uy/avatar.png');
@@ -36,7 +37,7 @@ describe('GoogleIdentityVerifier', () => {
   it('rejects when email is unverified', async () => {
     const mockExchange = vi.fn().mockResolvedValue({
       sub: 'google-sub-unverified',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       email_verified: false,
       name: 'Unverified Web',
       nonce: 'nonce-1',
@@ -61,7 +62,7 @@ describe('GoogleIdentityVerifier', () => {
   it('rejects when nonce does not match', async () => {
     const mockExchange = vi.fn().mockResolvedValue({
       sub: 'google-sub-123',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       email_verified: true,
       name: 'FLACSO Web',
       nonce: 'different-nonce',
@@ -86,7 +87,7 @@ describe('GoogleIdentityVerifier', () => {
   it('rejects when audience (client ID) does not match', async () => {
     const mockExchange = vi.fn().mockResolvedValue({
       sub: 'google-sub-123',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       email_verified: true,
       name: 'FLACSO Web',
       aud: 'wrong-client-id',
@@ -109,7 +110,7 @@ describe('GoogleIdentityVerifier', () => {
   it('rejects when issuer is not Google', async () => {
     const mockExchange = vi.fn().mockResolvedValue({
       sub: 'google-sub-123',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       email_verified: true,
       name: 'FLACSO Web',
       aud: 'client-id-123',

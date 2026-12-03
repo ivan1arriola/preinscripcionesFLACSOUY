@@ -58,19 +58,6 @@ export async function up(db: Kysely<any>): Promise<void> {
   // Additive columns to submissions
   await sql`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS profile_version_id varchar(64)`.execute(db);
   await sql`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS profile_snapshot jsonb`.execute(db);
-
-  // Seed default admin user
-  await db
-    .insertInto('admin_users')
-    .values({
-      id: 'admin_flacso_web',
-      google_subject: 'bootstrap_web_flacso',
-      email: 'web@flacso.edu.uy',
-      name: 'Webmaster FLACSO Uruguay',
-      role: 'admin',
-    })
-    .onConflict((oc) => oc.column('email').doNothing())
-    .execute();
 }
 
 export async function down(db: Kysely<any>): Promise<void> {

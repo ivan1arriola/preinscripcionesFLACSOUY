@@ -99,7 +99,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onLoginSuccess }
         </button>
 
         <p className="admin-login-note">
-          Solo cuentas institucionales autorizadas (<code>web@flacso.edu.uy</code>) tienen acceso de edición.
+          Solo cuentas institucionales autorizadas tienen acceso de edición.
         </p>
       </div>
     </section>

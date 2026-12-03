@@ -285,7 +285,7 @@ jobs:
       - name: Guarda de correos reales y secretos
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node scripts/ci/check-hygiene.mjs
+        run: node scripts/ci/check-hygiene.mjs --all
 
       # En E1 y E2 hay vulnerabilidades conocidas que se resuelven recién en las actualizaciones de E2;
       # pasa a bloqueante al cerrar E2.

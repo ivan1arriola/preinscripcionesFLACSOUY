@@ -33,7 +33,7 @@ describe('catalogHealthResponse', () => {
   it('never leaks the error message, token or emails', () => {
     const result = catalogHealthResponse({
       tokenConfigured: true,
-      result: { error: { statusCode: 401, message: 'Bearer abc secret@flacso.edu.uy' } },
+      result: { error: { statusCode: 401, message: 'Bearer abc secret@example.test' } },
     });
     expect(JSON.stringify(result)).not.toMatch(/Bearer|secret|@/);
     expect(Object.keys(result).sort()).toEqual(['code', 'rejectedTargets', 'status']);

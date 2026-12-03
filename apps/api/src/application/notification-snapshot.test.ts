@@ -12,7 +12,7 @@ describe('SubmissionNotificationSnapshot', () => {
     kind: 'academic_offer',
     title: 'Diploma Superior en Educación, Imágenes y Medios',
     registrationOpen: true,
-    notificationEmails: ['Coordinacion.Educacion@flacso.edu.uy', 'secretaria@flacso.edu.uy', 'coordinacion.educacion@flacso.edu.uy'],
+    notificationEmails: ['Coordinacion.Educacion@example.test', 'secretaria@example.test', 'coordinacion.educacion@example.test'],
     configRevision: 'rev-1',
     orientations: [],
     mentions: [],
@@ -54,7 +54,7 @@ describe('SubmissionNotificationSnapshot', () => {
     expect(snapshot.targetKind).toBe('academic_offer');
     expect(snapshot.applicantEmail).toBe('ana.silva@example.com');
     expect(snapshot.applicantName).toBe('Ana Silva');
-    expect(snapshot.notificationEmails).toEqual(['coordinacion.educacion@flacso.edu.uy', 'secretaria@flacso.edu.uy']);
+    expect(snapshot.notificationEmails).toEqual(['coordinacion.educacion@example.test', 'secretaria@example.test']);
     expect(snapshot.templateVersion).toBe('preinscription-notification-v1');
 
     // Values should match labels from fields

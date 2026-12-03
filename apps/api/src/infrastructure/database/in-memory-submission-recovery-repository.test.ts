@@ -76,10 +76,10 @@ describe('InMemorySubmissionRecoveryRepository', () => {
     expect(afterRetry?.attemptCount).toBe(2);
 
     // Discard
-    await repo.discard(record.id, 'admin@flacso.edu.uy', 'Discard test');
+    await repo.discard(record.id, 'admin@example.test', 'Discard test');
     const discarded = await repo.findById(record.id);
     expect(discarded?.status).toBe('discarded');
-    expect(discarded?.discardedBy).toBe('admin@flacso.edu.uy');
+    expect(discarded?.discardedBy).toBe('admin@example.test');
   });
 
   it('deletes expired records', async () => {

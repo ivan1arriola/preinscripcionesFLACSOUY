@@ -161,7 +161,7 @@ En JSON, el campo debe ser `notificationEmail`, omitido o `null` cuando no está
 
 - [x] **Paso 1: Escribir pruebas del contrato REST**
 
-Agregar casos para una oferta con `notificationEmail: "coordinacion@flacso.edu.uy"` y un seminario con `notificationEmail: null`. Verificar que ausencia/null sea aceptado y el valor válido se conserve. Agregar un caso de entrada inválida en el administrador y comprobar que el guardado la convierte en vacío/null; el REST nunca debe publicar una dirección inválida.
+Agregar casos para una oferta con `notificationEmail: "coordinacion@example.com"` y un seminario con `notificationEmail: null`. Verificar que ausencia/null sea aceptado y el valor válido se conserve. Agregar un caso de entrada inválida en el administrador y comprobar que el guardado la convierte en vacío/null; el REST nunca debe publicar una dirección inválida.
 
 - [x] **Paso 2: Agregar el campo en WordPress**
 

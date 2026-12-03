@@ -482,7 +482,7 @@ export function createAdminSettingsRoutes(
 
       if (field === 'fromEmail') {
         reason = 'El remitente debe ser una dirección de correo válida.';
-        action = 'Verifique el formato del remitente (ej. notificaciones@flacso.edu.uy).';
+        action = 'Verifique el formato del remitente (ej. notificaciones@example.com).';
       } else if (field === 'replyToEmail') {
         reason = 'La dirección de respuesta (reply-to) debe ser un correo válido.';
         action = 'Verifique el formato o deje el campo vacío si no desea configurar reply-to.';
@@ -1141,6 +1141,14 @@ export function createAdminSettingsRoutes(
   });
 
   router.post('/recoveries/:id/retry', async (req, res) => {
+    const adminEmail = (req as RequestWithAdminSession).adminUser?.email;
+    if (!adminEmail) {
+      res.status(401).json({
+        error: { code: 'UNAUTHORIZED', message: 'Se requiere una sesión administrativa activa.' },
+      });
+      return;
+    }
+
     if (!submissionRecoveryRepository || !submissionRepository || !catalog) {
       res.status(503).json({
         error: { code: 'RECOVERY_UNAVAILABLE', message: 'Servicio de recuperación no disponible.' },
@@ -1148,7 +1156,6 @@ export function createAdminSettingsRoutes(
       return;
     }
 
-    const adminEmail = (req as RequestWithAdminSession).adminUser?.email ?? 'web@flacso.edu.uy';
     const result = await retryFailedSubmission(
       {
         recoveryIdOrSubmissionId: req.params.id,
@@ -1225,6 +1232,14 @@ export function createAdminSettingsRoutes(
   });
 
   router.delete('/recoveries/:id', async (req, res) => {
+    const adminEmail = (req as RequestWithAdminSession).adminUser?.email;
+    if (!adminEmail) {
+      res.status(401).json({
+        error: { code: 'UNAUTHORIZED', message: 'Se requiere una sesión administrativa activa.' },
+      });
+      return;
+    }
+
     if (!submissionRecoveryRepository) {
       res.status(503).json({
         error: { code: 'RECOVERY_UNAVAILABLE', message: 'Servicio de recuperación no disponible.' },
@@ -1249,7 +1264,6 @@ export function createAdminSettingsRoutes(
 
     const parsed = DiscardRecoverySchema.safeParse(req.body);
     const reason = parsed.success ? parsed.data?.reason : undefined;
-    const adminEmail = (req as RequestWithAdminSession).adminUser?.email ?? 'web@flacso.edu.uy';
 
     await submissionRecoveryRepository.discard(recovery.id, adminEmail, reason);
 

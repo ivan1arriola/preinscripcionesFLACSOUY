@@ -78,7 +78,7 @@ describe('retryFailedSubmission', () => {
   it('retries only notification creation without writing another spreadsheet row', async () => {
     const record = await recoveryRepo.recordFailure({ submissionId: 'sub_notify', targetId: 'diplomado-salud-c2', stage: 'notifications', safeError: 'No se pudo encolar', retentionDays: 7, spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/original/edit', documentsFolderUrl: 'https://drive.google.com/drive/folders/original' });
     recoveryRepo.setDetails(record.id, { values: { email: 'maria@example.com' }, files: [{ token: 'file-1', fieldKey: 'cv', originalName: 'cv.pdf', size: 10, mimeType: 'application/pdf', status: 'success', driveFileId: 'drive-cv' }] });
-    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@flacso.edu.uy' }, {
+    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@example.test' }, {
       recoveryRepository: recoveryRepo, submissionRepository: submissionRepo, catalog,
       spreadsheetDependencies: { targetSpreadsheetService: mockTargetSpreadsheetService as any, repository: mockSpreadsheetRepo as any },
       notificationDependencies: { repository: mockNotificationRepo },
@@ -95,7 +95,7 @@ describe('retryFailedSubmission', () => {
     const record = await recoveryRepo.recordFailure({ submissionId: 'sub_notify_fail', targetId: 'diplomado-salud-c2', stage: 'notifications', safeError: 'No se pudo encolar', retentionDays: 7 });
     recoveryRepo.setDetails(record.id, { values: { email: 'maria@example.com' }, files: [] });
     mockNotificationRepo.ensureForSubmission.mockRejectedValue(new Error('database unavailable'));
-    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@flacso.edu.uy' }, {
+    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@example.test' }, {
       recoveryRepository: recoveryRepo, submissionRepository: submissionRepo, catalog,
       spreadsheetDependencies: { targetSpreadsheetService: mockTargetSpreadsheetService as any, repository: mockSpreadsheetRepo as any },
       notificationDependencies: { repository: mockNotificationRepo },
@@ -113,7 +113,7 @@ describe('retryFailedSubmission', () => {
       const target = await originalRevalidateTarget(id);
       return target ? { ...target, notificationEmails: [] } : null;
     });
-    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@flacso.edu.uy' }, {
+    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@example.test' }, {
       recoveryRepository: recoveryRepo, submissionRepository: submissionRepo, catalog,
       notificationDependencies: { repository: mockNotificationRepo },
     });
@@ -142,7 +142,7 @@ describe('retryFailedSubmission', () => {
 
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin@flacso.edu.uy',
+      adminEmail: 'admin@example.test',
     }, {
       recoveryRepository: recoveryRepo,
       submissionRepository: submissionRepo,
@@ -169,7 +169,7 @@ describe('retryFailedSubmission', () => {
     const record = await recoveryRepo.recordFailure({ submissionId: 'sub_sheet_no_email', targetId: 'diplomado-salud-c2', stage: 'sheets', safeError: 'Sheets error', retentionDays: 7 });
     recoveryRepo.setDetails(record.id, { values: { email: 'maria@example.com' }, files: [] });
     vi.spyOn(catalog, 'revalidateTarget').mockImplementation(async (id) => { const target = await originalRevalidateTarget(id); return target ? { ...target, notificationEmails: [] } : null; });
-    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@flacso.edu.uy' }, {
+    const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@example.test' }, {
       recoveryRepository: recoveryRepo, submissionRepository: submissionRepo, catalog,
       spreadsheetDependencies: { targetSpreadsheetService: mockTargetSpreadsheetService as any, repository: mockSpreadsheetRepo as any },
       notificationDependencies: { repository: mockNotificationRepo },
@@ -194,7 +194,7 @@ describe('retryFailedSubmission', () => {
 
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin@flacso.edu.uy',
+      adminEmail: 'admin@example.test',
     }, {
       recoveryRepository: recoveryRepo,
       submissionRepository: submissionRepo,
@@ -248,7 +248,7 @@ describe('retryFailedSubmission', () => {
 
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin@flacso.edu.uy',
+      adminEmail: 'admin@example.test',
     }, {
       recoveryRepository: recoveryRepo,
       submissionRepository: submissionRepo,
@@ -306,7 +306,7 @@ describe('retryFailedSubmission', () => {
 
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin@flacso.edu.uy',
+      adminEmail: 'admin@example.test',
     }, {
       recoveryRepository: recoveryRepo,
       submissionRepository: submissionRepo,
@@ -346,12 +346,12 @@ describe('retryFailedSubmission', () => {
     });
 
     // Claim first by worker A
-    await recoveryRepo.claim(subRecord.id, now, 60000, 'worker-a@flacso.edu.uy');
+    await recoveryRepo.claim(subRecord.id, now, 60000, 'worker-a@example.test');
 
     // Attempt retry by admin B while lock is active
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin-b@flacso.edu.uy',
+      adminEmail: 'admin-b@example.test',
       now,
     }, {
       recoveryRepository: recoveryRepo,
@@ -377,7 +377,7 @@ describe('retryFailedSubmission', () => {
 
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin@flacso.edu.uy',
+      adminEmail: 'admin@example.test',
     }, {
       recoveryRepository: recoveryRepo,
       submissionRepository: submissionRepo,
@@ -398,11 +398,11 @@ describe('retryFailedSubmission', () => {
       safeError: 'Original error',
     });
 
-    await recoveryRepo.discard(subRecord.id, 'admin@flacso.edu.uy', 'Duplicado');
+    await recoveryRepo.discard(subRecord.id, 'admin@example.test', 'Duplicado');
 
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin@flacso.edu.uy',
+      adminEmail: 'admin@example.test',
     }, {
       recoveryRepository: recoveryRepo,
       submissionRepository: submissionRepo,
@@ -438,7 +438,7 @@ describe('retryFailedSubmission', () => {
 
     const result = await retryFailedSubmission({
       recoveryIdOrSubmissionId: subRecord.id,
-      adminEmail: 'admin@flacso.edu.uy',
+      adminEmail: 'admin@example.test',
     }, {
       recoveryRepository: recoveryRepo,
       submissionRepository: submissionRepo,

@@ -21,12 +21,12 @@ describe('email-config', () => {
 
   describe('parseMasterEmails and serializeMasterEmails', () => {
     it('normalizes, deduplicates, and filters valid emails from comma/newline strings and JSON arrays', () => {
-      const rawText = ' Admin@flacso.edu.uy , WEB@FLACSO.EDU.UY\nadmin@flacso.edu.uy; not-an-email \n';
+      const rawText = ' Admin@example.test , WEB@EXAMPLE.TEST\nadmin@example.test; not-an-email \n';
       const parsed = parseMasterEmails(rawText);
-      expect(parsed).toEqual(['admin@flacso.edu.uy', 'web@flacso.edu.uy']);
+      expect(parsed).toEqual(['admin@example.test', 'web@example.test']);
 
-      const jsonRaw = JSON.stringify(['coordinacion@flacso.edu.uy', ' ADMIN@flacso.edu.uy ']);
-      expect(parseMasterEmails(jsonRaw)).toEqual(['coordinacion@flacso.edu.uy', 'admin@flacso.edu.uy']);
+      const jsonRaw = JSON.stringify(['coordinacion@example.test', ' ADMIN@example.test ']);
+      expect(parseMasterEmails(jsonRaw)).toEqual(['coordinacion@example.test', 'admin@example.test']);
     });
 
     it('returns empty array on empty or null input', () => {
@@ -36,8 +36,8 @@ describe('email-config', () => {
     });
 
     it('serializes valid emails and rejects invalid ones', () => {
-      const serialized = serializeMasterEmails(['  Admin@flacso.edu.uy ', 'info@flacso.edu.uy']);
-      expect(JSON.parse(serialized)).toEqual(['admin@flacso.edu.uy', 'info@flacso.edu.uy']);
+      const serialized = serializeMasterEmails(['  Admin@example.test ', 'info@example.test']);
+      expect(JSON.parse(serialized)).toEqual(['admin@example.test', 'info@example.test']);
 
       expect(() => serializeMasterEmails(['bad-email'])).toThrow(/inválido/);
     });
@@ -45,21 +45,21 @@ describe('email-config', () => {
 
   describe('masking and validation helpers', () => {
     it('masks emails correctly according to local-part length', () => {
-      expect(maskEmail('a@flacso.edu.uy')).toBe('a***@flacso.edu.uy');
-      expect(maskEmail('ab@flacso.edu.uy')).toBe('a***@flacso.edu.uy');
-      expect(maskEmail('notificaciones@flacso.edu.uy')).toBe('no***s@flacso.edu.uy');
+      expect(maskEmail('a@example.test')).toBe('a***@example.test');
+      expect(maskEmail('ab@example.test')).toBe('a***@example.test');
+      expect(maskEmail('notificaciones@example.test')).toBe('no***s@example.test');
       expect(maskEmail('invalid')).toBe('***');
     });
 
     it('identifies masked email strings', () => {
-      expect(isMaskedEmail('no***s@flacso.edu.uy')).toBe(true);
+      expect(isMaskedEmail('no***s@example.test')).toBe(true);
       expect(isMaskedEmail('***')).toBe(true);
-      expect(isMaskedEmail('real@flacso.edu.uy')).toBe(false);
+      expect(isMaskedEmail('real@example.test')).toBe(false);
     });
 
     it('validates plain and masked email strings', () => {
-      expect(isValidEmailOrMasked('valid@flacso.edu.uy')).toBe(true);
-      expect(isValidEmailOrMasked('no***s@flacso.edu.uy')).toBe(true);
+      expect(isValidEmailOrMasked('valid@example.test')).toBe(true);
+      expect(isValidEmailOrMasked('no***s@example.test')).toBe(true);
       expect(isValidEmailOrMasked('invalid-email')).toBe(false);
       expect(isValidEmailOrMasked('not an email@flacso')).toBe(false);
     });
@@ -80,12 +80,12 @@ describe('email-config', () => {
       const repo = new MemorySystemSettingsRepository();
       const service = new EncryptedSettingsService(repo, masterKey);
       await service.setEncryptedSetting(SETTING_EMAIL_NOTIFICATIONS_ENABLED, 'true');
-      await service.setEncryptedSetting(SETTING_NOTIFICATION_MASTER_EMAILS, serializeMasterEmails(['master@flacso.edu.uy']));
+      await service.setEncryptedSetting(SETTING_NOTIFICATION_MASTER_EMAILS, serializeMasterEmails(['master@example.test']));
 
       const config = await loadEmailConfig(service, { isProduction: false, providerOverride: 'fake' });
       expect(config.enabled).toBe(true);
       expect(config.provider).toBe('fake');
-      expect(config.masterEmails).toEqual(['master@flacso.edu.uy']);
+      expect(config.masterEmails).toEqual(['master@example.test']);
       expect(config.smtp).toBeUndefined();
     });
 
@@ -123,15 +123,15 @@ describe('email-config', () => {
       expect(config).toEqual({
         enabled: true,
         provider: 'smtp',
-        masterEmails: ['master@flacso.edu.uy', 'web@flacso.edu.uy'],
+        masterEmails: ['master@example.test', 'web@example.test'],
         smtp: {
           host: 'email-smtp.us-east-1.amazonaws.com',
           port: 587,
           security: 'starttls',
           username: 'smtp-user',
           password: 'smtp-secret-password',
-          fromEmail: 'preinscripciones@flacso.edu.uy',
-          replyToEmail: 'respuestas@flacso.edu.uy',
+          fromEmail: 'preinscripciones@example.test',
+          replyToEmail: 'respuestas@example.test',
         },
       });
     });
@@ -152,7 +152,7 @@ describe('email-config', () => {
         ses_aws_access_key_id: 'enc:v1:historical-access-key',
         ses_aws_secret_access_key: 'enc:v1:historical-secret-key',
         ses_region: 'us-east-1',
-        ses_from_email: 'legacy@flacso.edu.uy',
+        ses_from_email: 'legacy@example.test',
       };
       const repo = new MemorySystemSettingsRepository({
         email_notifications_enabled: 'true',
@@ -177,7 +177,7 @@ describe('email-config', () => {
         ses_aws_access_key_id: 'historical-access-key',
         ses_aws_secret_access_key: 'historical-secret-key',
         ses_region: 'us-east-1',
-        ses_from_email: 'legacy@flacso.edu.uy',
+        ses_from_email: 'legacy@example.test',
       });
       const { service } = await createCompleteSmtpSettings({}, repo);
 
@@ -216,7 +216,7 @@ describe('email-config', () => {
         smtp_security: 'starttls',
         smtp_username: 'smtp-user',
         smtp_password: encryptedPassword,
-        email_from: 'preinscripciones@flacso.edu.uy',
+        email_from: 'preinscripciones@example.test',
         email_reply_to: '',
       });
       const serviceWithoutKey = new EncryptedSettingsService(repo, '');
@@ -253,7 +253,7 @@ describe('email-config', () => {
       await service.setEncryptedSetting('smtp_last_connection_test_ok', 'false');
       await service.setEncryptedSetting('smtp_last_connection_test_error', 'previous safe error');
 
-      await invalidateSmtpVerificationStatus(service, 'admin@flacso.edu.uy');
+      await invalidateSmtpVerificationStatus(service, 'admin@example.test');
 
       for (const key of [
         'smtp_last_connection_test_at',
@@ -289,9 +289,9 @@ describe('email-config', () => {
     const values = {
       email_notifications_enabled: 'true',
       notification_master_emails: serializeMasterEmails([
-        ' Master@flacso.edu.uy ',
-        'WEB@FLACSO.EDU.UY',
-        'master@flacso.edu.uy',
+        ' Master@example.test ',
+        'WEB@EXAMPLE.TEST',
+        'master@example.test',
       ]),
       email_provider: 'smtp',
       smtp_host: ' EMAIL-SMTP.US-EAST-1.AMAZONAWS.COM ',
@@ -299,8 +299,8 @@ describe('email-config', () => {
       smtp_security: 'starttls',
       smtp_username: ' smtp-user ',
       smtp_password: 'smtp-secret-password',
-      email_from: ' Preinscripciones@FLACSO.EDU.UY ',
-      email_reply_to: ' Respuestas@FLACSO.EDU.UY ',
+      email_from: ' Preinscripciones@EXAMPLE.TEST ',
+      email_reply_to: ' Respuestas@EXAMPLE.TEST ',
       ...overrides,
     };
 

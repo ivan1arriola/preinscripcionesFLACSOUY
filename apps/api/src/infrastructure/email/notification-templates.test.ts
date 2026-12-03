@@ -14,7 +14,7 @@ describe('Notification Templates', () => {
     targetKind: 'academic_offer',
     applicantEmail: 'postulante@example.com',
     applicantName: 'Ana Silva',
-    notificationEmails: ['coordinacion@flacso.edu.uy'],
+    notificationEmails: ['coordinacion@example.test'],
     orderedFieldKeys: ['nombre', 'apellido', 'documento', 'email', 'pais', 'ciudad'],
     values: {
       nombre: { key: 'nombre', label: 'Nombres', value: 'Ana <script>alert(1)</script>' },
@@ -58,7 +58,7 @@ describe('Notification Templates', () => {
         sinTituloActual: { key: 'sinTituloActual', label: 'No poseo actualmente título', value },
       },
     };
-    for (const message of renderAllNotifications(snapshot, ['master@flacso.edu.uy'])) {
+    for (const message of renderAllNotifications(snapshot, ['master@example.test'])) {
       for (const body of [message.text, message.html]) {
         expect(body).not.toContain('No completados:');
         expect(body).toContain('Licenciatura');
@@ -76,7 +76,7 @@ describe('Notification Templates', () => {
         sinTituloActual: { key: 'sinTituloActual', label: 'No poseo actualmente título', value: 'Sí' },
       },
     };
-    for (const message of renderAllNotifications(snapshot, ['master@flacso.edu.uy'])) {
+    for (const message of renderAllNotifications(snapshot, ['master@example.test'])) {
       expect(message.text).toContain('No poseo actualmente título: Sí');
       expect(message.html).toContain('No poseo actualmente título');
     }
@@ -115,10 +115,10 @@ describe('Notification Templates', () => {
 
   describe('Operational notification (target & master)', () => {
     it('renders direct spreadsheet row and drive folder URLs for operational audience', () => {
-      const rendered = renderOperationalNotification(sampleSnapshot, 'target', 'coordinacion@flacso.edu.uy');
+      const rendered = renderOperationalNotification(sampleSnapshot, 'target', 'coordinacion@example.test');
 
       expect(rendered.audience).toBe('target');
-      expect(rendered.to).toBe('coordinacion@flacso.edu.uy');
+      expect(rendered.to).toBe('coordinacion@example.test');
       expect(rendered.subject).toContain('[Preinscripción]');
       expect(rendered.subject).toContain('Ana Silva');
       expect(rendered.subject).toContain('Diploma Superior en Educación');
@@ -171,7 +171,7 @@ describe('Notification Templates', () => {
     };
 
     it('abre con un resumen y botones, y agrupa los campos en secciones', () => {
-      const { html, text } = renderOperationalNotification(canonical, 'target', 'coordinacion@flacso.edu.uy');
+      const { html, text } = renderOperationalNotification(canonical, 'target', 'coordinacion@example.test');
 
       // Resumen con lo que más se busca
       expect(html).toContain('mailto:franco@example.com');
@@ -193,7 +193,7 @@ describe('Notification Templates', () => {
     });
 
     it('junta los campos sin respuesta y muestra el estado de cada documento', () => {
-      const { html, text } = renderOperationalNotification(canonical, 'master', 'master@flacso.edu.uy');
+      const { html, text } = renderOperationalNotification(canonical, 'master', 'master@example.test');
 
       expect(html).not.toContain('No completados:');
       expect(text).not.toContain('No completados:');
@@ -210,7 +210,7 @@ describe('Notification Templates', () => {
         spreadsheetRowUrl: 'javascript:alert(1)',
         documentsFolderUrl: 'https://drive.google.com/drive/folders/folder-id-abc',
       };
-      const { html } = renderOperationalNotification(hostile, 'target', 'coordinacion@flacso.edu.uy');
+      const { html } = renderOperationalNotification(hostile, 'target', 'coordinacion@example.test');
 
       expect(html).not.toContain('javascript:');
       expect(html).not.toContain('Abrir planilla');
@@ -234,7 +234,7 @@ describe('Notification Templates', () => {
 
   describe('renderAllNotifications', () => {
     it('creates applicant, target, and master notifications without duplicates', () => {
-      const masterEmails = ['master1@flacso.edu.uy', 'coordinacion@flacso.edu.uy', 'master2@flacso.edu.uy'];
+      const masterEmails = ['master1@example.test', 'coordinacion@example.test', 'master2@example.test'];
       const notifications = renderAllNotifications(sampleSnapshot, masterEmails);
 
       expect(notifications).toHaveLength(4); // 1 applicant, 1 target, 2 distinct masters (coordinacion is not duplicated)
@@ -242,20 +242,20 @@ describe('Notification Templates', () => {
       expect(notifications[0]?.to).toBe('postulante@example.com');
 
       expect(notifications[1]?.audience).toBe('target');
-      expect(notifications[1]?.to).toBe('coordinacion@flacso.edu.uy');
+      expect(notifications[1]?.to).toBe('coordinacion@example.test');
 
       const masterNotifs = notifications.filter((n) => n.audience === 'master');
-      expect(masterNotifs.map((n) => n.to)).toEqual(['master1@flacso.edu.uy', 'master2@flacso.edu.uy']);
+      expect(masterNotifs.map((n) => n.to)).toEqual(['master1@example.test', 'master2@example.test']);
     });
 
     it('sends one target notification per offer email', () => {
       const notifications = renderAllNotifications(
-        { ...sampleSnapshot, notificationEmails: ['coordinacion@flacso.edu.uy', 'secretaria@flacso.edu.uy'] },
-        ['secretaria@flacso.edu.uy']
+        { ...sampleSnapshot, notificationEmails: ['coordinacion@example.test', 'secretaria@example.test'] },
+        ['secretaria@example.test']
       );
       expect(notifications.filter((n) => n.audience === 'target').map((n) => n.to)).toEqual([
-        'coordinacion@flacso.edu.uy',
-        'secretaria@flacso.edu.uy',
+        'coordinacion@example.test',
+        'secretaria@example.test',
       ]);
       expect(notifications.some((n) => n.audience === 'master')).toBe(false);
     });
@@ -266,10 +266,10 @@ describe('Notification Templates', () => {
         notificationEmails: [],
       };
 
-      const notifications = renderAllNotifications(snapshotWithoutTargetEmail, ['master@flacso.edu.uy']);
+      const notifications = renderAllNotifications(snapshotWithoutTargetEmail, ['master@example.test']);
       expect(notifications).toHaveLength(2); // 1 applicant, 1 master
       expect(notifications.some((n) => n.audience === 'target')).toBe(false);
-      expect(notifications[1]?.to).toBe('master@flacso.edu.uy');
+      expect(notifications[1]?.to).toBe('master@example.test');
     });
   });
 });

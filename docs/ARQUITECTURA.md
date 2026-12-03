@@ -31,7 +31,7 @@ La plataforma utilizará **PostgreSQL** para su estado técnico y operativo inte
 PostgreSQL almacena:
 
 - perfiles de formulario versionados e inmutables por tipo de oferta (`maestria`, `especializacion`, `diplomado`, `diploma`, `seminar`);
-- usuarios administrativos autorizados con Google OIDC (`web@flacso.edu.uy`);
+- usuarios administrativos autorizados con Google OIDC (configurados vía `ADMIN_ALLOWED_EMAILS`, ej. `admin@example.com`);
 - eventos de auditoría administrativa (creación y activación de versiones);
 - instantáneas (*snapshots*) canónicas de perfil asociadas a cada preinscripción enviada;
 - caché de respuestas de WordPress;

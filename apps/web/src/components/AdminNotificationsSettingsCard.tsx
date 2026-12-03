@@ -441,7 +441,7 @@ export const AdminNotificationsSettingsCard: React.FC<AdminNotificationsSettings
                   placeholder={
                     settings?.smtp.fromEmail
                       ? 'Dejar vacío para conservar el remitente actual'
-                      : 'ej. preinscripciones@flacso.edu.uy'
+                      : 'ej. preinscripciones@example.com'
                   }
                   className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 ${
                     structuredError?.field === 'fromEmail' ? 'border-red-500 bg-red-50/30' : 'border-gray-300'
@@ -473,7 +473,7 @@ export const AdminNotificationsSettingsCard: React.FC<AdminNotificationsSettings
                   placeholder={
                     settings?.smtp.replyToEmail
                       ? 'Dejar vacío para conservar la dirección de respuesta actual'
-                      : 'ej. consultas@flacso.edu.uy'
+                      : 'ej. consultas@example.com'
                   }
                   className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 ${
                     structuredError?.field === 'replyToEmail' ? 'border-red-500 bg-red-50/30' : 'border-gray-300'
@@ -503,7 +503,7 @@ export const AdminNotificationsSettingsCard: React.FC<AdminNotificationsSettings
                 rows={3}
                 value={masterEmailsText}
                 onChange={(e) => setMasterEmailsText(e.target.value)}
-                placeholder="preinscripciones@flacso.edu.uy&#10;direccion@flacso.edu.uy"
+                placeholder="preinscripciones@example.com&#10;direccion@example.com"
                 className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
               />
               <p className="text-xs text-gray-500 mt-1">
@@ -548,7 +548,7 @@ export const AdminNotificationsSettingsCard: React.FC<AdminNotificationsSettings
             type="email"
             value={testEmail}
             onChange={(e) => setTestEmail(e.target.value)}
-            placeholder="correo-destino@flacso.edu.uy"
+            placeholder="correo-destino@example.com"
             className="flex-1 min-w-[280px] px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500"
             required
           />

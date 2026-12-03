@@ -29,10 +29,10 @@ describe('AdminNotificationsSettingsCard Component', () => {
       security: 'starttls',
       username: 'flacso_mailer',
       hasPassword: true,
-      fromEmail: 'no***s@flacso.edu.uy',
-      replyToEmail: 'co***s@flacso.edu.uy',
+      fromEmail: 'no***s@example.test',
+      replyToEmail: 'co***s@example.test',
     },
-    masterEmails: ['admin@flacso.edu.uy', 'soporte@flacso.edu.uy'],
+    masterEmails: ['admin@example.test', 'soporte@example.test'],
     status: {
       lastConnectionTestAt: null,
       lastConnectionTestOk: null,
@@ -70,8 +70,8 @@ describe('AdminNotificationsSettingsCard Component', () => {
     });
 
     // Check read-only masked status
-    expect(screen.getByText('no***s@flacso.edu.uy')).toBeInTheDocument();
-    expect(screen.getByText('co***s@flacso.edu.uy')).toBeInTheDocument();
+    expect(screen.getByText('no***s@example.test')).toBeInTheDocument();
+    expect(screen.getByText('co***s@example.test')).toBeInTheDocument();
 
     // Check inputs are empty with placeholder
     const fromInput = screen.getByPlaceholderText('Dejar vacío para conservar el remitente actual');
@@ -163,7 +163,7 @@ describe('AdminNotificationsSettingsCard Component', () => {
         undefined,
         'fromEmail',
         'El remitente debe ser una dirección de correo válida.',
-        'Verifique el formato del remitente (ej. notificaciones@flacso.edu.uy).'
+        'Verifique el formato del remitente (ej. notificaciones@example.com).'
       )
     );
 
@@ -180,7 +180,7 @@ describe('AdminNotificationsSettingsCard Component', () => {
       expect(screen.getByRole('alert')).toBeInTheDocument();
       expect(screen.getByText(/El remitente debe ser una dirección de correo válida\./i)).toBeInTheDocument();
       expect(
-        screen.getByText(/Verifique el formato del remitente \(ej\. notificaciones@flacso\.edu\.uy\)\./i)
+        screen.getByText(/Verifique el formato del remitente \(ej\. notificaciones@example\.com\)\./i)
       ).toBeInTheDocument();
     });
   });
@@ -189,7 +189,7 @@ describe('AdminNotificationsSettingsCard Component', () => {
     vi.mocked(apiClient.sendTestAdminEmail).mockResolvedValue({
       ok: true,
       providerMessageId: 'smtp-msg-999',
-      recipient: 'postulante@flacso.edu.uy',
+      recipient: 'postulante@example.test',
     });
 
     render(<AdminNotificationsSettingsCard csrfToken="csrf-token-123" />);
@@ -198,19 +198,19 @@ describe('AdminNotificationsSettingsCard Component', () => {
       expect(screen.getByText(/Envío de prueba SMTP/i)).toBeInTheDocument();
     });
 
-    const testInput = screen.getByPlaceholderText('correo-destino@flacso.edu.uy');
-    fireEvent.change(testInput, { target: { value: 'postulante@flacso.edu.uy' } });
+    const testInput = screen.getByPlaceholderText('correo-destino@example.com');
+    fireEvent.change(testInput, { target: { value: 'postulante@example.test' } });
 
     const sendBtn = screen.getByRole('button', { name: /Enviar correo de prueba/i });
     fireEvent.click(sendBtn);
 
     await waitFor(() => {
       expect(apiClient.sendTestAdminEmail).toHaveBeenCalledWith(
-        'postulante@flacso.edu.uy',
+        'postulante@example.test',
         'csrf-token-123'
       );
       expect(
-        screen.getByText(/Correo de prueba enviado con éxito a postulante@flacso\.edu\.uy/i)
+        screen.getByText(/Correo de prueba enviado con éxito a postulante@example\.test/i)
       ).toBeInTheDocument();
     });
   });

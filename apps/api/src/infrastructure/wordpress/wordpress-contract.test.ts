@@ -26,7 +26,7 @@ const simplifiedV1Response = {
         number: 11,
         name: 'Cohorte XI',
       },
-      notificationEmail: 'coordinacion@flacso.edu.uy',
+      notificationEmail: 'coordinacion@example.test',
       registrationOpen: true,
       registrationWindow: {
         from: null,
@@ -140,7 +140,7 @@ describe('WordPress Client & Contract Adapter', () => {
     expect(response.targets[0]!.offer?.type).toBe('diploma');
     expect(response.targets[0]!.orientations).toEqual(['Educación', 'Políticas Públicas']);
     expect(response.targets[0]!.mentions).toEqual(['Tecnología Educativa', 'Innovación Pública']);
-    expect(response.targets[0]!.notificationEmail).toBe('coordinacion@flacso.edu.uy');
+    expect(response.targets[0]!.notificationEmail).toBe('coordinacion@example.test');
     expect(response.targets[1]!.registrationOpen).toBe(false);
     expect(response.targets[1]!.registrationAvailability).toBe('closed');
     expect(response.targets[1]!.notificationEmail).toBeNull();
@@ -312,8 +312,8 @@ describe('WordPress Client & Contract Adapter', () => {
         targets: [
           {
             ...simplifiedV1Response.targets[0],
-            notificationEmail: 'coordinacion@flacso.edu.uy',
-            notificationEmails: ['coordinacion@flacso.edu.uy', ' Secretaria@flacso.edu.uy ', 'no-es-correo'],
+            notificationEmail: 'coordinacion@example.test',
+            notificationEmails: ['coordinacion@example.test', ' Secretaria@example.test ', 'no-es-correo'],
           },
         ],
       }),
@@ -324,7 +324,7 @@ describe('WordPress Client & Contract Adapter', () => {
     const catalog = new WordPressAcademicCatalog(client, new MemoryWordPressCache(), { ttlSeconds: 60 });
     const [target] = await catalog.listTargets();
 
-    expect(target!.notificationEmails).toEqual(['coordinacion@flacso.edu.uy', 'secretaria@flacso.edu.uy']);
+    expect(target!.notificationEmails).toEqual(['coordinacion@example.test', 'secretaria@example.test']);
   });
 
   it('keeps valid targets when another target breaks the contract', async () => {
@@ -414,7 +414,7 @@ describe('WordPress Client & Contract Adapter', () => {
       'Innovación Pública',
     ]);
     expect(targets1[0]!.title).toBe('Diploma Superior en Aprendizaje Visual e Inteligencia Artificial — Cohorte XI');
-    expect(targets1[0]!.notificationEmails).toEqual(['coordinacion@flacso.edu.uy']);
+    expect(targets1[0]!.notificationEmails).toEqual(['coordinacion@example.test']);
     expect(targets1[1]!.registrationAvailability).toBe('closed');
     expect(targets1[1]!.notificationEmails).toBeUndefined();
     expect(targets1[2]!.registrationAvailability).toBeUndefined();

@@ -41,7 +41,7 @@ describe('MauticEmailProvider', () => {
   it.each(['target', 'master'])('uses the team template for the %s audience', async (audience) => {
     const client = fakeClient();
     await new MauticEmailProvider(client, { applicantTemplateId: 11, teamTemplateId: 12 })
-      .send({ ...message, to: ['coordinacion@flacso.edu.uy'], tags: { ...message.tags, audience } });
+      .send({ ...message, to: ['coordinacion@example.test'], tags: { ...message.tags, audience } });
 
     expect(client.sendTemplateEmail.mock.calls[0]![0]).toBe(12);
   });
