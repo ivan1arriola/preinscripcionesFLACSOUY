@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-academic-catalog.js';
 import { InMemorySubmissionRepository } from '../../infrastructure/database/in-memory-submission-repository.js';
 import type { GoogleIdentityVerifierPort } from '../../infrastructure/auth/google-oidc.js';
+import { MemoryAdminSessionStore } from '../../application/admin-session.js';
 
 describe('Admin Auth HTTP Routes', () => {
   let server: Server;
@@ -220,5 +221,54 @@ describe('Admin Auth HTTP Routes', () => {
   it('GET /api/admin/me returns 401 when not authenticated', async () => {
     const res = await fetch(`${baseUrl}/api/admin/me`);
     expect(res.status).toBe(401);
+  });
+
+  it('captures async rejections in auth and me routers via Express 5 errorHandler (HTTP 500)', async () => {
+    const failingStore = new MemoryAdminSessionStore();
+    failingStore.getSession = async () => {
+      throw new Error('Session store unavailable');
+    };
+    failingStore.deleteSession = async () => {
+      throw new Error('Cannot delete session');
+    };
+
+    const app = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: new InMemorySubmissionRepository(),
+      googleIdentityVerifier: mockVerifier,
+      adminSessionStore: failingStore,
+      rateLimits: false,
+    });
+
+    let errServer!: Server;
+    await new Promise<void>((resolve) => {
+      errServer = app.listen(0, () => resolve());
+    });
+
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => rejections.push(reason);
+    process.on('unhandledRejection', onRejection);
+    try {
+      const addr = errServer.address();
+      const url = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
+
+      const meRes = await fetch(`${url}/api/admin/me`, {
+        headers: { Cookie: 'flacso_admin_session=sess_test' },
+      });
+      expect(meRes.status).toBe(500);
+      expect((await meRes.json()).error.code).toBe('INTERNAL_ERROR');
+
+      const logoutRes = await fetch(`${url}/api/admin/auth/logout`, {
+        method: 'POST',
+        headers: { Cookie: 'flacso_admin_session=sess_test' },
+      });
+      expect(logoutRes.status).toBe(500);
+      expect((await logoutRes.json()).error.code).toBe('INTERNAL_ERROR');
+
+      expect(rejections).toHaveLength(0);
+    } finally {
+      process.off('unhandledRejection', onRejection);
+      await new Promise<void>((resolve) => errServer.close(() => resolve()));
+    }
   });
 });

@@ -1091,4 +1091,28 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
       expect(data.error.message).toContain('chat not found');
     });
   });
+
+  it('captures async rejections via Express 5 errorHandler (HTTP 500)', async () => {
+    const spy = vi.spyOn(settingsRepository, 'getSetting').mockRejectedValueOnce(new Error('Database error'));
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => rejections.push(reason);
+    process.on('unhandledRejection', onRejection);
+
+    try {
+      const res = await fetch(`${baseUrl}/api/admin/settings`, {
+        headers: { Cookie: validCookie },
+      });
+      expect(res.status).toBe(500);
+      expect((await res.json()).error.code).toBe('INTERNAL_ERROR');
+      expect(rejections).toHaveLength(0);
+
+      const healthyRes = await fetch(`${baseUrl}/api/admin/settings`, {
+        headers: { Cookie: validCookie },
+      });
+      expect(healthyRes.status).toBe(200);
+    } finally {
+      spy.mockRestore();
+      process.off('unhandledRejection', onRejection);
+    }
+  });
 });

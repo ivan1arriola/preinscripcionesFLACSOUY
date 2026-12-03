@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
-import type { Router } from 'express';
-import { createAsyncRouter } from './async-router.js';
+import { Router } from 'express';
 import { z } from 'zod';
 import type { GoogleIdentityVerifierPort } from '../../infrastructure/auth/google-oidc.js';
 import type { AdminUser } from '../../domain/admin-user.js';
@@ -25,7 +24,7 @@ export function createAdminAuthRoutes(
   verifier: GoogleIdentityVerifierPort,
   sessionStore: AdminSessionStore
 ): Router {
-  const router = createAsyncRouter();
+  const router = Router();
 
   // Solicitudes de autorización en curso (state → nonce y redirectUri). Cada una se usa una sola vez.
   const pendingStates = new Map<string, { nonce: string; redirectUri: string; expiresAt: number }>();
@@ -185,7 +184,7 @@ export function createAdminAuthRoutes(
 }
 
 export function createAdminMeRoute(sessionStore: AdminSessionStore): Router {
-  const router = createAsyncRouter();
+  const router = Router();
 
   router.get('/me', async (req, res) => {
     const sessionId: string | undefined = req.cookies?.[ADMIN_SESSION_COOKIE];

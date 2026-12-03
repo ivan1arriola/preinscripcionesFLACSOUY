@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
+import { Router } from 'express';
 import { z } from 'zod';
 import type { AcademicCatalog } from '../../ports/academic-catalog.js';
 import type { SubmissionRepository } from '../../ports/submission-repository.js';
 import { montevideoDayStart, nextMontevideoMidnight } from '../../domain/campaign-tracking.js';
 import { offerWpIdOf, toExportItem } from '../../domain/preinscription-export.js';
-import { createAsyncRouter } from './async-router.js';
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -24,8 +24,8 @@ function tokenMatches(authorization: string | undefined, expected: string): bool
 }
 
 /** Exportación de sólo lectura. Nombre, apellido y correo sólo salen con EXPORT_PII_TOKEN. */
-export function createExportRoutes(catalog: AcademicCatalog, repository: SubmissionRepository) {
-  const router = createAsyncRouter();
+export function createExportRoutes(catalog: AcademicCatalog, repository: SubmissionRepository): Router {
+  const router = Router();
 
   router.get('/preinscripciones', async (req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');

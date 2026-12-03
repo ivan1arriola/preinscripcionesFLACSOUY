@@ -1,5 +1,5 @@
+import { Router } from 'express';
 import { z } from 'zod';
-import { createAsyncRouter } from './async-router.js';
 import {
   createRequireAdminSession,
   type AdminSessionStore,
@@ -23,8 +23,8 @@ const UpdateRecaptchaSettingsSchema = z.object({
 export function createAdminRecaptchaRoutes(
   sessionStore: AdminSessionStore,
   settings: EncryptedSettingsService,
-) {
-  const router = createAsyncRouter();
+): Router {
+  const router = Router();
   router.use(createRequireAdminSession(sessionStore));
 
   router.get('/', async (_req, res) => {
