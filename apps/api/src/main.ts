@@ -3,7 +3,7 @@ import { FixtureAcademicCatalog } from './infrastructure/fixtures/fixture-academ
 import { PostgresSubmissionRepository } from './infrastructure/database/postgres-submission-repository.js';
 import { PostgresSystemSettingsRepository } from './infrastructure/database/postgres-system-settings-repository.js';
 import { createKyselyDb } from './infrastructure/database/kysely.js';
-import { runMigrations } from './infrastructure/database/migrate.js';
+import { runMigrations, runStartupMigrations } from './infrastructure/database/migrate.js';
 import { sql } from 'kysely';
 
 import { WordPressClient } from './infrastructure/wordpress/wordpress-client.js';
@@ -193,12 +193,10 @@ const checkDb = async () => {
 // con la raíz, el arranque falla en vez de funcionar sin la garantía de exclusión.
 await temporaryFileStorage.assertSameVolume();
 
-// Attempt migration on startup if database is accessible
-try {
-  await runMigrations(db);
-} catch (err) {
-  console.warn('Could not run migrations on startup (database might be initializing or degraded):', err);
-}
+await runStartupMigrations({
+  db,
+  migrate: () => runMigrations(db),
+});
 
 const adminSessionStore = new PostgresAdminSessionStore(db, getAdminSessionTtlMs());
 
