@@ -9,6 +9,7 @@ describe('retryFailedSubmission', () => {
   let recoveryRepo: InMemorySubmissionRecoveryRepository;
   let submissionRepo: InMemorySubmissionRepository;
   let catalog: FixtureAcademicCatalog;
+  let originalRevalidateTarget: FixtureAcademicCatalog['revalidateTarget'];
   let mockFileStorage: {
     open: any;
     remove: any;
@@ -30,9 +31,9 @@ describe('retryFailedSubmission', () => {
     recoveryRepo = new InMemorySubmissionRecoveryRepository();
     submissionRepo = new InMemorySubmissionRepository();
     catalog = new FixtureAcademicCatalog();
-    const revalidate = catalog.revalidateTarget.bind(catalog);
+    originalRevalidateTarget = catalog.revalidateTarget.bind(catalog);
     vi.spyOn(catalog, 'revalidateTarget').mockImplementation(async (id) => {
-      const target = await revalidate(id);
+      const target = await originalRevalidateTarget(id);
       return target ? { ...target, notificationEmails: ['coordinacion@example.com'] } : null;
     });
 
@@ -108,9 +109,8 @@ describe('retryFailedSubmission', () => {
   it('does not resolve a notification recovery if the target has no configured recipients', async () => {
     const record = await recoveryRepo.recordFailure({ submissionId: 'sub_no_recipients', targetId: 'diplomado-salud-c2', stage: 'notifications', safeError: 'Sin destinatarios', retentionDays: 7 });
     recoveryRepo.setDetails(record.id, { values: { email: 'maria@example.com' }, files: [] });
-    const original = catalog.revalidateTarget.bind(catalog);
     vi.spyOn(catalog, 'revalidateTarget').mockImplementation(async (id) => {
-      const target = await original(id);
+      const target = await originalRevalidateTarget(id);
       return target ? { ...target, notificationEmails: [] } : null;
     });
     const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@flacso.edu.uy' }, {
@@ -168,8 +168,7 @@ describe('retryFailedSubmission', () => {
   it('keeps the case at notifications when a Sheets retry succeeds without coordination emails', async () => {
     const record = await recoveryRepo.recordFailure({ submissionId: 'sub_sheet_no_email', targetId: 'diplomado-salud-c2', stage: 'sheets', safeError: 'Sheets error', retentionDays: 7 });
     recoveryRepo.setDetails(record.id, { values: { email: 'maria@example.com' }, files: [] });
-    const original = catalog.revalidateTarget.bind(catalog);
-    vi.spyOn(catalog, 'revalidateTarget').mockImplementation(async (id) => { const target = await original(id); return target ? { ...target, notificationEmails: [] } : null; });
+    vi.spyOn(catalog, 'revalidateTarget').mockImplementation(async (id) => { const target = await originalRevalidateTarget(id); return target ? { ...target, notificationEmails: [] } : null; });
     const result = await retryFailedSubmission({ recoveryIdOrSubmissionId: record.id, adminEmail: 'admin@flacso.edu.uy' }, {
       recoveryRepository: recoveryRepo, submissionRepository: submissionRepo, catalog,
       spreadsheetDependencies: { targetSpreadsheetService: mockTargetSpreadsheetService as any, repository: mockSpreadsheetRepo as any },
