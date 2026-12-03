@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { SystemSettingsRepository } from '../../ports/system-settings-repository.js';
 import {
   createRequireAdminSession,
+  type AdminEmailAuthorizer,
   type AdminSessionStore,
   type RequestWithAdminSession,
 } from '../../application/admin-session.js';
@@ -223,9 +224,10 @@ export function createAdminSettingsRoutes(
   telegramAlertRepository?: TelegramAlertRepository,
   mauticClientFactory?: (config: MauticConfig) => Pick<MauticClient, 'verify'>,
   sheetsAttempts?: SheetsAttemptDependencies,
+  isEmailAllowed?: AdminEmailAuthorizer,
 ): Router {
   const router = Router();
-  const requireAdmin = createRequireAdminSession(sessionStore);
+  const requireAdmin = createRequireAdminSession(sessionStore, { isEmailAllowed });
 
   router.use(requireAdmin);
 

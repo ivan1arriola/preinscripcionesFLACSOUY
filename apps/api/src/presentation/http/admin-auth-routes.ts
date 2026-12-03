@@ -5,10 +5,11 @@ import type { GoogleIdentityVerifierPort } from '../../infrastructure/auth/googl
 import type { AdminUser } from '../../domain/admin-user.js';
 import {
   ADMIN_SESSION_COOKIE,
+  type AdminEmailAuthorizer,
   type AdminSessionStore,
   type RequestWithAdminSession,
+  createAdminEmailAuthorizer,
   csrfTokenMatches,
-  getAllowedAdminEmails,
   getAdminSessionTtlMs,
 } from '../../application/admin-session.js';
 import { sanitizeSafeError } from '../../domain/safe-error.js';
@@ -24,9 +25,11 @@ const MAX_PENDING_STATES = 1000;
 
 export function createAdminAuthRoutes(
   verifier: GoogleIdentityVerifierPort,
-  sessionStore: AdminSessionStore
+  sessionStore: AdminSessionStore,
+  options?: { isEmailAllowed?: AdminEmailAuthorizer },
 ): Router {
   const router = Router();
+  const checkAllowed = options?.isEmailAllowed ?? createAdminEmailAuthorizer();
 
   // Solicitudes de autorización en curso (state → nonce y redirectUri). Cada una se usa una sola vez.
   const pendingStates = new Map<string, { nonce: string; redirectUri: string; expiresAt: number }>();
@@ -99,8 +102,7 @@ export function createAdminAuthRoutes(
         expectedNonce: pending.nonce,
       });
 
-      const allowedEmails = getAllowedAdminEmails();
-      if (!allowedEmails.includes(identity.email.toLowerCase())) {
+      if (!(await checkAllowed(identity.email))) {
         res.status(403).json({
           error: {
             code: 'FORBIDDEN',
@@ -132,6 +134,18 @@ export function createAdminAuthRoutes(
       };
 
       const session = await sessionStore.createSession(adminUser);
+
+      // Revalidar tras crear la sesión para cerrar la carrera entre login concurrente y baja de admin.
+      if (!(await checkAllowed(identity.email))) {
+        await sessionStore.deleteSession(session.id).catch(() => undefined);
+        res.status(403).json({
+          error: {
+            code: 'FORBIDDEN',
+            message: 'Esta cuenta de Google no está autorizada para acceder al panel administrativo.',
+          },
+        });
+        return;
+      }
 
       res.cookie(ADMIN_SESSION_COOKIE, session.id, {
         httpOnly: true,
@@ -203,8 +217,12 @@ export function createAdminAuthRoutes(
   return router;
 }
 
-export function createAdminMeRoute(sessionStore: AdminSessionStore): Router {
+export function createAdminMeRoute(
+  sessionStore: AdminSessionStore,
+  options?: { isEmailAllowed?: AdminEmailAuthorizer },
+): Router {
   const router = Router();
+  const checkAllowed = options?.isEmailAllowed ?? createAdminEmailAuthorizer();
 
   router.get('/me', async (req, res) => {
     const sessionId: string | undefined = req.cookies?.[ADMIN_SESSION_COOKIE];
@@ -217,6 +235,19 @@ export function createAdminMeRoute(sessionStore: AdminSessionStore): Router {
     const session = await sessionStore.getSession(sessionId);
     if (!session) {
       res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Sesión expirada.' } });
+      return;
+    }
+
+    const sessionEmail = session.user?.email?.trim() || '';
+    if (!sessionEmail || !(await checkAllowed(sessionEmail))) {
+      await sessionStore.deleteSession(sessionId).catch(() => undefined);
+      res.clearCookie(ADMIN_SESSION_COOKIE, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+      });
+      res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Sesión revocada o sin autorización.' } });
       return;
     }
 

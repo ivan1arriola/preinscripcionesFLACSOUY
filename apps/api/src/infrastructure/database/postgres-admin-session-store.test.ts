@@ -83,4 +83,34 @@ integrationDescribe('PostgresAdminSessionStore (Integration with PostgreSQL)', (
     const retrieved = await sessionStore.getSession(session.id);
     expect(retrieved).toBeNull();
   });
+
+  it('deleteSessionsByEmail deletes all sessions for the normalized email without affecting others', async () => {
+    const otherAdmin: AdminUser = {
+      ...mockAdmin,
+      id: 'admin_other',
+      googleSubject: 'sub_other',
+      email: 'other-session@example.test',
+    };
+
+    const s1 = await sessionStore.createSession(mockAdmin);
+    const s2 = await sessionStore.createSession({
+      ...mockAdmin,
+      email: TEST_ADMIN_EMAIL.toUpperCase(),
+    });
+    const otherSession = await sessionStore.createSession(otherAdmin);
+
+    try {
+      expect(await sessionStore.deleteSessionsByEmail('   ')).toBe(0);
+      const deletedCount = await sessionStore.deleteSessionsByEmail(` ${TEST_ADMIN_EMAIL.toUpperCase()} `);
+      expect(deletedCount).toBeGreaterThanOrEqual(2);
+
+      expect(await sessionStore.getSession(s1.id)).toBeNull();
+      expect(await sessionStore.getSession(s2.id)).toBeNull();
+      expect(await sessionStore.getSession(otherSession.id)).not.toBeNull();
+    } finally {
+      await sessionStore.deleteSession(s1.id).catch(() => undefined);
+      await sessionStore.deleteSession(s2.id).catch(() => undefined);
+      await sessionStore.deleteSession(otherSession.id).catch(() => undefined);
+    }
+  });
 });

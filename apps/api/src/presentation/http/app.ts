@@ -20,9 +20,11 @@ import type { SubmissionRecoveryRepository } from '../../ports/submission-recove
 import cookieParser from 'cookie-parser';
 import type { GoogleIdentityVerifierPort } from '../../infrastructure/auth/google-oidc.js';
 import {
+  createAdminEmailAuthorizer,
   MemoryAdminSessionStore,
   type AdminSessionStore,
 } from '../../application/admin-session.js';
+import type { AdminAllowedEmailRepository } from '../../ports/admin-allowed-email-repository.js';
 import {
   createAdminAuthRoutes,
   createAdminMeRoute,
@@ -102,6 +104,7 @@ export interface AppDependencies {
   targetSpreadsheetRepository?: TargetSpreadsheetRepository;
   googleIdentityVerifier?: GoogleIdentityVerifierPort;
   adminSessionStore?: AdminSessionStore;
+  adminAllowedEmailRepository?: AdminAllowedEmailRepository;
   systemSettingsRepository?: SystemSettingsRepository;
   encryptedSettingsService?: EncryptedSettingsService;
   emailNotificationRepository?: EmailNotificationRepository;
@@ -340,16 +343,17 @@ export function createApp(dependencies: AppDependencies): Express {
 
   // Admin session and routes
   const sessionStore = dependencies.adminSessionStore ?? new MemoryAdminSessionStore();
+  const isAdminEmailAllowed = createAdminEmailAuthorizer(dependencies.adminAllowedEmailRepository);
   if (dependencies.googleIdentityVerifier) {
     if (rateLimits) {
       app.use('/api/admin/auth', createIpRateLimit(rateLimits.adminAuth));
     }
-    app.use('/api/admin/auth', createAdminAuthRoutes(dependencies.googleIdentityVerifier, sessionStore));
+    app.use('/api/admin/auth', createAdminAuthRoutes(dependencies.googleIdentityVerifier, sessionStore, { isEmailAllowed: isAdminEmailAllowed }));
   }
-  app.use('/api/admin', createAdminMeRoute(sessionStore));
+  app.use('/api/admin', createAdminMeRoute(sessionStore, { isEmailAllowed: isAdminEmailAllowed }));
 
   // Debe montarse antes de /api/admin/settings, cuyo router exige sesión para todo su subárbol.
-  app.use('/api/admin/settings/recaptcha', createAdminRecaptchaRoutes(sessionStore, encryptedSettingsService));
+  app.use('/api/admin/settings/recaptcha', createAdminRecaptchaRoutes(sessionStore, encryptedSettingsService, { isEmailAllowed: isAdminEmailAllowed }));
 
   app.use('/api/admin/settings', createAdminSettingsRoutes(
     settingsRepo,
@@ -374,6 +378,7 @@ export function createApp(dependencies: AppDependencies): Express {
     dependencies.telegramAlertRepository,
     dependencies.mauticClientFactory,
     dependencies.sheetsAttempts,
+    isAdminEmailAllowed,
   ));
 
   // Central error handler

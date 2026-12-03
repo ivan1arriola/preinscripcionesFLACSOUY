@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   createRequireAdminSession,
+  type AdminEmailAuthorizer,
   type AdminSessionStore,
   type RequestWithAdminSession,
 } from '../../application/admin-session.js';
@@ -23,9 +24,10 @@ const UpdateRecaptchaSettingsSchema = z.object({
 export function createAdminRecaptchaRoutes(
   sessionStore: AdminSessionStore,
   settings: EncryptedSettingsService,
+  options?: { isEmailAllowed?: AdminEmailAuthorizer },
 ): Router {
   const router = Router();
-  router.use(createRequireAdminSession(sessionStore));
+  router.use(createRequireAdminSession(sessionStore, options));
 
   router.get('/', async (_req, res) => {
     res.json({ recaptcha: maskRecaptchaConfig(await loadRecaptchaConfig(settings)) });
