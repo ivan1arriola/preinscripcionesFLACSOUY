@@ -37,6 +37,7 @@ export interface TemporaryFileStoragePort {
   touch?(sessionId: string): Promise<void>;
   beginResumable?(sessionId: string, fieldKey: string, upload: ResumableUploadMetadata): Promise<{ uploadId: string; offset: number }>;
   getResumableOffset?(uploadId: string, sessionId: string): Promise<number>;
+  getResumableState?(uploadId: string, sessionId: string): Promise<{ offset: number; size: number }>;
   appendResumable?(uploadId: string, sessionId: string, offset: number, chunk: Buffer): Promise<number>;
   /** Cuenta las cargas reanudables en curso de la sesión para el campo. */
   countResumable?(sessionId: string, fieldKey: string): Promise<number>;

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import http from 'node:http';
 import { createUploadRoutes } from './upload-routes.js';
 import { TemporaryFileStorage } from '../../infrastructure/files/temporary-file-storage.js';
 import type { AcademicCatalog } from '../../ports/academic-catalog.js';
@@ -63,11 +64,12 @@ describe('Upload HTTP Routes', () => {
     revalidateTargets: async () => [openDiploma, openSeminar, closedTarget],
   };
 
-  async function setupApp(storageOptions?: { maxBytes?: number; maxTotalBytes?: number }) {
+  async function setupApp(storageOptions?: { maxBytes?: number; maxTotalBytes?: number; maxTotalResumableBytes?: number }) {
     const root = await mkdtemp(join(tmpdir(), 'flacso-upload-test-'));
     const storage = new TemporaryFileStorage({
       rootDir: root,
       maxBytes: storageOptions?.maxBytes ?? 10 * 1024 * 1024,
+      maxTotalResumableBytes: storageOptions?.maxTotalResumableBytes,
       allowedMimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
     });
     const app = express();
@@ -505,6 +507,334 @@ describe('Upload HTTP Routes', () => {
       expect(JSON.stringify(diagnostic)).not.toContain('documento-personal.pdf');
     } finally {
       warning.mockRestore();
+      await close();
+    }
+  });
+
+  it('rejects PATCH for missing or foreign uploadId with 404 before calling appendResumable', async () => {
+    const { baseUrl, storage, close } = await setupApp();
+    const appendSpy = vi.spyOn(storage, 'appendResumable');
+    try {
+      const started = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-owner' },
+        body: JSON.stringify({ targetId: 'diploma-davia', fieldKey: 'cv', originalName: 'cv.pdf', mimeType: 'application/pdf', size: 10 }),
+      });
+      const { uploadId } = (await started.json()) as { uploadId: string };
+
+      const missing = await fetch(`${baseUrl}/resumable/${'c'.repeat(32)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/octet-stream', 'content-range': 'bytes 0-4/10', 'x-preinscription-session': 'session-owner' },
+        body: Buffer.from('12345'),
+      });
+      expect(missing.status).toBe(404);
+
+      const foreign = await fetch(`${baseUrl}/resumable/${uploadId}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/octet-stream', 'content-range': 'bytes 0-4/10', 'x-preinscription-session': 'session-foreign' },
+        body: Buffer.from('12345'),
+      });
+      expect(foreign.status).toBe(404);
+      expect(appendSpy).not.toHaveBeenCalled();
+    } finally {
+      appendSpy.mockRestore();
+      await close();
+    }
+  });
+
+  it('rejects PATCH with invalid or out-of-range Content-Range with 400', async () => {
+    const { baseUrl, close } = await setupApp();
+    try {
+      const started = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-range' },
+        body: JSON.stringify({ targetId: 'diploma-davia', fieldKey: 'cv', originalName: 'cv.pdf', mimeType: 'application/pdf', size: 10 }),
+      });
+      const { uploadId } = (await started.json()) as { uploadId: string };
+
+      for (const badRange of ['bytes 5-2/10', 'bytes 0-10/10', 'bytes 0-0/0', 'invalid', 'bytes 0-4/9']) {
+        const res = await fetch(`${baseUrl}/resumable/${uploadId}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/octet-stream', 'content-range': badRange, 'x-preinscription-session': 'session-range' },
+          body: Buffer.from('12345'),
+        });
+        expect(res.status).toBe(400);
+      }
+    } finally {
+      await close();
+    }
+  });
+
+  it('responds 409 OFFSET_MISMATCH with Upload-Offset when PATCH start differs from server offset', async () => {
+    const { baseUrl, close } = await setupApp();
+    try {
+      const started = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-offset' },
+        body: JSON.stringify({ targetId: 'diploma-davia', fieldKey: 'cv', originalName: 'cv.pdf', mimeType: 'application/pdf', size: 10 }),
+      });
+      const { uploadId } = (await started.json()) as { uploadId: string };
+
+      await fetch(`${baseUrl}/resumable/${uploadId}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/octet-stream', 'content-range': 'bytes 0-3/10', 'x-preinscription-session': 'session-offset' },
+        body: Buffer.from('1234'),
+      });
+
+      const mismatch = await fetch(`${baseUrl}/resumable/${uploadId}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/octet-stream', 'content-range': 'bytes 0-3/10', 'x-preinscription-session': 'session-offset' },
+        body: Buffer.from('1234'),
+      });
+      expect(mismatch.status).toBe(409);
+      expect(mismatch.headers.get('upload-offset')).toBe('4');
+      expect(((await mismatch.json()) as { error: { code: string } }).error.code).toBe('OFFSET_MISMATCH');
+    } finally {
+      await close();
+    }
+  });
+
+  it('responds 413 FILE_TOO_LARGE cleanly for oversized ranges, totals, or chunked streams without Content-Length', async () => {
+    const { baseUrl, close } = await setupApp();
+    try {
+      const started = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-413' },
+        body: JSON.stringify({ targetId: 'diploma-davia', fieldKey: 'cv', originalName: 'cv.pdf', mimeType: 'application/pdf', size: 10 }),
+      });
+      const { uploadId } = (await started.json()) as { uploadId: string };
+
+      const overMax = await fetch(`${baseUrl}/resumable/${uploadId}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-range': `bytes 0-4/${10 * 1024 * 1024 + 1}`,
+          'x-preinscription-session': 'session-413',
+        },
+        body: Buffer.from('12345'),
+      });
+      expect(overMax.status).toBe(413);
+      expect(((await overMax.json()) as { error: { code: string } }).error.code).toBe('FILE_TOO_LARGE');
+
+      const overDeclared = await fetch(`${baseUrl}/resumable/${uploadId}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-range': 'bytes 0-10/11',
+          'x-preinscription-session': 'session-413',
+        },
+        body: Buffer.alloc(11),
+      });
+      expect(overDeclared.status).toBe(413);
+      expect(((await overDeclared.json()) as { error: { code: string } }).error.code).toBe('FILE_TOO_LARGE');
+
+      // Stream chunked sin Content-Length que envía más bytes que los declarados en Content-Range (bytes 0-4/10 -> expected 5).
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2, 3, 4]));
+          controller.enqueue(new Uint8Array([5, 6, 7, 8]));
+          controller.enqueue(new Uint8Array([9, 10]));
+          controller.close();
+        },
+      });
+      const chunkedRes = await fetch(`${baseUrl}/resumable/${uploadId}`, {
+        method: 'PATCH',
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-range': 'bytes 0-4/10',
+          'x-preinscription-session': 'session-413',
+        },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit);
+      expect(chunkedRes.status).toBe(413);
+      expect(((await chunkedRes.json()) as { error: { code: string } }).error.code).toBe('FILE_TOO_LARGE');
+
+      // Verifica que el servidor siga atendiendo limpio tras drenar el stream excedido.
+      const headAfter = await fetch(`${baseUrl}/resumable/${uploadId}`, {
+        method: 'HEAD',
+        headers: { 'x-preinscription-session': 'session-413' },
+      });
+      expect(headAfter.status).toBe(204);
+      expect(headAfter.headers.get('upload-offset')).toBe('0');
+
+      // Verifica content-length declarado inválido, mayor a expected (413) y distinto a expected (400).
+      const sendRawPatch = (headers: Record<string, string>, body: Buffer) =>
+        new Promise<{ status: number; body: string }>((resolve, reject) => {
+          const url = new URL(`${baseUrl}/resumable/${uploadId}`);
+          const req = http.request(url, { method: 'PATCH', headers }, (res) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
+          });
+          req.on('error', reject);
+          req.end(body);
+        });
+
+      const clOver = await sendRawPatch({
+        'content-type': 'application/octet-stream',
+        'content-range': 'bytes 0-4/10',
+        'content-length': '6',
+        'x-preinscription-session': 'session-413',
+      }, Buffer.alloc(6));
+      expect(clOver.status).toBe(413);
+      expect((JSON.parse(clOver.body) as { error: { code: string } }).error.code).toBe('FILE_TOO_LARGE');
+
+      const clMismatch = await sendRawPatch({
+        'content-type': 'application/octet-stream',
+        'content-range': 'bytes 0-4/10',
+        'content-length': '3',
+        'x-preinscription-session': 'session-413',
+      }, Buffer.alloc(3));
+      expect(clMismatch.status).toBe(400);
+    } finally {
+      await close();
+    }
+  });
+
+  it('returns 503 STORAGE_LIMIT_EXCEEDED on POST /resumable when maxTotalResumableBytes is exceeded', async () => {
+    const { baseUrl, close } = await setupApp({ maxTotalResumableBytes: 15 });
+    try {
+      const first = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-limit-1' },
+        body: JSON.stringify({ targetId: 'diploma-davia', fieldKey: 'cv', originalName: 'cv1.pdf', mimeType: 'application/pdf', size: 10 }),
+      });
+      expect(first.status).toBe(201);
+
+      const second = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-limit-2' },
+        body: JSON.stringify({ targetId: 'diploma-davia', fieldKey: 'cv', originalName: 'cv2.pdf', mimeType: 'application/pdf', size: 10 }),
+      });
+      expect(second.status).toBe(503);
+      expect(((await second.json()) as { error: { code: string } }).error.code).toBe('STORAGE_LIMIT_EXCEEDED');
+    } finally {
+      await close();
+    }
+  });
+
+  it('rejects POST / with 400 INVALID_REQUEST when Busboy fields limit is exceeded', async () => {
+    const { baseUrl, close } = await setupApp();
+    try {
+      const form = new FormData();
+      form.append('targetId', 'diploma-davia');
+      form.append('fieldKey', 'cv');
+      for (let i = 0; i < 10; i += 1) {
+        form.append(`extra_${i}`, `val_${i}`);
+      }
+      form.append('file', new Blob([pdfBytes('pdf data')], { type: 'application/pdf' }), 'curriculum.pdf');
+
+      const response = await fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'x-preinscription-session': 'session-fields-limit' },
+        body: form,
+      });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe('INVALID_REQUEST');
+    } finally {
+      await close();
+    }
+  });
+
+  it('rejects POST / with 400 FILE_TOO_LARGE and drains oversized multipart file without hanging', async () => {
+    const { baseUrl, close } = await setupApp();
+    try {
+      const form = new FormData();
+      form.append('targetId', 'diploma-davia');
+      form.append('fieldKey', 'cv');
+      form.append('file', new Blob([Buffer.alloc(10 * 1024 * 1024 + 1024, 0x41)], { type: 'application/pdf' }), 'huge.pdf');
+
+      const response = await fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'x-preinscription-session': 'session-huge-multipart' },
+        body: form,
+      });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe('FILE_TOO_LARGE');
+    } finally {
+      await close();
+    }
+  });
+
+  it('rejects POST / with 400 INVALID_REQUEST when more than one file is sent (filesLimit)', async () => {
+    const { baseUrl, close } = await setupApp();
+    try {
+      const form = new FormData();
+      form.append('targetId', 'diploma-davia');
+      form.append('fieldKey', 'cv');
+      form.append('file', new Blob([pdfBytes('uno')], { type: 'application/pdf' }), 'uno.pdf');
+      form.append('file', new Blob([pdfBytes('dos')], { type: 'application/pdf' }), 'dos.pdf');
+
+      const response = await fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'x-preinscription-session': 'session-files-limit' },
+        body: form,
+      });
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe('INVALID_REQUEST');
+    } finally {
+      await close();
+    }
+  });
+
+  it('drains large (>128 KiB) PATCH bodies cleanly on early 409/413 rejections over a keep-alive agent', async () => {
+    const { baseUrl, close } = await setupApp();
+    const agent = new http.Agent({ keepAlive: true });
+    const sendKeepAlive = (method: string, path: string, headers: Record<string, string>, body?: Buffer) =>
+      new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }>((resolve, reject) => {
+        const url = new URL(`${baseUrl}${path}`);
+        const req = http.request(url, { method, headers, agent }, (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString('utf8'),
+          }));
+        });
+        req.on('error', reject);
+        req.end(body);
+      });
+
+    try {
+      const totalSize = 300 * 1024;
+      const body200k = Buffer.alloc(200 * 1024, 0x42);
+      const started = await fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-keepalive' },
+        body: JSON.stringify({ targetId: 'diploma-davia', fieldKey: 'cv', originalName: 'big.pdf', mimeType: 'application/pdf', size: totalSize }),
+      });
+      const { uploadId } = (await started.json()) as { uploadId: string };
+
+      const res409 = await sendKeepAlive('PATCH', `/resumable/${uploadId}`, {
+        'content-type': 'application/octet-stream',
+        'content-range': `bytes 10-${10 + body200k.byteLength - 1}/${totalSize}`,
+        'content-length': String(body200k.byteLength),
+        'x-preinscription-session': 'session-keepalive',
+      }, body200k);
+      expect(res409.status).toBe(409);
+      expect((JSON.parse(res409.body) as { error: { code: string } }).error.code).toBe('OFFSET_MISMATCH');
+
+      const res413 = await sendKeepAlive('PATCH', `/resumable/${uploadId}`, {
+        'content-type': 'application/octet-stream',
+        'content-range': `bytes 0-${body200k.byteLength - 1}/${totalSize + 1024}`,
+        'content-length': String(body200k.byteLength),
+        'x-preinscription-session': 'session-keepalive',
+      }, body200k);
+      expect(res413.status).toBe(413);
+      expect((JSON.parse(res413.body) as { error: { code: string } }).error.code).toBe('FILE_TOO_LARGE');
+
+      const headOk = await sendKeepAlive('HEAD', `/resumable/${uploadId}`, {
+        'x-preinscription-session': 'session-keepalive',
+      });
+      expect(headOk.status).toBe(204);
+      expect(headOk.headers['upload-offset']).toBe('0');
+    } finally {
+      agent.destroy();
       await close();
     }
   });

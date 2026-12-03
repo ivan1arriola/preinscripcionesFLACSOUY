@@ -56,6 +56,7 @@ const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 export interface RateLimitSettings {
   submissions: RateLimitOptions;
   uploads: RateLimitOptions;
+  uploadChunks: RateLimitOptions;
   adminAuth: RateLimitOptions;
   /** Envíos por correo del postulante: evita usar el formulario para escribirle a un tercero. */
   submissionsPerEmail: RateLimitOptions;
@@ -66,6 +67,7 @@ export interface RateLimitSettings {
 const DEFAULT_RATE_LIMITS: RateLimitSettings = {
   submissions: { windowMs: FIFTEEN_MINUTES_MS, max: 30 },
   uploads: { windowMs: FIFTEEN_MINUTES_MS, max: 120 },
+  uploadChunks: { windowMs: FIFTEEN_MINUTES_MS, max: 300 },
   adminAuth: { windowMs: FIFTEEN_MINUTES_MS, max: 30 },
   submissionsPerEmail: { windowMs: 60 * 60 * 1000, max: 5 },
   export: { windowMs: 60 * 1000, max: 120 },
@@ -144,6 +146,7 @@ export function createApp(dependencies: AppDependencies): Express {
 
   if (rateLimits) {
     app.post(['/api/uploads', '/api/uploads/resumable'], createIpRateLimit(rateLimits.uploads));
+    app.patch('/api/uploads/resumable/:uploadId', createIpRateLimit(rateLimits.uploadChunks));
   }
 
   if (dependencies.temporaryFileStorage) {
