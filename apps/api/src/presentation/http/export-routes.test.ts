@@ -178,4 +178,23 @@ describe('GET /api/export/preinscripciones', () => {
     expect((await get(query)).status).toBe(400);
     expect(listForExport).not.toHaveBeenCalled();
   });
+
+  it('captura rechazos asíncronos nativamente con Express 5 devolviendo 500', async () => {
+    listForExport.mockRejectedValueOnce(new Error('PostgreSQL no responde'));
+    const rejections: unknown[] = [];
+    const onRejection = (reason: unknown) => rejections.push(reason);
+    process.on('unhandledRejection', onRejection);
+
+    try {
+      const response = await get();
+      expect(response.status).toBe(500);
+      expect((await response.json()).error.code).toBe('INTERNAL_ERROR');
+      expect(rejections).toHaveLength(0);
+
+      const ok = await get();
+      expect(ok.status).toBe(200);
+    } finally {
+      process.off('unhandledRejection', onRejection);
+    }
+  });
 });

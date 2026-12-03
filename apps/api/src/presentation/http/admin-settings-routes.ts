@@ -1,6 +1,5 @@
 import type { SheetsAttemptDependencies } from '../../application/write-sheets-row.js';
-import type { Router } from 'express';
-import { createAsyncRouter } from './async-router.js';
+import { Router } from 'express';
 import { z } from 'zod';
 import type { SystemSettingsRepository } from '../../ports/system-settings-repository.js';
 import {
@@ -233,7 +232,7 @@ export function createAdminSettingsRoutes(
   mauticClientFactory?: (config: MauticConfig) => Pick<MauticClient, 'verify'>,
   sheetsAttempts?: SheetsAttemptDependencies,
 ): Router {
-  const router = createAsyncRouter();
+  const router = Router();
   const requireAdmin = createRequireAdminSession(sessionStore);
 
   router.use(requireAdmin);
