@@ -179,7 +179,7 @@ jobs:
         run: docker compose --env-file .env.production.example -f deploy/docker-compose.production.yml config --quiet
 
       - name: Validar docker-compose de desarrollo
-        run: docker compose -f docker-compose.yml config --quiet
+        run: docker compose --env-file .env.example -f docker-compose.yml config --quiet
 
       - name: Probar despliegue y rollback con dobles locales
         run: |

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { PostgresSubmissionRepository } from './postgres-submission-repository.js';
 import { PostgresSubmissionProcessingRepository } from './postgres-submission-processing-repository.js';
 import { runMigrations } from './migrate.js';
@@ -10,15 +10,18 @@ const integrationDescribe = dbUrl ? describe : describe.skip;
 const min = (n: number) => n * 60_000;
 
 integrationDescribe('PostgresSubmissionProcessingRepository (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
-  const submissions = new PostgresSubmissionRepository(db);
-  const processing = new PostgresSubmissionProcessingRepository(db);
+  let db: KyselyDb;
+  let submissions: PostgresSubmissionRepository;
+  let processing: PostgresSubmissionProcessingRepository;
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    submissions = new PostgresSubmissionRepository(db);
+    processing = new PostgresSubmissionProcessingRepository(db);
     await runMigrations(db);
   });
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   async function newSubmission(clientSubmissionId = `c-${Math.random().toString(36).slice(2)}`) {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { runMigrations } from './migrate.js';
 import { PostgresTemporaryUploadRepository } from './postgres-temporary-upload-repository.js';
 
@@ -7,15 +7,17 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('PostgresTemporaryUploadRepository (Integration)', () => {
-  const db = createKyselyDb(dbUrl);
-  const repository = new PostgresTemporaryUploadRepository(db, 30 * 60 * 1000); // 30 min TTL
+  let db: KyselyDb;
+  let repository: PostgresTemporaryUploadRepository;
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    repository = new PostgresTemporaryUploadRepository(db, 30 * 60 * 1000); // 30 min TTL
     await runMigrations(db);
   });
 
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   const uniqueToken = (prefix: string) => `${prefix}-${crypto.randomUUID().replace(/-/g, '')}`;

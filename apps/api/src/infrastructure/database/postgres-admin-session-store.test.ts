@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { runMigrations } from './migrate.js';
 import { PostgresAdminSessionStore } from './postgres-admin-session-store.js';
 import type { AdminUser } from '../../domain/admin-user.js';
@@ -8,9 +8,9 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('PostgresAdminSessionStore (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
+  let db: KyselyDb;
   // 1 hour TTL for testing
-  const sessionStore = new PostgresAdminSessionStore(db, 60 * 60 * 1000);
+  let sessionStore: PostgresAdminSessionStore;
 
   const mockAdmin: AdminUser = {
     id: 'admin_flacso_web',
@@ -24,11 +24,13 @@ integrationDescribe('PostgresAdminSessionStore (Integration with PostgreSQL)', (
   };
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    sessionStore = new PostgresAdminSessionStore(db, 60 * 60 * 1000);
     await runMigrations(db);
   });
 
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   it('creates and retrieves a persistent session', async () => {

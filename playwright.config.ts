@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const externalWebUrl = process.env.WEB_URL;
+const e2eDatabaseUrl =
+  process.env.DATABASE_URL?.trim() || process.env.PREINSCRIPTIONS_TEST_DATABASE_URL?.trim() || undefined;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -22,8 +24,7 @@ export default defineConfig({
           url: 'http://localhost:3000/api/health',
           reuseExistingServer: !process.env.CI,
           env: {
-            POSTGRES_PORT: process.env.POSTGRES_PORT || '5433',
-            ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL } : {}),
+            ...(e2eDatabaseUrl ? { DATABASE_URL: e2eDatabaseUrl } : {}),
             ADMIN_ALLOWED_EMAILS: process.env.ADMIN_ALLOWED_EMAILS || 'admin@example.test',
             GOOGLE_DRIVE_MOCK: 'true',
             WORDPRESS_URL: '',

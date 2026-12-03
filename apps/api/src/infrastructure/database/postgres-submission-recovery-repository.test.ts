@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import crypto from 'node:crypto';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { runMigrations } from './migrate.js';
 import { PostgresSubmissionRecoveryRepository } from './postgres-submission-recovery-repository.js';
 
@@ -8,8 +8,8 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('PostgresSubmissionRecoveryRepository (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
-  const repository = new PostgresSubmissionRecoveryRepository(db);
+  let db: KyselyDb;
+  let repository: PostgresSubmissionRecoveryRepository;
 
   async function createTestSubmission(id: string): Promise<void> {
     await db
@@ -34,11 +34,13 @@ integrationDescribe('PostgresSubmissionRecoveryRepository (Integration with Post
   }
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    repository = new PostgresSubmissionRecoveryRepository(db);
     await runMigrations(db);
   });
 
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   it('records a new failure with 7-day retention expiry', async () => {

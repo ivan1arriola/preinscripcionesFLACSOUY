@@ -5,11 +5,10 @@ import type { DatabaseSchema } from './schema.js';
 export type KyselyDb = Kysely<DatabaseSchema>;
 
 export function createKyselyDb(connectionString?: string): KyselyDb {
-  const port = process.env.POSTGRES_PORT || process.env.PGPORT || '5433';
-  const connection =
-    connectionString ??
-    process.env.DATABASE_URL ??
-    `postgres://flacso:flacso_password@localhost:${port}/flacso_preinscripciones`;
+  const connection = (connectionString ?? process.env.DATABASE_URL)?.trim();
+  if (!connection) {
+    throw new Error('DATABASE_URL es obligatoria para conectar con PostgreSQL.');
+  }
 
   const pool = new pg.Pool({
     connectionString: connection,

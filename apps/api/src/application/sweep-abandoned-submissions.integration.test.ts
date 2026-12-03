@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createKyselyDb } from '../infrastructure/database/kysely.js';
+import { createKyselyDb, type KyselyDb } from '../infrastructure/database/kysely.js';
 import { runMigrations } from '../infrastructure/database/migrate.js';
 import { PostgresSubmissionRepository } from '../infrastructure/database/postgres-submission-repository.js';
 import { createSweepDependencies } from '../infrastructure/sweep-runtime.js';
@@ -9,14 +9,16 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('sweepOnce (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
-  const submissions = new PostgresSubmissionRepository(db);
+  let db: KyselyDb;
+  let submissions: PostgresSubmissionRepository;
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    submissions = new PostgresSubmissionRepository(db);
     await runMigrations(db);
   });
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {

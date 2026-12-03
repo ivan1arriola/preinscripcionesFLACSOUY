@@ -6,9 +6,9 @@ services:
     environment:
       POSTGRES_DB: flacso_preinscripciones
       POSTGRES_USER: flacso
-      POSTGRES_PASSWORD: flacso_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -27,20 +27,20 @@ services:
     environment:
       PORT: 3000
       NODE_ENV: production
-      DATABASE_URL: postgres://flacso:flacso_password@postgres:5432/flacso_preinscripciones
+      DATABASE_URL: postgres://flacso:${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}@postgres:5432/flacso_preinscripciones
       WORDPRESS_URL: ${WORDPRESS_URL:-}
       WORDPRESS_CATALOG_TOKEN: ${WORDPRESS_CATALOG_TOKEN:-}
       META_PIXEL_ID: ${META_PIXEL_ID:-}
       META_CAPI_ACCESS_TOKEN: ${META_CAPI_ACCESS_TOKEN:-}
       GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-}
-      ADMIN_ALLOWED_EMAILS: ${ADMIN_ALLOWED_EMAILS:-web@flacso.edu.uy}
+      ADMIN_ALLOWED_EMAILS: ${ADMIN_ALLOWED_EMAILS:-admin@example.com}
       APP_SETTINGS_ENCRYPTION_KEY: ${APP_SETTINGS_ENCRYPTION_KEY:-}
       UPLOAD_TMP_DIR: /tmp/flacso-preinscripciones
     volumes:
       - ./.secrets:/app/.secrets:ro
       - upload_tmp:/tmp/flacso-preinscripciones
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
       interval: 5s
@@ -57,7 +57,7 @@ services:
     container_name: preinscripciones-web
     restart: unless-stopped
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
     depends_on:
       api:
         condition: service_healthy

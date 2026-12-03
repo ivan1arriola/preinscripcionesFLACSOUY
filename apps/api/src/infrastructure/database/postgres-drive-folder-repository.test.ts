@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { runMigrations } from './migrate.js';
 import { PostgresDriveFolderRepository } from './postgres-drive-folder-repository.js';
 
@@ -7,15 +7,17 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('PostgresDriveFolderRepository (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
-  const repo = new PostgresDriveFolderRepository(db);
+  let db: KyselyDb;
+  let repo: PostgresDriveFolderRepository;
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    repo = new PostgresDriveFolderRepository(db);
     await runMigrations(db);
   });
 
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {

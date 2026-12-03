@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createKyselyDb } from './kysely.js';
+import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { PostgresSubmissionRepository } from './postgres-submission-repository.js';
 import { PostgresSheetsAttemptStore } from './postgres-sheets-attempt-store.js';
 import { runMigrations } from './migrate.js';
@@ -8,15 +8,18 @@ const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
 integrationDescribe('PostgresSheetsAttemptStore (Integration with PostgreSQL)', () => {
-  const db = createKyselyDb(dbUrl);
-  const submissions = new PostgresSubmissionRepository(db);
-  const store = new PostgresSheetsAttemptStore(db);
+  let db: KyselyDb;
+  let submissions: PostgresSubmissionRepository;
+  let store: PostgresSheetsAttemptStore;
 
   beforeAll(async () => {
+    db = createKyselyDb(dbUrl);
+    submissions = new PostgresSubmissionRepository(db);
+    store = new PostgresSheetsAttemptStore(db);
     await runMigrations(db);
   });
   afterAll(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   async function newSubmission(clientSubmissionId = `c-${Math.random().toString(36).slice(2)}`) {
