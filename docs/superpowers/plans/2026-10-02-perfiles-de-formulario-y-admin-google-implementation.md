@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Mover la composición de preinscripciones desde WordPress a perfiles versionados administrados por la app, y permitir administrar esos perfiles exclusivamente a `web@flacso.edu.uy` mediante Google.
+**Goal:** Mover la composición de preinscripciones desde WordPress a perfiles versionados administrados por la app, y permitir administrar esos perfiles exclusivamente a la cuenta autorizada (`admin@example.com`) mediante Google.
 
 **Architecture:** El plugin reduce su contrato a información académica y operativa: tipo, estado, URLs y listas de textos para orientación/mención. La API almacena perfiles y versiones, combina el perfil activo con el destino de WordPress y genera una revisión efectiva para cada envío. Un área administrativa Fastify protegida por OpenID Connect permite gestionar versiones; React consume el formulario compuesto y lo presenta como un asistente por pasos.
 
@@ -16,7 +16,7 @@
 - Tipos admitidos: `maestria`, `especializacion`, `diplomado`, `diploma` y `seminar`; `doctorado` es incompatible sin perfil.
 - Orientación y mención son listas independientes de texto, sin IDs, y no existen en seminarios.
 - Los perfiles y sus versiones viven en PostgreSQL; una versión activada nunca se modifica.
-- El único administrador es `web@flacso.edu.uy`, autenticado solo por Google OIDC con `openid email profile`.
+- El único administrador es la cuenta autorizada (`admin@example.com`), autenticado solo por Google OIDC con `openid email profile`.
 - No se eliminan metadatos legados de WordPress ni solicitudes existentes.
 - Mantener subida temporal, transferencia a Drive al enviar y eliminación temporal únicamente después del éxito confirmado.
 - Todo cambio debe tener pruebas, una migración explícita si afecta datos, commit descriptivo y publicación en `main`.
@@ -233,7 +233,7 @@ git commit -m "feat: snapshot profile versions on submissions"
 
 - [ ] **Step 1: Write failing authentication and authorization tests**
 
-Mock Google OIDC discovery/token exchange. Assert only verified `web@flacso.edu.uy` receives a session; reject other users, unverified email, bad nonce and expired session. Assert unauthenticated profile edits return 401 and invalid definitions return 422.
+Mock Google OIDC discovery/token exchange. Assert only verified `admin@example.com` receives a session; reject other users, unverified email, bad nonce and expired session. Assert unauthenticated profile edits return 401 and invalid definitions return 422.
 
 - [ ] **Step 2: Run focused tests to verify they fail**
 

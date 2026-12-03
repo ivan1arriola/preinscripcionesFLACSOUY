@@ -3,6 +3,7 @@ import { createKyselyDb, type KyselyDb } from './kysely.js';
 import { runMigrations } from './migrate.js';
 import { PostgresAdminSessionStore } from './postgres-admin-session-store.js';
 import type { AdminUser } from '../../domain/admin-user.js';
+import { TEST_ADMIN_EMAIL } from '../fixtures/test-emails.js';
 
 const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
@@ -15,7 +16,7 @@ integrationDescribe('PostgresAdminSessionStore (Integration with PostgreSQL)', (
   const mockAdmin: AdminUser = {
     id: 'admin_flacso_web',
     googleSubject: 'bootstrap_web_flacso',
-    email: 'web@flacso.edu.uy',
+    email: TEST_ADMIN_EMAIL,
     name: 'Webmaster FLACSO Uruguay',
     pictureUrl: 'https://flacso.edu.uy/avatar.png',
     role: 'admin',
@@ -37,7 +38,7 @@ integrationDescribe('PostgresAdminSessionStore (Integration with PostgreSQL)', (
     const session = await sessionStore.createSession(mockAdmin);
     expect(session.id).toMatch(/^sess_/);
     expect(session.csrfToken).toMatch(/^csrf_/);
-    expect(session.user.email).toBe('web@flacso.edu.uy');
+    expect(session.user.email).toBe(TEST_ADMIN_EMAIL);
     expect(session.expiresAt.getTime()).toBeGreaterThan(Date.now());
 
     const retrieved = await sessionStore.getSession(session.id);

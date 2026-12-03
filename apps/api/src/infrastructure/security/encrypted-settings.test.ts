@@ -75,7 +75,7 @@ describe('EncryptedSettingsService', () => {
     const service = new EncryptedSettingsService(repo, testMasterKey);
 
     const secretValue = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY';
-    await service.setEncryptedSetting('ses_aws_secret_access_key', secretValue, 'admin@flacso.edu.uy');
+    await service.setEncryptedSetting('ses_aws_secret_access_key', secretValue, 'admin@example.test');
 
     const storedRaw = await repo.getSetting('ses_aws_secret_access_key');
     expect(storedRaw).not.toBeNull();

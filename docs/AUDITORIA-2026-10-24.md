@@ -115,7 +115,7 @@ Métricas de higiene: 44 usos de `as any`/`: any` en API (no test) y 15 en web; 
 - No hay un mecanismo de borrado a pedido del titular.
 
 ### F-16 · MEDIO · Alcance excesivo de la cuenta de servicio de Google **[CONFIRMADO]**
-- `google-credentials.ts` pide los alcances completos `drive` y `spreadsheets` y, con `GOOGLE_SERVICE_ACCOUNT_SUBJECT`, suplanta a `web@flacso.edu.uy` con delegación de dominio. Una fuga de la clave da acceso a todo el Drive de esa cuenta, no solo a la carpeta de preinscripciones.
+- `google-credentials.ts` pide los alcances completos `drive` y `spreadsheets` y, con `GOOGLE_SERVICE_ACCOUNT_SUBJECT`, suplanta al usuario configurado (ej. `admin@example.com`) con delegación de dominio. Una fuga de la clave da acceso a todo el Drive de esa cuenta, no solo a la carpeta de preinscripciones.
 - **Corrección:** usar una unidad compartida o carpeta compartida con la cuenta de servicio, sin delegación, y el alcance mínimo posible.
 
 ### F-17 · BAJO-MEDIO · Autorización de administración **[CONFIRMADO]**

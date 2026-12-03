@@ -218,11 +218,11 @@ integrationDescribe('PostgresSubmissionRecoveryRepository (Integration with Post
       safeError: 'Unrecoverable corrupted file',
     });
 
-    await repository.discard(record.id, 'admin@flacso.edu.uy', 'Postulante desistió');
+    await repository.discard(record.id, 'admin@example.test', 'Postulante desistió');
 
     const discarded = await repository.findById(record.id);
     expect(discarded?.status).toBe('discarded');
-    expect(discarded?.discardedBy).toBe('admin@flacso.edu.uy');
+    expect(discarded?.discardedBy).toBe('admin@example.test');
     expect(discarded?.discardReason).toBe('Postulante desistió');
     expect(discarded?.discardedAt).toBeDefined();
   });

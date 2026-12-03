@@ -12,8 +12,10 @@ import { EncryptedSettingsService } from '../../infrastructure/security/encrypte
 import { InMemoryEmailNotificationRepository } from '../../infrastructure/database/in-memory-email-notification-repository.js';
 import { EmailNotificationDispatcher } from '../../application/email-notification-dispatcher.js';
 import type { SubmissionNotificationSnapshot } from '../../application/notification-snapshot.js';
+import { TEST_ADMIN_EMAIL } from '../../infrastructure/fixtures/test-emails.js';
 
 describe('Admin Settings Routes (/api/admin/settings)', () => {
+  const previousAllowedEmails = process.env.ADMIN_ALLOWED_EMAILS;
   let server: Server;
   let baseUrl: string;
   let sessionStore: MemoryAdminSessionStore;
@@ -32,7 +34,7 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
   const mockVerifier: GoogleIdentityVerifierPort = {
     verify: async () => ({
       sub: 'google-sub-1',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       emailVerified: true,
       name: 'Web Admin',
     }),
@@ -40,6 +42,7 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
   };
 
   beforeAll(async () => {
+    process.env.ADMIN_ALLOWED_EMAILS = TEST_ADMIN_EMAIL;
     sessionStore = new MemoryAdminSessionStore();
     settingsRepository = new MemorySystemSettingsRepository({
       google_drive_folder_id: '1hxhuUoIyoocL-laSfD3A8rgLigUgOH4e',
@@ -92,7 +95,7 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
     const session = await sessionStore.createSession({
       id: 'admin_1',
       googleSubject: 'google-sub-1',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       name: 'Web Admin',
       role: 'admin',
       createdAt: new Date(),
@@ -103,6 +106,11 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
   });
 
   afterAll(async () => {
+    if (previousAllowedEmails === undefined) {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+    } else {
+      process.env.ADMIN_ALLOWED_EMAILS = previousAllowedEmails;
+    }
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
@@ -489,7 +497,7 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          masterEmails: ['valid@flacso.edu.uy', 'invalid-email-address'],
+          masterEmails: ['valid@example.test', 'invalid-email-address'],
         }),
       });
       expect(res.status).toBe(400);
@@ -510,12 +518,12 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
           host: 'smtp.flacso.edu.uy',
           port: 587,
           security: 'starttls',
-          username: 'preinscripciones@flacso.edu.uy',
+          username: 'preinscripciones@example.test',
           password: 'smtp-secret-example',
           replacePassword: true,
-          fromEmail: 'preinscripciones@flacso.edu.uy',
-          replyToEmail: 'consultas@flacso.edu.uy',
-          masterEmails: ['coordinacion@flacso.edu.uy', 'soporte@flacso.edu.uy'],
+          fromEmail: 'preinscripciones@example.test',
+          replyToEmail: 'consultas@example.test',
+          masterEmails: ['coordinacion@example.test', 'soporte@example.test'],
         }),
       });
 
@@ -524,10 +532,10 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
       expect(body.enabled).toBe(true);
       expect(body.configured).toBe(true);
       expect(body.smtp.host).toBe('smtp.flacso.edu.uy');
-      expect(body.smtp.fromEmail).toBe('pr***s@flacso.edu.uy');
-      expect(body.smtp.replyToEmail).toBe('co***s@flacso.edu.uy');
+      expect(body.smtp.fromEmail).toBe('pr***s@example.test');
+      expect(body.smtp.replyToEmail).toBe('co***s@example.test');
       expect(body.smtp.hasPassword).toBe(true);
-      expect(body.masterEmails).toEqual(['coordinacion@flacso.edu.uy', 'soporte@flacso.edu.uy']);
+      expect(body.masterEmails).toEqual(['coordinacion@example.test', 'soporte@example.test']);
 
       // CRITICAL: Plaintext secrets MUST NEVER appear in API response
       expect(JSON.stringify(body)).not.toContain('smtp-secret-example');
@@ -588,8 +596,8 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          fromEmail: 'preinscripciones@flacso.edu.uy',
-          replyToEmail: 'consultas@flacso.edu.uy',
+          fromEmail: 'preinscripciones@example.test',
+          replyToEmail: 'consultas@example.test',
         }),
       });
 
@@ -601,17 +609,17 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          fromEmail: 'pr***s@flacso.edu.uy',
-          replyToEmail: 'co***s@flacso.edu.uy',
+          fromEmail: 'pr***s@example.test',
+          replyToEmail: 'co***s@example.test',
         }),
       });
       expect(res.status).toBe(200);
       const body = await res.json();
-      expect(body.smtp.fromEmail).toBe('pr***s@flacso.edu.uy');
-      expect(body.smtp.replyToEmail).toBe('co***s@flacso.edu.uy');
+      expect(body.smtp.fromEmail).toBe('pr***s@example.test');
+      expect(body.smtp.replyToEmail).toBe('co***s@example.test');
 
       const rawStoredFrom = await encryptedSettingsService.getEncryptedSetting('email_from');
-      expect(rawStoredFrom).toBe('preinscripciones@flacso.edu.uy');
+      expect(rawStoredFrom).toBe('preinscripciones@example.test');
     });
 
     it('GET /email returns masked credentials after configuration without plaintext secrets', async () => {
@@ -623,9 +631,9 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
 
       expect(body.enabled).toBe(true);
       expect(body.configured).toBe(true);
-      expect(body.smtp.fromEmail).toBe('pr***s@flacso.edu.uy');
+      expect(body.smtp.fromEmail).toBe('pr***s@example.test');
       expect(body.smtp.host).toBe('smtp.flacso.edu.uy');
-      expect(body.masterEmails).toEqual(['coordinacion@flacso.edu.uy', 'soporte@flacso.edu.uy']);
+      expect(body.masterEmails).toEqual(['coordinacion@example.test', 'soporte@example.test']);
       expect(JSON.stringify(body)).not.toContain('smtp-secret-example');
     });
 
@@ -633,7 +641,7 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
       const res = await fetch(`${baseUrl}/api/admin/settings/email/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ recipientEmail: 'test@flacso.edu.uy' }),
+        body: JSON.stringify({ recipientEmail: 'test@example.test' }),
       });
       expect(res.status).toBe(401);
     });
@@ -659,7 +667,7 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
           'x-csrf-token': csrfToken,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ recipientEmail: 'admin-test@flacso.edu.uy' }),
+        body: JSON.stringify({ recipientEmail: 'admin-test@example.test' }),
       });
       expect(res.status).toBe(200);
       const body = await res.json();
@@ -699,7 +707,7 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
         snapshot,
         recipients: [
           { audience: 'applicant', email: 'juan@example.com' },
-          { audience: 'target', email: 'coordinacion-dgd@flacso.edu.uy' },
+          { audience: 'target', email: 'coordinacion-dgd@example.test' },
         ],
       });
 

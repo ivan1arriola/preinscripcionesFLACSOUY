@@ -23,7 +23,7 @@ import { GoogleIdentityVerifier } from './infrastructure/auth/google-oidc.js';
 import { PostgresTargetSpreadsheetRepository } from './infrastructure/database/postgres-target-spreadsheet-repository.js';
 import { TargetSpreadsheetService } from './application/target-spreadsheet-service.js';
 import { PostgresAdminSessionStore } from './infrastructure/database/postgres-admin-session-store.js';
-import { getAdminSessionTtlMs } from './application/admin-session.js';
+import { getAdminSessionTtlMs, getAllowedAdminEmails } from './application/admin-session.js';
 import { EncryptedSettingsService } from './infrastructure/security/encrypted-settings.js';
 import { PostgresEmailNotificationRepository } from './infrastructure/database/postgres-email-notification-repository.js';
 import { PostgresSubmissionRecoveryRepository } from './infrastructure/database/postgres-submission-recovery-repository.js';
@@ -201,6 +201,10 @@ try {
 }
 
 const adminSessionStore = new PostgresAdminSessionStore(db, getAdminSessionTtlMs());
+
+if (getAllowedAdminEmails().length === 0) {
+  console.error('[AdminAuth] ADMIN_ALLOWED_EMAILS está vacía; el panel administrativo rechazará inicios de sesión hasta configurarla.');
+}
 
 const resolveEmailProvider = createEmailProviderResolver();
 

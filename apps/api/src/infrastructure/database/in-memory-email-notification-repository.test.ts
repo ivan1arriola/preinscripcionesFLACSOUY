@@ -10,7 +10,7 @@ describe('InMemoryEmailNotificationRepository', () => {
     targetKind: 'academic_offer',
     applicantEmail: 'postulante@example.com',
     applicantName: 'Ana Clara',
-    notificationEmails: ['coordinacion@flacso.edu.uy'],
+    notificationEmails: ['coordinacion@example.test'],
     values: {
       nombre: { key: 'nombre', label: 'Nombre', value: 'Ana' },
       apellido: { key: 'apellido', label: 'Apellido', value: 'Clara' },
@@ -29,8 +29,8 @@ describe('InMemoryEmailNotificationRepository', () => {
       snapshot: sampleSnapshot,
       recipients: [
         { audience: 'applicant', email: '  POSTULANTE@EXAMPLE.COM ' },
-        { audience: 'target', email: 'coordinacion@flacso.edu.uy' },
-        { audience: 'master', email: 'admin@flacso.edu.uy' },
+        { audience: 'target', email: 'coordinacion@example.test' },
+        { audience: 'master', email: 'admin@example.test' },
       ],
     });
 
@@ -46,8 +46,8 @@ describe('InMemoryEmailNotificationRepository', () => {
       snapshot: sampleSnapshot,
       recipients: [
         { audience: 'applicant', email: 'postulante@example.com' },
-        { audience: 'target', email: 'coordinacion@flacso.edu.uy' },
-        { audience: 'master', email: 'admin@flacso.edu.uy' },
+        { audience: 'target', email: 'coordinacion@example.test' },
+        { audience: 'master', email: 'admin@example.test' },
       ],
     });
 
@@ -71,7 +71,7 @@ describe('InMemoryEmailNotificationRepository', () => {
       availableAt: now,
       recipients: [
         { audience: 'applicant', email: 'postulante@example.com' },
-        { audience: 'target', email: 'coordinacion@flacso.edu.uy' },
+        { audience: 'target', email: 'coordinacion@example.test' },
       ],
     });
 

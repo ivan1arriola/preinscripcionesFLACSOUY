@@ -13,7 +13,7 @@ const snapshot: SubmissionNotificationSnapshot = {
   targetKind: 'academic_offer',
   applicantEmail: 'ana@example.com',
   applicantName: 'Ana Clara',
-  notificationEmails: ['coordinacion@flacso.edu.uy'],
+  notificationEmails: ['coordinacion@example.test'],
   values: { documento: { key: 'documento', label: 'Documento', value: '3.456.789-4' } },
   orderedFieldKeys: ['documento'],
   spreadsheetRowUrl: 'https://docs.google.com/spreadsheets/d/x/edit#gid=0&range=A2:E2',

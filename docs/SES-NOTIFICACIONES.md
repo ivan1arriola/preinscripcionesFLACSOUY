@@ -20,7 +20,7 @@ El sistema envía notificaciones transaccionales automáticas al completarse una
 
 - Las credenciales de AWS (`accessKeyId`, `secretAccessKey`, `sessionToken`) y la lista de correos maestros se almacenan en la tabla `system_settings` de PostgreSQL **cifradas en reposo** usando AES-256-GCM (`enc:v1:`).
 - La clave maestra de cifrado (`APP_SETTINGS_ENCRYPTION_KEY`) es un secreto externo provisto mediante variable de entorno o Docker Secret. **Nunca se persiste en PostgreSQL ni se commitea en Git**.
-- Las credenciales descifradas existen únicamente en memoria durante el envío y jamás se exponen en logs ni respuestas de la API administrativa (se enmascaran como `AK***LE` y `pr***s@flacso.edu.uy`).
+- Las credenciales descifradas existen únicamente en memoria durante el envío y jamás se exponen en logs ni respuestas de la API administrativa (se enmascaran como `AK***LE` y `pr***s@example.com`).
 
 ---
 
@@ -47,7 +47,7 @@ Para garantizar alta entregabilidad y evitar que los correos terminen en la carp
 5. Configurar **DMARC**:
    - Crear un registro TXT en `_dmarc.flacso.edu.uy`:
      ```text
-     v=DMARC1; p=none; rua=mailto:dmarc-reports@flacso.edu.uy; pct=100
+     v=DMARC1; p=none; rua=mailto:dmarc-reports@example.com; pct=100
      ```
 
 ### 2.3 Modo Sandbox vs. Acceso a Producción

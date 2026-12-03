@@ -12,8 +12,8 @@ const smtpConfig = {
   security: 'starttls' as const,
   username: 'smtp-user',
   password: 'smtp-password',
-  fromEmail: 'preinscripciones@flacso.edu.uy',
-  replyToEmail: 'consultas@flacso.edu.uy',
+  fromEmail: 'preinscripciones@example.test',
+  replyToEmail: 'consultas@example.test',
 };
 
 function transport(): SmtpTransport {
@@ -51,18 +51,18 @@ describe('SmtpEmailProvider', () => {
         subject: 'Confirmación de preinscripción',
         text: 'Recibimos su preinscripción.',
         html: '<p>Recibimos su preinscripción.</p>',
-        replyTo: ['coordinacion@flacso.edu.uy'],
+        replyTo: ['coordinacion@example.test'],
         tags: { audience: 'applicant', submissionId: 'sub_123' },
       })
     ).resolves.toEqual({ providerMessageId: 'smtp-message-123' });
 
     expect(injectedTransport.sendMail).toHaveBeenCalledWith({
-      from: { name: 'FLACSO Uruguay - Preinscripciones', address: 'preinscripciones@flacso.edu.uy' },
+      from: { name: 'FLACSO Uruguay - Preinscripciones', address: 'preinscripciones@example.test' },
       to: ['postulante@example.com'],
       subject: 'Confirmación de preinscripción',
       text: 'Recibimos su preinscripción.',
       html: '<p>Recibimos su preinscripción.</p>',
-      replyTo: ['coordinacion@flacso.edu.uy'],
+      replyTo: ['coordinacion@example.test'],
       headers: { 'X-FLACSO-Notification-Tags': 'audience=applicant,submissionId=sub_123' },
     });
   });
@@ -79,7 +79,7 @@ describe('SmtpEmailProvider', () => {
     });
 
     expect(injectedTransport.sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ replyTo: ['consultas@flacso.edu.uy'] })
+      expect.objectContaining({ replyTo: ['consultas@example.test'] })
     );
   });
 

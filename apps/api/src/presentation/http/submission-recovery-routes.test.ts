@@ -7,8 +7,10 @@ import { InMemorySubmissionRecoveryRepository } from '../../infrastructure/datab
 import { MemoryAdminSessionStore } from '../../application/admin-session.js';
 import { MemorySystemSettingsRepository } from '../../infrastructure/fixtures/memory-system-settings-repository.js';
 import type { GoogleIdentityVerifierPort } from '../../infrastructure/auth/google-oidc.js';
+import { TEST_ADMIN_EMAIL } from '../../infrastructure/fixtures/test-emails.js';
 
 describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
+  const previousAllowedEmails = process.env.ADMIN_ALLOWED_EMAILS;
   let server: Server;
   let baseUrl: string;
   let sessionStore: MemoryAdminSessionStore;
@@ -23,7 +25,7 @@ describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
   const mockVerifier: GoogleIdentityVerifierPort = {
     verify: async () => ({
       sub: 'google-sub-recovery',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       emailVerified: true,
       name: 'Web Admin',
     }),
@@ -31,6 +33,7 @@ describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
   };
 
   beforeAll(async () => {
+    process.env.ADMIN_ALLOWED_EMAILS = TEST_ADMIN_EMAIL;
     sessionStore = new MemoryAdminSessionStore();
     recoveryRepo = new InMemorySubmissionRecoveryRepository();
     submissionRepo = new InMemorySubmissionRepository();
@@ -82,7 +85,7 @@ describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
     const session = await sessionStore.createSession({
       id: 'admin_1',
       googleSubject: 'google-sub-recovery',
-      email: 'web@flacso.edu.uy',
+      email: TEST_ADMIN_EMAIL,
       name: 'Web Admin',
       role: 'admin',
       createdAt: new Date(),
@@ -92,6 +95,11 @@ describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
   });
 
   afterAll(async () => {
+    if (previousAllowedEmails === undefined) {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+    } else {
+      process.env.ADMIN_ALLOWED_EMAILS = previousAllowedEmails;
+    }
     await new Promise<void>((resolve) => {
       server?.close(() => resolve());
     });
@@ -120,7 +128,7 @@ describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
       safeError: 'Sheets append failed',
     });
     recoveryRepo.setDetails(rec1.id, {
-      values: { nombres: 'Secreta', email: 'secret@flacso.edu.uy' },
+      values: { nombres: 'Secreta', email: 'secret@example.test' },
     });
 
     const res = await fetch(`${baseUrl}/api/admin/settings/recoveries`, {
@@ -257,7 +265,7 @@ describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
     const updated = await recoveryRepo.findById(rec.id);
     expect(updated?.status).toBe('discarded');
     expect(updated?.discardReason).toBe('Preinscripción duplicada por el usuario');
-    expect(updated?.discardedBy).toBe('web@flacso.edu.uy');
+    expect(updated?.discardedBy).toBe(TEST_ADMIN_EMAIL);
 
     expect(mockFileStorage.remove).toHaveBeenCalledWith('tok_to_delete');
   });
@@ -282,5 +290,76 @@ describe('Submission Recovery Routes (/api/admin/settings/recoveries)', () => {
     expect(res.status).toBe(400);
     const body = (await res.json()) as any;
     expect(body.error?.code).toBe('CANNOT_DISCARD_RESOLVED');
+  });
+
+  it('returns 401 UNAUTHORIZED without touching repositories when session user email is missing on retry or delete', async () => {
+    const emptyEmailSessionStore = new MemoryAdminSessionStore();
+    const session = await emptyEmailSessionStore.createSession({
+      id: 'admin_no_email',
+      googleSubject: 'google-sub-no-email',
+      email: '',
+      name: 'Sin Correo',
+      role: 'admin',
+      createdAt: new Date(),
+    });
+
+    const spyRecoveryRepo = {
+      ...recoveryRepo,
+      findById: vi.fn(),
+      claim: vi.fn(),
+      discard: vi.fn(),
+    } as unknown as InMemorySubmissionRecoveryRepository;
+    const spySubmissionRepo = {
+      ...submissionRepo,
+      markProcessing: vi.fn(),
+    } as unknown as InMemorySubmissionRepository;
+
+    const isolatedApp = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: spySubmissionRepo,
+      submissionRecoveryRepository: spyRecoveryRepo,
+      temporaryFileStorage: mockFileStorage,
+      spreadsheetRepository: mockSpreadsheetRepo,
+      targetSpreadsheetService: mockTargetSpreadsheetService,
+      adminSessionStore: emptyEmailSessionStore,
+      googleIdentityVerifier: mockVerifier,
+      systemSettingsRepository: new MemorySystemSettingsRepository(),
+      rateLimits: false,
+    });
+
+    let isolatedServer!: Server;
+    await new Promise<void>((resolve) => {
+      isolatedServer = isolatedApp.listen(0, () => resolve());
+    });
+
+    try {
+      const addr = isolatedServer.address();
+      const isolatedBaseUrl = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
+      const headers = {
+        Cookie: `flacso_admin_session=${session.id}`,
+        'x-csrf-token': session.csrfToken,
+      };
+
+      const retryRes = await fetch(`${isolatedBaseUrl}/api/admin/settings/recoveries/rec_missing/retry`, {
+        method: 'POST',
+        headers,
+      });
+      expect(retryRes.status).toBe(401);
+      expect((await retryRes.json()).error.code).toBe('UNAUTHORIZED');
+
+      const deleteRes = await fetch(`${isolatedBaseUrl}/api/admin/settings/recoveries/rec_missing`, {
+        method: 'DELETE',
+        headers,
+      });
+      expect(deleteRes.status).toBe(401);
+      expect((await deleteRes.json()).error.code).toBe('UNAUTHORIZED');
+
+      expect(spyRecoveryRepo.findById).not.toHaveBeenCalled();
+      expect(spyRecoveryRepo.claim).not.toHaveBeenCalled();
+      expect(spyRecoveryRepo.discard).not.toHaveBeenCalled();
+      expect(spySubmissionRepo.markProcessing).not.toHaveBeenCalled();
+    } finally {
+      await new Promise<void>((resolve) => isolatedServer.close(() => resolve()));
+    }
   });
 });

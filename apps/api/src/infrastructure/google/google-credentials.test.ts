@@ -111,7 +111,7 @@ describe('Google Credentials Loader', () => {
         private_key_id: 'key-id',
       }),
     );
-    process.env.GOOGLE_SERVICE_ACCOUNT_SUBJECT = 'web@flacso.edu.uy';
+    process.env.GOOGLE_SERVICE_ACCOUNT_SUBJECT = 'admin@example.test';
 
     const result = loadGoogleServiceAccountCredentials(saFile);
     expect(result.tokenProvider).toBeDefined();

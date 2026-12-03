@@ -8,7 +8,7 @@ sus cohortes o ediciones y sus atributos académicos; no decidirá campos,
 orden, documentación ni requisitos de una preinscripción.
 
 La aplicación administrará perfiles versionados para los tipos de oferta y un
-único acceso administrativo mediante Google para `web@flacso.edu.uy`.
+único acceso administrativo mediante Google para la cuenta autorizada (`admin@example.com`).
 
 ## Alcance
 
@@ -161,7 +161,7 @@ Cada versión debe pasar validaciones antes de activarse:
 
 ## Autenticación administrativa
 
-Solo puede administrar `web@flacso.edu.uy` mediante Inicio de sesión con
+Solo puede administrar la cuenta autorizada (`admin@example.com`) mediante Inicio de sesión con
 Google. La aplicación utilizará OpenID Connect con los alcances mínimos de
 identidad (`openid`, `email`, `profile`) y verificará que el correo esté
 verificado y coincida exactamente con el correo permitido.
@@ -210,7 +210,7 @@ automáticamente durante la publicación del código.
 - Doctorado es incompatible hasta crear su perfil.
 - Cambiar un perfil crea una versión nueva y no altera solicitudes previas.
 - Cambio de WordPress o de perfil invalida el envío con revisión obsoleta.
-- Solo `web@flacso.edu.uy` con identidad Google verificada puede acceder al
+- Solo la cuenta autorizada (`admin@example.com`) con identidad Google verificada puede acceder al
   panel; las acciones quedan auditadas.
 - El flujo de archivos sigue siendo temporal antes del envío, Drive al enviar y
   eliminación temporal solo tras éxito.

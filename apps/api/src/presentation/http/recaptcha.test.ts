@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-academic-catalog.js';
 import { InMemorySubmissionRepository } from '../../infrastructure/database/in-memory-submission-repository.js';
 import { MemoryAdminSessionStore } from '../../application/admin-session.js';
+import { TEST_ADMIN_EMAIL } from '../../infrastructure/fixtures/test-emails.js';
 import { MemorySystemSettingsRepository } from '../../infrastructure/fixtures/memory-system-settings-repository.js';
 import { EncryptedSettingsService } from '../../infrastructure/security/encrypted-settings.js';
 import {
@@ -146,7 +147,7 @@ describe('reCAPTCHA in the HTTP app', () => {
   describe('admin settings', () => {
     async function adminHeaders(sessionStore: MemoryAdminSessionStore) {
       const session = await sessionStore.createSession({
-        id: 'admin_1', googleSubject: 'sub', email: 'web@flacso.edu.uy', name: 'Admin', role: 'admin',
+        id: 'admin_1', googleSubject: 'sub', email: TEST_ADMIN_EMAIL, name: 'Admin', role: 'admin',
         createdAt: new Date(), lastLoginAt: new Date(),
       });
       return { Cookie: `flacso_admin_session=${session.id}`, 'x-csrf-token': session.csrfToken, 'Content-Type': 'application/json' };

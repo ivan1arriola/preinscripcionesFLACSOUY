@@ -5,16 +5,17 @@ import {
   createPreinscriptionNotifications,
 } from './create-preinscription-notifications.js';
 import { InMemoryEmailNotificationRepository } from '../infrastructure/database/in-memory-email-notification-repository.js';
+import { TEST_ADMIN_EMAIL } from '../infrastructure/fixtures/test-emails.js';
 
 describe('createPreinscriptionNotifications & buildNotificationRecipients', () => {
   describe('buildNotificationRecipients', () => {
     it('creates applicant, target, and master recipients and deduplicates shared addresses', () => {
       const applicant = '  Postulante@Example.com ';
-      const targets = ['coordinacion@flacso.edu.uy', ' Secretaria@flacso.edu.uy ', 'COORDINACION@flacso.edu.uy'];
+      const targets = ['coordinacion@example.test', ' Secretaria@example.test ', 'COORDINACION@example.test'];
       const masters = [
-        'coordinacion@flacso.edu.uy', // Duplicate of target!
-        'admin@flacso.edu.uy',
-        'ADMIN@FLACSO.EDU.UY', // Duplicate of admin!
+        'coordinacion@example.test', // Duplicate of target!
+        TEST_ADMIN_EMAIL,
+        TEST_ADMIN_EMAIL.toUpperCase(), // Duplicate of admin!
         'not-an-email',
       ];
 
@@ -22,9 +23,9 @@ describe('createPreinscriptionNotifications & buildNotificationRecipients', () =
 
       expect(recipients).toEqual([
         { audience: 'applicant', email: 'postulante@example.com' },
-        { audience: 'target', email: 'coordinacion@flacso.edu.uy' },
-        { audience: 'target', email: 'secretaria@flacso.edu.uy' },
-        { audience: 'master', email: 'admin@flacso.edu.uy' },
+        { audience: 'target', email: 'coordinacion@example.test' },
+        { audience: 'target', email: 'secretaria@example.test' },
+        { audience: 'master', email: TEST_ADMIN_EMAIL },
       ]);
     });
 
@@ -42,7 +43,7 @@ describe('createPreinscriptionNotifications & buildNotificationRecipients', () =
       kind: 'academic_offer',
       title: 'Diploma Superior en Educación y Tecnología',
       registrationOpen: true,
-      notificationEmails: ['edutec@flacso.edu.uy'],
+      notificationEmails: ['edutec@example.test'],
       configRevision: 'v1',
       orientations: [],
       mentions: [],
@@ -83,7 +84,7 @@ describe('createPreinscriptionNotifications & buildNotificationRecipients', () =
         },
         spreadsheetRowUrl: 'https://docs.google.com/spreadsheets/d/sheet-123/edit#gid=0&range=A5:E5',
         documentsFolderUrl: 'https://drive.google.com/drive/folders/folder-abc',
-        masterRecipients: ['admin@flacso.edu.uy'],
+        masterRecipients: [TEST_ADMIN_EMAIL],
       });
 
       expect(jobs).toHaveLength(3);

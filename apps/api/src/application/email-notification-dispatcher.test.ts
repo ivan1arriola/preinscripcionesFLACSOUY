@@ -28,7 +28,7 @@ describe('EmailNotificationDispatcher', () => {
     targetKind: 'academic_offer',
     applicantEmail: 'postulante@example.com',
     applicantName: 'Lucía Méndez',
-    notificationEmails: ['edutec@flacso.edu.uy'],
+    notificationEmails: ['edutec@example.test'],
     values: {
       nombre: { key: 'nombre', label: 'Nombre', value: 'Lucía' },
     },
@@ -171,7 +171,7 @@ describe('EmailNotificationDispatcher', () => {
       submissionId: 'sub_dispatch_1',
       snapshot: sampleSnapshot,
       availableAt: now,
-      recipients: [{ audience: 'target', email: 'edutec@flacso.edu.uy' }],
+      recipients: [{ audience: 'target', email: 'edutec@example.test' }],
     });
 
     const mockProvider: EmailProvider = {
@@ -187,7 +187,7 @@ describe('EmailNotificationDispatcher', () => {
     expect(updatedJob?.status).toBe('sent');
 
     const callArgs = (mockProvider.send as any).mock.calls[0][0];
-    expect(callArgs.to).toEqual(['edutec@flacso.edu.uy']);
+    expect(callArgs.to).toEqual(['edutec@example.test']);
     expect(callArgs.text).toContain('Planilla Google Sheets');
     expect(callArgs.text).toContain('Carpeta Google Drive');
   });

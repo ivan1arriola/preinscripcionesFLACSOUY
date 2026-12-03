@@ -4,9 +4,11 @@ import { createApp } from './app.js';
 import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-academic-catalog.js';
 import { InMemorySubmissionRepository } from '../../infrastructure/database/in-memory-submission-repository.js';
 import type { GoogleIdentityVerifierPort } from '../../infrastructure/auth/google-oidc.js';
-import { MemoryAdminSessionStore } from '../../application/admin-session.js';
+import { getAllowedAdminEmails, MemoryAdminSessionStore } from '../../application/admin-session.js';
+import { TEST_ADMIN_EMAIL } from '../../infrastructure/fixtures/test-emails.js';
 
 describe('Admin Auth HTTP Routes', () => {
+  const previousAllowedEmails = process.env.ADMIN_ALLOWED_EMAILS;
   let server: Server;
   let baseUrl: string;
 
@@ -39,7 +41,7 @@ describe('Admin Auth HTTP Routes', () => {
       if (code === 'code-unverified-email') {
         return {
           sub: 'sub-unverified',
-          email: 'web@flacso.edu.uy',
+          email: TEST_ADMIN_EMAIL,
           emailVerified: false,
           name: 'Unverified Admin',
         };
@@ -53,7 +55,7 @@ describe('Admin Auth HTTP Routes', () => {
       if (code === 'code-valid-webmaster') {
         return {
           sub: 'sub-webmaster-1',
-          email: 'web@flacso.edu.uy',
+          email: TEST_ADMIN_EMAIL,
           emailVerified: true,
           name: 'Webmaster FLACSO',
           picture: 'https://flacso.edu.uy/avatar.jpg',
@@ -64,6 +66,7 @@ describe('Admin Auth HTTP Routes', () => {
   };
 
   beforeAll(async () => {
+    process.env.ADMIN_ALLOWED_EMAILS = TEST_ADMIN_EMAIL;
     const catalog = new FixtureAcademicCatalog();
     const repository = new InMemorySubmissionRepository();
     const app = createApp({
@@ -84,6 +87,11 @@ describe('Admin Auth HTTP Routes', () => {
   });
 
   afterAll(async () => {
+    if (previousAllowedEmails === undefined) {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+    } else {
+      process.env.ADMIN_ALLOWED_EMAILS = previousAllowedEmails;
+    }
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
@@ -173,7 +181,7 @@ describe('Admin Auth HTTP Routes', () => {
     }
   });
 
-  it('authenticates verified web@flacso.edu.uy, issues secure session cookie and CSRF token', async () => {
+  it('authenticates verified admin user, issues secure session cookie and CSRF token', async () => {
     const res = await fetch(`${baseUrl}/api/admin/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -191,7 +199,7 @@ describe('Admin Auth HTTP Routes', () => {
     expect(setCookie).toMatch(/HttpOnly/i);
 
     const body = await res.json();
-    expect(body.user.email).toBe('web@flacso.edu.uy');
+    expect(body.user.email).toBe(TEST_ADMIN_EMAIL);
     expect(body.user.role).toBe('admin');
     expect(body.csrfToken).toBeDefined();
 
@@ -203,7 +211,7 @@ describe('Admin Auth HTTP Routes', () => {
     });
     expect(meRes.status).toBe(200);
     const meData = await meRes.json();
-    expect(meData.user.email).toBe('web@flacso.edu.uy');
+    expect(meData.user.email).toBe(TEST_ADMIN_EMAIL);
     expect(meData.csrfToken).toBeDefined();
 
     // Logout without CSRF token or with invalid CSRF token returns 403 and preserves session
@@ -288,8 +296,63 @@ describe('Admin Auth HTTP Routes', () => {
     it('does not reveal which accounts are authorized', async () => {
       const res = await login({ code: 'code-unauthorized-email', redirectUri: REDIRECT_URI, state: await newState() });
       expect(res.status).toBe(403);
-      expect(JSON.stringify(await res.json())).not.toContain('web@flacso.edu.uy');
+      expect(JSON.stringify(await res.json())).not.toContain(TEST_ADMIN_EMAIL);
     });
+  });
+
+  it('returns [] from getAllowedAdminEmails() and rejects Google login without creating a session when ADMIN_ALLOWED_EMAILS is empty', async () => {
+    const store = new MemoryAdminSessionStore();
+    const createSessionSpy = vi.spyOn(store, 'createSession');
+    const isolatedApp = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: new InMemorySubmissionRepository(),
+      googleIdentityVerifier: mockVerifier,
+      adminSessionStore: store,
+      rateLimits: false,
+    });
+    let isolatedServer!: Server;
+    await new Promise<void>((resolve) => {
+      isolatedServer = isolatedApp.listen(0, () => resolve());
+    });
+
+    const saved = process.env.ADMIN_ALLOWED_EMAILS;
+    try {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+      expect(getAllowedAdminEmails()).toEqual([]);
+
+      process.env.ADMIN_ALLOWED_EMAILS = '  ,  ';
+      expect(getAllowedAdminEmails()).toEqual([]);
+
+      process.env.ADMIN_ALLOWED_EMAILS = '';
+      expect(getAllowedAdminEmails()).toEqual([]);
+
+      const addr = isolatedServer.address();
+      const isolatedBaseUrl = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
+      const stateRes = await fetch(`${isolatedBaseUrl}/api/admin/auth/google/url?redirectUri=${encodeURIComponent(REDIRECT_URI)}`);
+      const { state } = (await stateRes.json()) as { state: string };
+
+      const res = await fetch(`${isolatedBaseUrl}/api/admin/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: 'code-valid-webmaster',
+          redirectUri: REDIRECT_URI,
+          state,
+        }),
+      });
+
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.code).toBe('FORBIDDEN');
+      expect(res.headers.get('set-cookie')).toBeNull();
+      expect(createSessionSpy).not.toHaveBeenCalled();
+    } finally {
+      if (saved === undefined) {
+        delete process.env.ADMIN_ALLOWED_EMAILS;
+      } else {
+        process.env.ADMIN_ALLOWED_EMAILS = saved;
+      }
+      await new Promise<void>((resolve) => isolatedServer.close(() => resolve()));
+    }
   });
 
   it('GET /api/admin/me returns 401 when not authenticated', async () => {

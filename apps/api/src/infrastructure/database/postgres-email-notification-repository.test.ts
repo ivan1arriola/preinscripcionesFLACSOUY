@@ -19,7 +19,7 @@ integrationDescribe('PostgresEmailNotificationRepository (Integration with Postg
     targetKind: 'academic_offer',
     applicantEmail: 'postulante@example.com',
     applicantName: 'Ana Clara',
-    notificationEmails: ['coordinacion@flacso.edu.uy'],
+    notificationEmails: ['coordinacion@example.test'],
     values: {
       nombre: { key: 'nombre', label: 'Nombre', value: 'Ana' },
       apellido: { key: 'apellido', label: 'Apellido', value: 'Clara' },
@@ -81,7 +81,7 @@ integrationDescribe('PostgresEmailNotificationRepository (Integration with Postg
       availableAt: now,
       recipients: [
         { audience: 'applicant', email: '  POSTULANTE@EXAMPLE.COM ' },
-        { audience: 'target', email: 'coordinacion@flacso.edu.uy' },
+        { audience: 'target', email: 'coordinacion@example.test' },
       ],
     });
 
@@ -97,7 +97,7 @@ integrationDescribe('PostgresEmailNotificationRepository (Integration with Postg
       availableAt: now,
       recipients: [
         { audience: 'applicant', email: 'postulante@example.com' },
-        { audience: 'target', email: 'coordinacion@flacso.edu.uy' },
+        { audience: 'target', email: 'coordinacion@example.test' },
       ],
     });
 
@@ -128,7 +128,7 @@ integrationDescribe('PostgresEmailNotificationRepository (Integration with Postg
       availableAt: now,
       recipients: [
         { audience: 'applicant', email: 'applicant-claim@example.com' },
-        { audience: 'target', email: 'target-claim@flacso.edu.uy' },
+        { audience: 'target', email: 'target-claim@example.test' },
       ],
     });
 

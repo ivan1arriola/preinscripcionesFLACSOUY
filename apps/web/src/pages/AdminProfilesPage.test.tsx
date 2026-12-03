@@ -23,7 +23,7 @@ vi.mock('../api/client.js', async () => {
         enabled: true,
         configured: true,
         provider: 'smtp',
-        smtp: { host: 'smtp.flacso.edu.uy', port: 587, security: 'starttls', username: 'pre@flacso.edu.uy', hasPassword: true, fromEmail: 'pr***s@flacso.edu.uy', replyToEmail: null },
+        smtp: { host: 'smtp.flacso.edu.uy', port: 587, security: 'starttls', username: 'pre@example.test', hasPassword: true, fromEmail: 'pr***s@example.test', replyToEmail: null },
         masterEmails: [],
         status: { lastConnectionTestAt: null, lastConnectionTestOk: null, lastConnectionTestError: null },
       }),
@@ -62,7 +62,7 @@ vi.mock('../api/client.js', async () => {
 
 describe('AdminProfilesPage Component', () => {
   const mockAdminUser = {
-    email: 'web@flacso.edu.uy',
+    email: 'admin@example.test',
     name: 'Webmaster FLACSO',
     role: 'admin',
   };
@@ -82,7 +82,7 @@ describe('AdminProfilesPage Component', () => {
       enabled: true,
       configured: true,
       provider: 'smtp',
-      smtp: { host: 'smtp.flacso.edu.uy', port: 587, security: 'starttls', username: 'pre@flacso.edu.uy', hasPassword: true, fromEmail: 'pr***s@flacso.edu.uy', replyToEmail: null },
+      smtp: { host: 'smtp.flacso.edu.uy', port: 587, security: 'starttls', username: 'pre@example.test', hasPassword: true, fromEmail: 'pr***s@example.test', replyToEmail: null },
       masterEmails: [],
       status: { lastConnectionTestAt: null, lastConnectionTestOk: null, lastConnectionTestError: null },
     });
@@ -138,7 +138,7 @@ describe('AdminProfilesPage Component', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Administración de Preinscripciones')).toBeInTheDocument();
-      expect(screen.getByText('web@flacso.edu.uy')).toBeInTheDocument();
+      expect(screen.getByText('admin@example.test')).toBeInTheDocument();
       expect(screen.getByText(/Formularios Canónicos Activos/i)).toBeInTheDocument();
       expect(screen.getByText(/canonical-v2/i)).toBeInTheDocument();
       expect(screen.getByText(/5 pasos/i)).toBeInTheDocument();
