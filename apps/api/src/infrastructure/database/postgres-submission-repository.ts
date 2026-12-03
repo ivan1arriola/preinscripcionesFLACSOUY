@@ -6,6 +6,7 @@ import type {
   SavedSubmissionResult,
 } from '../../ports/submission-repository.js';
 import { CAMPAIGN_TRACKING_MAX_ROWS, nextMontevideoMidnight, type CampaignTrackingRow } from '../../domain/campaign-tracking.js';
+import { EXPORT_VALUE_KEYS, type PreinscriptionExportFilter, type PreinscriptionExportRow } from '../../domain/preinscription-export.js';
 import type { KyselyDb } from './kysely.js';
 
 /** Duración del lease del procesador; se renueva mientras el envío sigue trabajando. */
@@ -53,6 +54,65 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
       },
       createdAt: row.created_at,
     }));
+  }
+
+  async listForExport(filter: PreinscriptionExportFilter): Promise<{ rows: PreinscriptionExportRow[]; total: number }> {
+    if (filter.targetIds?.length === 0) return { rows: [], total: 0 };
+
+    // `submitted_at` es timestamp sin zona escrito por CURRENT_TIMESTAMP: se interpreta en la zona de la sesión de
+    // PostgreSQL, sin depender de la zona horaria del proceso Node.
+    let base = this.db.selectFrom('submissions as s');
+    if (filter.from) base = base.where(sql<boolean>`s.submitted_at >= ${filter.from}::timestamptz`);
+    if (filter.before) base = base.where(sql<boolean>`s.submitted_at < ${filter.before}::timestamptz`);
+    if (filter.targetIds) base = base.where('s.target_id', 'in', filter.targetIds);
+
+    const { total } = await base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
+    const page = await base
+      .innerJoin('targets as t', 't.id', 's.target_id')
+      .leftJoin('submission_processing as p', 'p.submission_id', 's.id')
+      .leftJoin('campaign_tracking as c', 'c.submission_id', 's.id')
+      .select([
+        's.id', 's.target_id', sql<Date>`s.submitted_at::timestamptz`.as('submitted_at'),
+        't.kind', 't.title', 'p.status', 'c.id as tracking_id', 'c.nombre', 'c.apellido', 'c.correo', 'c.oferta', 'c.edicion',
+        'c.utm_source', 'c.utm_medium', 'c.utm_campaign', 'c.utm_content', 'c.utm_term', 'c.utm_id', 'c.fbclid',
+      ])
+      .orderBy('s.submitted_at')
+      .orderBy('s.id')
+      .limit(filter.limit)
+      .offset(filter.offset)
+      .execute();
+
+    const values = page.length === 0 ? [] : await this.db
+      .selectFrom('submission_values')
+      .select(['submission_id', 'input_key', 'value'])
+      .where('submission_id', 'in', page.map((row) => row.id))
+      .where('input_key', 'in', [...EXPORT_VALUE_KEYS])
+      .execute();
+
+    return {
+      total: Number(total),
+      rows: page.map((row) => ({
+        submissionId: row.id,
+        submittedAt: row.submitted_at,
+        targetId: row.target_id,
+        targetKind: row.kind,
+        programTitle: row.title,
+        tracking: row.tracking_id
+          ? { nombre: row.nombre!, apellido: row.apellido!, correo: row.correo!, oferta: row.oferta!, edicion: row.edicion }
+          : null,
+        processingStatus: row.status,
+        values: Object.fromEntries(values.filter((v) => v.submission_id === row.id).map((v) => [v.input_key, v.value])),
+        utm: {
+          source: row.utm_source,
+          medium: row.utm_medium,
+          campaign: row.utm_campaign,
+          content: row.utm_content,
+          term: row.utm_term,
+          id: row.utm_id,
+        },
+        fbclid: row.fbclid,
+      })),
+    };
   }
 
   async saveOrGet(record: ValidatedSubmissionRecord): Promise<SavedSubmissionResult> {
