@@ -5,6 +5,7 @@ import { AdminSpreadsheetSettingsCard } from '../components/AdminSpreadsheetSett
 import { AdminNotificationsSettingsCard } from '../components/AdminNotificationsSettingsCard.js';
 import { AdminMauticSettingsCard } from '../components/AdminMauticSettingsCard.js';
 import { AdminRecaptchaSettingsCard } from '../components/AdminRecaptchaSettingsCard.js';
+import { AdminAdminsSettingsCard } from '../components/AdminAdminsSettingsCard.js';
 import { AdminRecoverySettingsCard } from '../components/AdminRecoverySettingsCard.js';
 import { AdminCampaignTrackingCard } from '../components/AdminCampaignTrackingCard.js';
 import { AdminFailedSubmissionsCard } from '../components/AdminFailedSubmissionsCard.js';
@@ -189,6 +190,7 @@ export const AdminProfilesPage: React.FC<AdminProfilesPageProps> = ({
         </div>
       ) : activeSection === 'security' ? (
         <div className="space-y-8">
+          <AdminAdminsSettingsCard csrfToken={csrfToken} onUnauthorized={onRequireLogin} />
           <AdminRecaptchaSettingsCard csrfToken={csrfToken} />
           <AdminCampaignTrackingCard />
         </div>
