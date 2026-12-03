@@ -64,6 +64,7 @@ import {
 import type { TelegramProvider } from '../../ports/telegram-provider.js';
 import type { TelegramAlertRepository } from '../../ports/telegram-alert-repository.js';
 import { FetchTelegramProvider } from '../../infrastructure/telegram/telegram-provider.js';
+import { sanitizeSafeError } from '../../domain/safe-error.js';
 import { MauticClient, MauticError } from '../../infrastructure/mautic/mautic-client.js';
 import {
   hasMauticCredentials,
@@ -200,15 +201,6 @@ const UpdateTelegramSettingsSchema = z
 const SendTestTelegramSchema = z.object({
   chatId: z.string().regex(/^-?[0-9]+$/, 'El identificador de chat debe ser numérico').optional(),
 });
-
-function sanitizeTelegramError(raw: string): string {
-  let sanitized = raw.replace(/([?&](key|token|secret|password|access_token)=)[^&]+/gi, '$1***');
-  sanitized = sanitized.replace(/\/bot[0-9]+:[a-zA-Z0-9_\-]+/g, '/bot[REDACTED_TOKEN]');
-  if (sanitized.length > 500) {
-    sanitized = sanitized.slice(0, 497) + '...';
-  }
-  return sanitized;
-}
 
 export function createAdminSettingsRoutes(
   settingsRepository: SystemSettingsRepository,
@@ -1016,8 +1008,7 @@ export function createAdminSettingsRoutes(
         message: `Mensaje de prueba enviado con éxito al chat ${maskChatId(targetChatId)}.`,
       });
     } catch (err) {
-      const rawError = err instanceof Error ? err.message : String(err);
-      const safeError = sanitizeTelegramError(rawError);
+      const safeError = sanitizeSafeError(err, 'Error al probar conexión con Telegram.');
 
       const now = new Date();
       await encryptedSettingsService.setEncryptedSetting(SETTING_TELEGRAM_LAST_TESTED_AT, now.toISOString(), req.adminUser?.email);

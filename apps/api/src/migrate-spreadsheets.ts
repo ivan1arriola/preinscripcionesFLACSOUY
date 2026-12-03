@@ -1,3 +1,4 @@
+import { parseArgs } from 'node:util';
 import { createKyselyDb } from './infrastructure/database/kysely.js';
 import { PostgresTargetSpreadsheetRepository } from './infrastructure/database/postgres-target-spreadsheet-repository.js';
 import { loadAllGoogleCredentials } from './infrastructure/google/google-credentials.js';
@@ -11,15 +12,43 @@ import {
   type MigrationSubmissionData,
 } from './application/migrate-target-spreadsheets.js';
 
-export async function runSpreadsheetMigrationCli(argv: string[] = process.argv.slice(2)): Promise<void> {
-  const args = argv;
-  const isDryRun = args.includes('--dry-run') || args.includes('-d');
-  const targetArg = args.find((a) => a.startsWith('--target='));
-  const targetId = targetArg ? targetArg.split('=')[1]?.trim() : undefined;
-  const throttleArg = args.find((a) => a.startsWith('--throttle=') || a.startsWith('--delay='));
-  const throttleMs = throttleArg ? parseInt(throttleArg.split('=')[1] ?? '1500', 10) : 1500;
+export interface SpreadsheetMigrationCliOptions {
+  dryRun: boolean;
+  targetId?: string;
+  throttleMs: number;
+  help: boolean;
+}
 
-  if (args.includes('--help') || args.includes('-h')) {
+export function parseSpreadsheetMigrationArgs(argv: string[]): SpreadsheetMigrationCliOptions {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      'dry-run': { type: 'boolean', short: 'd', default: false },
+      target: { type: 'string' },
+      throttle: { type: 'string' },
+      delay: { type: 'string' },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+    strict: true,
+  });
+
+  const rawTarget = values.target?.trim();
+  const rawThrottle = values.throttle ?? values.delay;
+  const parsedThrottle = rawThrottle !== undefined ? parseInt(rawThrottle, 10) : 1500;
+  const throttleMs = Number.isFinite(parsedThrottle) && parsedThrottle >= 0 ? parsedThrottle : 1500;
+
+  return {
+    dryRun: values['dry-run'],
+    targetId: rawTarget || undefined,
+    throttleMs,
+    help: values.help,
+  };
+}
+
+export async function runSpreadsheetMigrationCli(argv: string[] = process.argv.slice(2)): Promise<void> {
+  const { dryRun: isDryRun, targetId, throttleMs, help } = parseSpreadsheetMigrationArgs(argv);
+
+  if (help) {
     console.log(`
 Uso: pnpm run migrate:spreadsheets [opciones]
      node apps/api/dist/migrate-spreadsheets.js [opciones]
@@ -164,8 +193,9 @@ Opciones:
   }
 }
 
-// Execute directly if run as main script
-const isMain = process.argv[1]?.endsWith('migrate-spreadsheets.js') || process.argv[1]?.endsWith('migrate-spreadsheets.ts');
+// Execute directly if run as main script (no cuando lo importa scripts/migrate-spreadsheets.ts)
+const entry = process.argv[1]?.replace(/\\/g, '/');
+const isMain = typeof entry === 'string' && /(?:src|dist)\/migrate-spreadsheets\.(?:ts|js)$/.test(entry);
 if (isMain) {
   runSpreadsheetMigrationCli().catch((err) => {
     console.error('Error no controlado:', err);

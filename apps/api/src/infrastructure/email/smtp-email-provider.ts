@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import type { EmailMessage, EmailProvider, EmailProviderErrorClassification } from './email-provider.js';
 import { EmailProviderError } from './email-provider.js';
 import type { SmtpConfig } from './email-config.js';
+import { isValidEmail } from '../../domain/email-validation.js';
 
 export interface SmtpTransport {
   verify(): Promise<unknown>;
@@ -18,8 +19,6 @@ export interface SmtpTransport {
 
 /** Nombre que ven los destinatarios como remitente, en lugar de la parte local del correo ("noreply"). */
 export const EMAIL_SENDER_NAME = 'FLACSO Uruguay - Preinscripciones';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function smtpTransportOptions(config: SmtpConfig) {
   return {
@@ -94,7 +93,7 @@ export class SmtpEmailProvider implements EmailProvider {
   }
 
   async send(message: EmailMessage): Promise<{ providerMessageId: string }> {
-    if (message.to.length === 0 || message.to.some((recipient) => !EMAIL_REGEX.test(recipient.trim()))) {
+    if (message.to.length === 0 || message.to.some((recipient) => !isValidEmail(recipient.trim()))) {
       throw new EmailProviderError('Destinatarios inválidos o vacíos.', 'permanent');
     }
 

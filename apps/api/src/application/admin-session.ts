@@ -99,7 +99,7 @@ function extractSessionId(req: Request): string | null {
 }
 
 /** Comparación en tiempo constante: el token CSRF no debe poder deducirse midiendo respuestas. */
-function csrfTokenMatches(provided: string | string[] | undefined, expected: string): boolean {
+export function csrfTokenMatches(provided: string | string[] | undefined, expected: string): boolean {
   if (typeof provided !== 'string' || provided.length === 0) return false;
   const providedBuffer = Buffer.from(provided);
   const expectedBuffer = Buffer.from(expected);

@@ -1,7 +1,7 @@
 import type { FormDefinition, SubmissionFileToken, ValidationResult } from '@flacso/contracts';
 import { isValidUruguayanCedula, normalizePhoneToE164 } from './identity-validation.js';
+import { isValidEmail } from './email-validation.js';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DOCUMENT_TYPES = new Set(['cedula_uruguaya', 'pasaporte', 'documento_extranjero']);
 const GENDER_VALUES = new Set([
   'Mujer', 'Varon', 'Mujer trans', 'Varon trans',
@@ -62,7 +62,7 @@ export function validateSubmission(
       if (val.length > MAX_VALUE_LENGTH) {
         addError(input.key, `El campo ${input.label} supera los ${MAX_VALUE_LENGTH} caracteres permitidos.`);
       }
-      if (input.type === 'email' && !EMAIL_REGEX.test(val)) {
+      if (input.type === 'email' && !isValidEmail(val)) {
         addError(input.key, 'El correo electrónico no tiene un formato válido.');
       }
       if (input.type === 'date' && !isPlausibleDate(val)) {

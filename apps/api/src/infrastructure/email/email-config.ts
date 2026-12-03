@@ -1,6 +1,7 @@
 import type { EncryptedSettingsService } from '../security/encrypted-settings.js';
 import { EmailProviderError } from './email-provider.js';
 import { hasMauticCredentials, loadMauticConfig, type MauticConfig } from '../mautic/mautic-config.js';
+import { isValidEmail } from '../../domain/email-validation.js';
 
 export const SETTING_EMAIL_NOTIFICATIONS_ENABLED = 'email_notifications_enabled';
 export const SETTING_NOTIFICATION_MASTER_EMAILS = 'notification_master_emails';
@@ -24,8 +25,6 @@ const SMTP_CONNECTION_SETTING_KEYS = new Set([
   SETTING_SMTP_PASSWORD,
 ]);
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function parseMasterEmails(raw: string | null | undefined): string[] {
   if (!raw) return [];
   let items: string[] = [];
@@ -42,7 +41,7 @@ export function parseMasterEmails(raw: string | null | undefined): string[] {
   const unique = new Set<string>();
   for (const item of items) {
     const trimmed = item.trim().toLowerCase();
-    if (trimmed.length > 0 && EMAIL_REGEX.test(trimmed)) {
+    if (trimmed.length > 0 && isValidEmail(trimmed)) {
       unique.add(trimmed);
     }
   }
@@ -54,7 +53,7 @@ export function serializeMasterEmails(emails: string[]): string {
   for (const email of emails) {
     const trimmed = email.trim().toLowerCase();
     if (trimmed.length > 0) {
-      if (!EMAIL_REGEX.test(trimmed)) {
+      if (!isValidEmail(trimmed)) {
         throw new Error(`Correo electrónico inválido: ${email}`);
       }
       unique.add(trimmed);
@@ -78,7 +77,7 @@ export function isMaskedEmail(value: string): boolean {
 
 export function isValidEmailOrMasked(value: string): boolean {
   if (isMaskedEmail(value)) return true;
-  return EMAIL_REGEX.test(value.trim());
+  return isValidEmail(value.trim());
 }
 
 export function maskString(str: string): string {
@@ -138,7 +137,7 @@ export function safeSmtpVerificationError(error: unknown): string {
 
 function normalizeEmail(value: string | null): string | undefined {
   const normalized = value?.trim().toLowerCase();
-  return normalized && EMAIL_REGEX.test(normalized) ? normalized : undefined;
+  return normalized && isValidEmail(normalized) ? normalized : undefined;
 }
 
 function normalizeSmtpHost(value: string | null): string | undefined {

@@ -7,6 +7,7 @@ import type {
   EmailNotificationRepository,
   EmailNotificationRecord,
 } from '../ports/email-notification-repository.js';
+import { isValidEmail } from '../domain/email-validation.js';
 
 export interface CreateNotificationsInput {
   submissionId: string;
@@ -30,7 +31,7 @@ export function buildNotificationRecipients(
   // 1. Applicant
   if (applicantEmail && applicantEmail.trim().length > 0) {
     const normalized = applicantEmail.trim().toLowerCase();
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    if (isValidEmail(normalized)) {
       recipients.push({ audience: 'applicant', email: normalized });
     }
   }
@@ -39,7 +40,7 @@ export function buildNotificationRecipients(
   for (const targetEmail of targetEmails) {
     if (!targetEmail || !targetEmail.trim()) continue;
     const normalized = targetEmail.trim().toLowerCase();
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) && !seenEmails.has(normalized)) {
+    if (isValidEmail(normalized) && !seenEmails.has(normalized)) {
       recipients.push({ audience: 'target', email: normalized });
       seenEmails.add(normalized);
     }
@@ -49,7 +50,7 @@ export function buildNotificationRecipients(
   for (const master of masterRecipients) {
     if (!master || !master.trim()) continue;
     const normalized = master.trim().toLowerCase();
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) && !seenEmails.has(normalized)) {
+    if (isValidEmail(normalized) && !seenEmails.has(normalized)) {
       recipients.push({ audience: 'master', email: normalized });
       seenEmails.add(normalized);
     }

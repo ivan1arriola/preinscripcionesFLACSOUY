@@ -7,9 +7,11 @@ import {
   ADMIN_SESSION_COOKIE,
   type AdminSessionStore,
   type RequestWithAdminSession,
+  csrfTokenMatches,
   getAllowedAdminEmails,
   getAdminSessionTtlMs,
 } from '../../application/admin-session.js';
+import { sanitizeSafeError } from '../../domain/safe-error.js';
 
 const GoogleAuthPayloadSchema = z.object({
   code: z.string().min(1),
@@ -150,14 +152,20 @@ export function createAdminAuthRoutes(
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Error de autenticación';
+      console.warn('[AdminAuth] Error de autenticación:', sanitizeSafeError(error, 'Error de autenticación'));
       if (message.toLowerCase().includes('nonce')) {
-        res.status(400).json({ error: { code: 'INVALID_NONCE', message } });
+        res.status(400).json({
+          error: {
+            code: 'INVALID_NONCE',
+            message: 'La solicitud de inicio de sesión no pudo validarse. Intentá nuevamente.',
+          },
+        });
         return;
       }
       res.status(401).json({
         error: {
           code: 'AUTH_FAILED',
-          message,
+          message: 'No se pudo completar la autenticación con Google. Intentá nuevamente.',
         },
       });
     }
@@ -167,7 +175,19 @@ export function createAdminAuthRoutes(
     const sessionId: string | undefined = req.cookies?.[ADMIN_SESSION_COOKIE];
 
     if (sessionId) {
-      await sessionStore.deleteSession(sessionId);
+      const session = await sessionStore.getSession(sessionId);
+      if (session) {
+        if (!csrfTokenMatches(req.headers['x-csrf-token'], session.csrfToken)) {
+          res.status(403).json({
+            error: {
+              code: 'INVALID_CSRF_TOKEN',
+              message: 'Token CSRF inválido o ausente.',
+            },
+          });
+          return;
+        }
+        await sessionStore.deleteSession(sessionId);
+      }
     }
 
     res.clearCookie(ADMIN_SESSION_COOKIE, {

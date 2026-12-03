@@ -22,22 +22,9 @@ import { mauticTargetCode } from '../../domain/mautic-contact.js';
 import { RateLimiter, rateLimitedResponse, type RateLimitOptions } from './rate-limit.js';
 import { readMetaCookies, type MetaCapiTracker } from '../../infrastructure/meta/meta-capi.js';
 import type { Ga4Tracker } from '../../infrastructure/ga4/ga4-measurement-protocol.js';
+import { sanitizeSafeError } from '../../domain/safe-error.js';
 
-export function sanitizeSafeError(error: unknown, fallback: string = 'Error de procesamiento técnico.'): string {
-  if (!error) return fallback;
-  const rawMessage = error instanceof Error ? error.message : String(error);
-  if (!rawMessage || typeof rawMessage !== 'string') return fallback;
-
-  let sanitized = rawMessage
-    .replace(/([?&](key|token|secret|password|access_token)=)[^&]+/gi, '$1***')
-    .replace(/Bearer\s+[a-zA-Z0-9_\-\.]+/gi, 'Bearer ***')
-    .trim();
-
-  if (sanitized.length > 500) {
-    sanitized = sanitized.slice(0, 497) + '...';
-  }
-  return sanitized || fallback;
-}
+export { sanitizeSafeError };
 
 async function tryEnqueueTelegramAlert(
   recoveryDeps: SubmissionRecoveryDependencies | undefined,

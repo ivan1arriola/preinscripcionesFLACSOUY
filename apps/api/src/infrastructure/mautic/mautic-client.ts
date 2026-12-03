@@ -1,3 +1,5 @@
+import { isValidEmail } from '../../domain/email-validation.js';
+
 /**
  * Cliente de la API REST de Mautic (OAuth2 client credentials).
  *
@@ -44,7 +46,6 @@ export interface MauticClientOptions {
 export type MauticContactFields = Record<string, string>;
 
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class MauticClient {
   private readonly baseUrl: string;
@@ -193,7 +194,7 @@ export class MauticClient {
 
 function normalizeEmail(email: string): string {
   const normalized = email.trim().toLowerCase();
-  if (!EMAIL_PATTERN.test(normalized)) {
+  if (!isValidEmail(normalized)) {
     throw new MauticError('Correo de contacto inválido para Mautic.', 'permanent');
   }
   return normalized;
