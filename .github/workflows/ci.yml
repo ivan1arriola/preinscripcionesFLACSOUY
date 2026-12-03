@@ -287,8 +287,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci/check-hygiene.mjs --all
 
-      # En E1 y E2 hay vulnerabilidades conocidas que se resuelven recién en las actualizaciones de E2;
-      # pasa a bloqueante al cerrar E2.
-      - name: Auditoría de dependencias (aviso hasta cerrar E2)
-        continue-on-error: true
+      # Bloqueante al cerrar E2 (Acuerdo #2).
+      - name: Auditoría de dependencias (high/critical)
         run: pnpm audit --audit-level=high

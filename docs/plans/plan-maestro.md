@@ -81,7 +81,7 @@ Definida en detalle en [`AGENTS.md`](../../AGENTS.md) para trabajar por incremen
 3. **E2a:** lote 1 de dependencias y quitar SES. Completada en PR #25 (`db51ffa`) y desplegada el 2026-12-03, con pruebas de humo públicas aprobadas. Detalles y respaldo en la bitácora.
 4. **E2b:** mayores de herramientas y de API, **uno por commit**: `@types/node` (`22 → 24`, coincidente con Node 24; completado en PR #26 `2700ea8` y desplegado el 2026-12-03) → TypeScript 7 (cerrado en PR #27 `c25feb3` y desplegado el 2026-12-03) → Vitest 5 junto con Vite 8, `@vitejs/plugin-react` 6 y `@vitest/coverage-v8` (un solo paso forzado por compatibilidad; cerrados en PR #29 `936ad08` y desplegados el 2026-12-03) → `jsdom` (`26 → 31`) y `@testing-library/jest-dom` (`6 → 8`, cerrados en PR #30 `77ff0d9` y desplegados el 2026-12-03) → Zod 4 (cerrado en PR #31 `b0a3c13` y desplegado el 2026-12-03) → Express 5 (cerrado en PR #32 `9774f5d` y desplegado el 2026-12-03) → Kysely 0.29 (cerrado en PR #33 `635ada74` y desplegado el 2026-12-03).
 5. **E3 reducida:** seguridad (Incrementos 1–5 cerrados en `main` en PRs #34–#38 `fe17f42a`, incluyendo retiro de correos institucionales heredados y `check-hygiene.mjs --all` en CI, desplegada el 2026-12-03).
-6. **E2c:** React 19 con sus tipos y `pdfjs-dist` 6 (justo antes de tocar la UI).
+6. **E2c:** React 19 con sus tipos (`React 19.3.1`, cerrado en PR #39 `35257d4e` y desplegado el 2026-12-03) y `pdfjs-dist` 6 (`6.5.438`, cierre de E2c y de E2 junto con `pnpm audit --audit-level=high` bloqueante en CI, justo antes de tocar la UI).
 7. **E5:** administradores por UI.
 8. **E4 reducida y E6:** panel y configuración en UI (con la caché de ajustes).
 9. **E8** analítica mínima (depende solo de E4).
