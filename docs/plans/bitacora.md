@@ -11,13 +11,13 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 
 ## Estado general de épicas
 
-> Estado contrastado al 2026-12-03: la base de esta entrega es `main` `dce3b48` (PR #22, corrección de adjuntos). E0 y E1 están integradas. E2a se entrega mediante PR #25, con revisión, QA local y CI aprobadas. Su despliegue precede al inicio de E2b. Los PR #23 y #24 corresponden a refuerzos de CI, no a E2a.
+> Estado contrastado al 2026-12-03: `main` y producción están en `db51ffa` (PR #25, E2a), con los seis checks de CI aprobados. El despliegue de E2a está comprobado y habilita E2b. Comienza el incremento de tipos Node 24. Los PR #23 y #24 corresponden a refuerzos de CI.
 
 | Épica | Estado | Rama | Responsable / Autor | Notas |
 |---|---|---|---|---|
 | **E0** Hotfixes inmediatos | Cerrada en `main` (PR #15) | `main` (`cbe04e6`) | Iván Arriola + Claude (código/plan); Codex y Antigravity (revisiones, QA e integración) | 4 commits de código E0 sobre `main` (`586a378`) + `.max-w-md`/`.shadow-xl`/`border: 0`, `keepMessages` en `AdminSpreadsheetSettingsCard`, no disparo GA4/Meta sin sesión y `overflow-x: clip` en E2E; fusionada por squash en `cbe04e6`. |
 | **E1** Base de calidad (reducida) | Cerrada en main (PRs #16–#20) | `main` (`3a63f0d`) | Iván Arriola (decisiones), Antigravity (planificación y ejecución) y Codex (CI y despliegue) | Incrementos 1–5 integrados en `main` con los 6 jobs en verde, protección de rama `main` activada (`squash` obligatorio, `enforce_admins: true`, 6 checks requeridos) y rechazo empírico verificado en PR #21. |
-| **E2** Dependencias (`a` / `b` / `c`) | En curso (E2a validada para entrega en PR #25; E2b y E2c pendientes) | `chore/e2a-cierre` sobre `main` `dce3b48` | Iván Arriola, Antigravity y Codex | E2a contiene menores/parches y retiro de `@aws-sdk/client-sesv2` / `SETTING_SES_*`. Pendiente su despliegue antes de E2b. |
+| **E2** Dependencias (`a` / `b` / `c`) | En curso (E2a desplegada; E2b tipos Node 24 revisada y con QA local aprobada) | `chore/e2b-tipos-node24` sobre `main` `db51ffa` | Iván Arriola, Antigravity y Codex | E2a cerrada. E2b se entrega un mayor por incremento; TypeScript 7 sigue después del despliegue de los tipos Node 24. E2c pendiente. |
 | **E3** Seguridad (reducida) | Pendiente | — | Por asignar | — |
 | **E4** Panel: navegación y base de UI | Asignada (no iniciada) | — | Antigravity con equipo de agentes (ver [`AGENTS.md`](../../AGENTS.md)); Iván Arriola (decisiones) | Roles y modelos en [`AGENTS.md`](../../AGENTS.md). Arranca cuando E1, E2, E3 y E5 estén cerradas y `main` protegida. |
 | **E5** Administradores por UI | Pendiente | — | Por asignar | — |
@@ -42,6 +42,16 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-03 00:20 -03:00 — E2b: tipos Node 24 y registro del despliegue de E2a
+- **Quién y alcance.** Codex (`gpt-6.1-sol`), con implementación, revisión y QA independientes. Rama `chore/e2b-tipos-node24` y worktree `worktrees/preinscripciones-e2b-node24`, desde `main` `db51ffa`. Actualizar únicamente `@types/node` al mayor 24 y su lockfile, más los ajustes de tipos que exija el compilador. El runtime ya usa Node 24.
+- **Despliegue previo autorizado.** El usuario autorizó explícitamente desplegar `db51ffa64b6ea25d71d74d11c2399455c2067b79`. Se ejecutó `scripts/deploy-production.sh --sha db51ffa64b6ea25d71d74d11c2399455c2067b79` desde el worktree de E2a, tras comprobar la CI de `main` `47025348882` con seis checks exitosos. Salida 0. `current` y `last-deploy` registran ese SHA y conservan `PREVIOUS_SHA=1feebd8af82b396f7b7d8f9ed98af4dcd0859aed`, puerto 3300. Backup SQL de 6.427.218 bytes, permisos 600, en `/opt/flacso/backups/preinscripcionesFLACSOUY/20261203T031639Z-db51ffa64b6ea25d71d74d11c2399455c2067b79.Up2ajR/`.
+- **Prueba de humo real.** Web, `/api/health`, `/api/health/catalog` y `/api/targets`: HTTP 200 en el dominio público. Base `up`, catálogo `ok`, 75 ofertas y cero rechazos. API, web y PostgreSQL saludables. Assets JS/CSS nuevos servidos correctamente; worker PDF `.mjs` con `text/javascript`. No fue necesario cambiar Apache. La reversión quedó registrada, sin ejecutarla.
+- **QA independiente del despliegue.** `qa-verifier` (`gpt-6.1-sol`) confirmó por lectura el SHA activo, SHA anterior, backup no vacío con permisos 600, los tres contenedores saludables, las cuatro rutas públicas y los assets con MIME correcto. No se enviaron formularios ni notificaciones de prueba.
+- **Implementación y revisión.** `@types/node` pasa de `^22.13.4` a `^24.19.4` en API, con `undici-types` 7.24.6 y snapshots de peers correspondientes en el lockfile. TypeScript permanece en 5.9.3. El compilador no exigió ajustes de código. La instalación inicial encontró un bloqueo de enlace NTFS; actualizar el lockfile y ejecutar instalación congelada completó la operación. `Reviewer` (`gpt-6.1-sol`) aprobó el diff y verificó que el grafo de API resuelve solo tipos Node 24, sin versiones ajenas al incremento.
+- **QA local independiente.** `qa-verifier` (`gpt-6.1-sol`) ejecutó instalación congelada, contratos, tipos, tests, build y guardas, todos aprobados. API: 83 suites y 681 tests aprobados; 13 suites y 68 tests saltados (66 PostgreSQL y 2 POSIX). Web: 38 suites y 186 tests aprobados. Build: 195 módulos, `main.js` presente y cero tests compilados en API. Higiene: 437 archivos. Migraciones: cero objetivos. `git diff --check` limpio. Node 24.20.0 y pnpm 12.14.0. Quedan para CI PostgreSQL 16, cobertura, imágenes y E2E, ya que no hay daemon Docker local.
+- **Pendiente de entrega.** La integración por squash exige todos los checks de CI aprobados. Después del despliegue se pausa el trabajo para el relevo a Antigravity. El siguiente mayor pendiente es TypeScript 7.
+- **Instrucción de cierre del usuario.** Desplegar el incremento actual de tipos Node 24 tras las verificaciones y pausar el trabajo. TypeScript 7 y las demás épicas quedan pendientes hasta una nueva indicación.
 
 ### 2026-12-02 23:40 -03:00 — E2a: cierre e integración del incremento pendiente
 - **Quién y alcance.** Codex (`gpt-6.1-sol`) retoma el código existente de Iván Arriola y Antigravity en `c306634`, actualizado con `main` en `f94fd45`. Rama aislada `chore/e2a-cierre`, worktree `worktrees/preinscripciones-e2a-cierre`. Revisión y QA independientes antes del PR, sin cambios funcionales ajenos a E2a.
