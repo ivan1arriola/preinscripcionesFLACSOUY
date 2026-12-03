@@ -8,6 +8,7 @@ import type { AcademicTarget } from '@flacso/contracts';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CACHED_CATALOG_MAX_AGE_MS } from '../../application/submit-preinscription.js';
 
 // El servidor verifica la firma real del archivo, no sólo el tipo declarado.
 const pdfBytes = (text: string) => Buffer.from(`%PDF-1.4
@@ -64,7 +65,12 @@ describe('Upload HTTP Routes', () => {
     revalidateTargets: async () => [openDiploma, openSeminar, closedTarget],
   };
 
-  async function setupApp(storageOptions?: { maxBytes?: number; maxTotalBytes?: number; maxTotalResumableBytes?: number }) {
+  async function setupApp(storageOptions?: {
+    maxBytes?: number;
+    maxTotalBytes?: number;
+    maxTotalResumableBytes?: number;
+    catalog?: AcademicCatalog;
+  }) {
     const root = await mkdtemp(join(tmpdir(), 'flacso-upload-test-'));
     const storage = new TemporaryFileStorage({
       rootDir: root,
@@ -74,7 +80,7 @@ describe('Upload HTTP Routes', () => {
     });
     const app = express();
     app.use(express.json());
-    app.use('/api/uploads', createUploadRoutes(storage, mockCatalog));
+    app.use('/api/uploads', createUploadRoutes(storage, storageOptions?.catalog ?? mockCatalog));
     const server = app.listen(0);
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('server address missing');
@@ -836,6 +842,219 @@ describe('Upload HTTP Routes', () => {
     } finally {
       agent.destroy();
       await close();
+    }
+  });
+
+  it('skips revalidateTarget for unknown targetId when listCachedTargets(15_000) is fresh and calls it when expired', async () => {
+    const revalidateTarget = vi.fn(async () => null);
+    const listCachedTargets = vi.fn(async () => [openDiploma]);
+    const freshCatalog: AcademicCatalog = {
+      ...mockCatalog,
+      getTarget: async () => null,
+      listCachedTargets,
+      revalidateTarget,
+    };
+
+    const freshApp = await setupApp({ catalog: freshCatalog });
+    try {
+      const resumableRes = await fetch(`${freshApp.baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-cache-hit' },
+        body: JSON.stringify({
+          targetId: 'inexistente',
+          fieldKey: 'cv',
+          originalName: 'cv.pdf',
+          mimeType: 'application/pdf',
+          size: 100,
+        }),
+      });
+      expect(resumableRes.status).toBe(404);
+
+      const form = new FormData();
+      form.append('targetId', 'inexistente');
+      form.append('fieldKey', 'cv');
+      form.append('file', new Blob([pdfBytes('pdf')], { type: 'application/pdf' }), 'cv.pdf');
+      const multipartRes = await fetch(freshApp.baseUrl, {
+        method: 'POST',
+        headers: { 'x-preinscription-session': 'session-cache-hit' },
+        body: form,
+      });
+      expect(multipartRes.status).toBe(404);
+
+      expect(listCachedTargets).toHaveBeenCalledTimes(2);
+      expect(listCachedTargets).toHaveBeenNthCalledWith(1, 15_000);
+      expect(listCachedTargets).toHaveBeenNthCalledWith(2, 15_000);
+      expect(revalidateTarget).not.toHaveBeenCalled();
+    } finally {
+      await freshApp.close();
+    }
+
+    const revalidateExpired = vi.fn(async () => null);
+    const listCachedExpired = vi.fn(async () => null);
+    const expiredCatalog: AcademicCatalog = {
+      ...mockCatalog,
+      getTarget: async () => null,
+      listCachedTargets: listCachedExpired,
+      revalidateTarget: revalidateExpired,
+    };
+
+    const expiredApp = await setupApp({ catalog: expiredCatalog });
+    try {
+      const resumableRes = await fetch(`${expiredApp.baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': 'session-cache-miss' },
+        body: JSON.stringify({
+          targetId: 'inexistente',
+          fieldKey: 'cv',
+          originalName: 'cv.pdf',
+          mimeType: 'application/pdf',
+          size: 100,
+        }),
+      });
+      expect(resumableRes.status).toBe(404);
+
+      const form = new FormData();
+      form.append('targetId', 'inexistente');
+      form.append('fieldKey', 'cv');
+      form.append('file', new Blob([pdfBytes('pdf')], { type: 'application/pdf' }), 'cv.pdf');
+      const multipartRes = await fetch(expiredApp.baseUrl, {
+        method: 'POST',
+        headers: { 'x-preinscription-session': 'session-cache-miss' },
+        body: form,
+      });
+      expect(multipartRes.status).toBe(404);
+
+      expect(listCachedExpired).toHaveBeenCalledTimes(2);
+      expect(listCachedExpired).toHaveBeenNthCalledWith(1, 15_000);
+      expect(listCachedExpired).toHaveBeenNthCalledWith(2, 15_000);
+      expect(revalidateExpired).toHaveBeenCalledTimes(2);
+      expect(revalidateExpired).toHaveBeenNthCalledWith(1, 'inexistente');
+      expect(revalidateExpired).toHaveBeenNthCalledWith(2, 'inexistente');
+    } finally {
+      await expiredApp.close();
+    }
+  });
+
+  it('uses listCachedTargets as primary source for existing targets without calling getTarget and handles fallbacks/503', async () => {
+    const startResumable = (baseUrl: string, session: string) =>
+      fetch(`${baseUrl}/resumable`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-preinscription-session': session },
+        body: JSON.stringify({
+          targetId: 'diploma-davia',
+          fieldKey: 'cv',
+          originalName: 'cv.pdf',
+          mimeType: 'application/pdf',
+          size: 100,
+        }),
+      });
+    const uploadMultipart = (baseUrl: string, session: string) => {
+      const form = new FormData();
+      form.append('targetId', 'diploma-davia');
+      form.append('fieldKey', 'cv');
+      form.append('file', new Blob([pdfBytes('pdf')], { type: 'application/pdf' }), 'cv.pdf');
+      return fetch(baseUrl, {
+        method: 'POST',
+        headers: { 'x-preinscription-session': session },
+        body: form,
+      });
+    };
+
+    // 1) Caché <= 15s vigente: no consulta getTarget (ni aunque tenga un estado cerrado/viejo) ni revalidateTarget.
+    const getTargetSpy = vi.fn(async () => ({ ...openDiploma, registrationOpen: false }));
+    const revalidateFreshSpy = vi.fn(async () => openDiploma);
+    const listCachedFresh = vi.fn(async () => [openDiploma]);
+    const freshApp = await setupApp({
+      catalog: {
+        ...mockCatalog,
+        getTarget: getTargetSpy,
+        listCachedTargets: listCachedFresh,
+        revalidateTarget: revalidateFreshSpy,
+      },
+    });
+    try {
+      expect((await startResumable(freshApp.baseUrl, 's-fresh-1')).status).toBe(201);
+      expect((await uploadMultipart(freshApp.baseUrl, 's-fresh-2')).status).toBe(201);
+      expect(getTargetSpy).not.toHaveBeenCalled();
+      expect(revalidateFreshSpy).not.toHaveBeenCalled();
+      expect(listCachedFresh).toHaveBeenNthCalledWith(1, 15_000);
+      expect(listCachedFresh).toHaveBeenNthCalledWith(2, 15_000);
+    } finally {
+      await freshApp.close();
+    }
+
+    // 2) Caché > 15s: listCachedTargets(15_000) devuelve null y revalida en vivo sin leer getTarget.
+    const revalidateLiveSpy = vi.fn(async () => openDiploma);
+    const listCachedStale15s = vi.fn(async () => null);
+    const liveApp = await setupApp({
+      catalog: {
+        ...mockCatalog,
+        getTarget: getTargetSpy,
+        listCachedTargets: listCachedStale15s,
+        revalidateTarget: revalidateLiveSpy,
+      },
+    });
+    try {
+      expect((await startResumable(liveApp.baseUrl, 's-live-1')).status).toBe(201);
+      expect((await uploadMultipart(liveApp.baseUrl, 's-live-2')).status).toBe(201);
+      expect(getTargetSpy).not.toHaveBeenCalled();
+      expect(revalidateLiveSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      await liveApp.close();
+    }
+
+    // 3) WordPress caído con respaldo < 6h: usa listCachedTargets(CACHED_CATALOG_MAX_AGE_MS).
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const listCached6h = vi.fn(async (maxAgeMs: number) =>
+        maxAgeMs === CACHED_CATALOG_MAX_AGE_MS ? [openDiploma] : null,
+      );
+      const fallbackApp = await setupApp({
+        catalog: {
+          ...mockCatalog,
+          getTarget: getTargetSpy,
+          listCachedTargets: listCached6h,
+          revalidateTarget: async () => {
+            throw new Error('WordPress timeout');
+          },
+        },
+      });
+      try {
+        expect((await startResumable(fallbackApp.baseUrl, 's-6h-1')).status).toBe(201);
+        expect((await uploadMultipart(fallbackApp.baseUrl, 's-6h-2')).status).toBe(201);
+        expect(getTargetSpy).not.toHaveBeenCalled();
+        expect(listCached6h).toHaveBeenNthCalledWith(1, 15_000);
+        expect(listCached6h).toHaveBeenNthCalledWith(2, CACHED_CATALOG_MAX_AGE_MS);
+      } finally {
+        await fallbackApp.close();
+      }
+
+      // 4) WordPress caído y sin respaldo <= 6h: responde 503 CATALOG_UNAVAILABLE en ambos endpoints.
+      const listCachedNone = vi.fn(async () => null);
+      const unavailableApp = await setupApp({
+        catalog: {
+          ...mockCatalog,
+          getTarget: getTargetSpy,
+          listCachedTargets: listCachedNone,
+          revalidateTarget: async () => {
+            throw new Error('WordPress down');
+          },
+        },
+      });
+      try {
+        const res503Resumable = await startResumable(unavailableApp.baseUrl, 's-503-1');
+        expect(res503Resumable.status).toBe(503);
+        expect(((await res503Resumable.json()) as { error: { code: string } }).error.code).toBe('CATALOG_UNAVAILABLE');
+
+        const res503Multipart = await uploadMultipart(unavailableApp.baseUrl, 's-503-2');
+        expect(res503Multipart.status).toBe(503);
+        expect(((await res503Multipart.json()) as { error: { code: string } }).error.code).toBe('CATALOG_UNAVAILABLE');
+        expect(getTargetSpy).not.toHaveBeenCalled();
+      } finally {
+        await unavailableApp.close();
+      }
+    } finally {
+      warn.mockRestore();
     }
   });
 

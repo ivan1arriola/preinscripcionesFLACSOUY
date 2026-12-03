@@ -54,6 +54,7 @@ import { createIpRateLimit, type RateLimitOptions } from './rate-limit.js';
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
 export interface RateLimitSettings {
+  targets: RateLimitOptions;
   submissions: RateLimitOptions;
   uploads: RateLimitOptions;
   uploadChunks: RateLimitOptions;
@@ -65,6 +66,7 @@ export interface RateLimitSettings {
 }
 
 const DEFAULT_RATE_LIMITS: RateLimitSettings = {
+  targets: { windowMs: FIFTEEN_MINUTES_MS, max: 300 },
   submissions: { windowMs: FIFTEEN_MINUTES_MS, max: 30 },
   uploads: { windowMs: FIFTEEN_MINUTES_MS, max: 120 },
   uploadChunks: { windowMs: FIFTEEN_MINUTES_MS, max: 300 },
@@ -325,6 +327,9 @@ export function createApp(dependencies: AppDependencies): Express {
     ga4Tracker,
   );
 
+  if (rateLimits) {
+    app.get(['/api/targets', '/api/targets/:id'], createIpRateLimit(rateLimits.targets));
+  }
   targetRoutes.use('/:id/submissions', submissionRoutes);
   app.use('/api/targets', targetRoutes);
 

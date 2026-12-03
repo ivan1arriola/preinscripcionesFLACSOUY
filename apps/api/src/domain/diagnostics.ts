@@ -92,6 +92,12 @@ export function diagnoseTarget(
     configRevision: target.configRevision,
     status,
     issues,
-    urls: target.urls,
+    urls: target.urls
+      ? {
+          public: target.urls.public,
+          wordpress: target.urls.wordpress,
+          legacyRegistration: target.urls.legacyRegistration,
+        }
+      : undefined,
   };
 }

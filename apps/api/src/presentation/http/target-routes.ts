@@ -32,6 +32,16 @@ export function createTargetRoutes(
           return;
         }
 
+        if (result.code === 'CATALOG_UNAVAILABLE') {
+          res.status(503).json({
+            error: {
+              code: 'CATALOG_UNAVAILABLE',
+              message: result.message,
+            },
+          });
+          return;
+        }
+
         res.status(409).json({
           error: {
             code: result.code,
