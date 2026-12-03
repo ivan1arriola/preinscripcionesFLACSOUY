@@ -11,7 +11,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 
 ## Estado general de épicas
 
-> Estado contrastado al 2026-12-03: `main` está en `f375444b` (PR #44, **E5 Entrega 3b**: `AdminAdminsSettingsCard` y cierre funcional de E5), aprobada en CI (`47195113849` **6/6**) y con `QA` (`cfb9219a`) **`APROBADO`**, quedando únicamente pendiente **E5.4** (contracción de `admin_users`) tras la ventana de rollback. En curso **E4 — Panel: navegación y base de UI** (**Incremento 1**: `wouter`, `React.lazy` para páginas admin y `<button>` nativo en el logo) sobre la rama `feat/e4-wouter-lazy-admin` desde `main` (`f375444b`). Los PR #23 y #24 corresponden a refuerzos de CI.
+> Estado contrastado al 2026-12-03: `main` está en `3c9205f` (PR #45, **E4 incremento 1**). Ese día se revisó el plan (versión 4). **Lo siguiente es E7a**, los errores del formulario público.
 
 | Épica | Estado | Rama | Responsable / Autor | Notas |
 |---|---|---|---|---|
@@ -19,11 +19,11 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E1** Base de calidad (reducida) | Cerrada en main (PRs #16–#20) | `main` (`3a63f0d`) | Iván Arriola (decisiones), Antigravity (planificación y ejecución) y Codex (CI y despliegue) | Incrementos 1–5 integrados en `main` con los 6 jobs en verde, protección de rama `main` activada (`squash` obligatorio, `enforce_admins: true`, 6 checks requeridos) y rechazo empírico verificado en PR #21. |
 | **E2** Dependencias (`a` / `b` / `c`) | Cerrada en `main` (`21231d44`, PR #40) y desplegada | `main` (`21231d44`) | Iván Arriola, Codex y Antigravity | E2a (`db51ffa`), E2b 7/7 (`635ada74`), E2c paso 1 (PR #39 `35257d4e`, `React 19.3.1`) y E2c paso 2 (PR #40 `21231d44ed6b8e16ff217432922faa1f501fabda`, `pdfjs-dist 6.5.438`, CI `47156980835` 6/6, `pnpm audit --audit-level=high` bloqueante en CI, `PREVIOUS_SHA=35257d4e`, `QA` `inherit` post-despliegue `APROBADO`). |
 | **E3** Seguridad (reducida) | Cerrada en `main` (PRs #34–#38) y desplegada en `fe17f42a` | `main` (`fe17f42a`) | Antigravity | Incremento 1 cerrado en PR #34 (`f38a0295`, CI `47075280774` 6/6). Incremento 2 cerrado en PR #35 (`999a8a38`, CI `47081848522` 6/6). Incremento 3 cerrado en PR #36 (`2b81d256`, CI `47088193337` 6/6). Incremento 4 cerrado en PR #37 (`a82553f2`, CI `47093851022` 6/6). Incremento 5 (cierre de E3 reducida, PR #38 `fe17f42a`, CI `47141927017` 6/6): retiro total de correos institucionales heredados, fixture `TEST_ADMIN_EMAIL = 'admin@example.test'` y activación de `check-hygiene.mjs --all` en CI; desplegado en `servidor-flacso` (`QA` `inherit` post-despliegue `APROBADO`). |
-| **E4** Panel: navegación y base de UI | En curso (Incremento 1) | `feat/e4-wouter-lazy-admin` | Antigravity con equipo de agentes (ver [`AGENTS.md`](../../AGENTS.md)); Iván Arriola (decisiones) | Roles y modelos en [`AGENTS.md`](../../AGENTS.md). Incremento 1 incorpora `wouter` (`^3.13.0`), carga diferida (`React.lazy` + `Suspense`) de `AdminLoginPage` y `AdminProfilesPage` y `<button>` nativo accesible en el logo de cabecera. |
-| **E5** Administradores por UI | Cerrada funcionalmente en `main` (`f375444b`, PR #44); resta E5.4 tras rollback | `main` (`f375444b`) | Antigravity | Entregas 1/4 (`ec81f949`, PR #41, `QA` `fb594831` `APROBADO`), 2/4 (`bf4825ea`, PR #42, CI `47171889434` 6/6, `QA` `5af24370` `APROBADO`), 3a (`8246e536`, PR #43, CI `47179381582` 6/6, desplegada) y 3b (`f375444b`, PR #44, CI `47195113849` 6/6, `QA` `cfb9219a` `APROBADO`) integradas en `main`; queda únicamente **E5.4** (contracción de `admin_users`) después de la ventana de rollback. |
-| **E6** Configuración en UI | Pendiente | — | Por asignar | — |
-| **E7** Portal y wizard | Pendiente | — | Por asignar | — |
-| **E8** Analítica mínima | Pendiente | — | Por asignar | — |
+| **E4** Panel: navegación y base de UI | En pausa tras el incremento 1 (PR #45); sigue después de E7a | `main` (`3c9205f`) | Antigravity con equipo de agentes; Iván Arriola (decisiones) | Antes de construir secciones, Iván aprueba wireframe, diseño visual y prototipo. Sin TanStack Query. |
+| **E5** Administradores por UI | Cerrada funcionalmente (PRs #41–#44); resta E5.4 | `main` | Antigravity | E5.4 ya no espera ventana de rollback (nadie lee `admin_users`). |
+| **E6** Configuración en UI | Pendiente | — | Por asignar | Meta, GA4 y retención; carga manual; WordPress queda en el entorno. |
+| **E7** Portal y wizard | **E7a es lo siguiente**; E7b pendiente | — | Por asignar | E7a: subidas en curso, errores del servidor, enlace directo, tildes y oferta cerrada. |
+| **E8** Analítica mínima | Eliminada (2026-12-03) | — | — | Quedan el CSV y la API de exportación. |
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
 | **E11** Rendimiento (quick wins) | En curso (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). En E4 Incremento 1 (`wouter` + `React.lazy` admin), `index-*.js` baja de `770.53 kB` (`200.79 kB` gzip) a `674.09 kB` (`181.89 kB` gzip). |
@@ -42,6 +42,14 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-03 18:00 -03:00 — Plan maestro, versión 4 (solo documentación)
+- **Quién.** Claude (Opus y Sonnet en Claude Code) revisó el plan contra el código a pedido de Iván Arriola, que tomó las decisiones. Rama `docs/plan-maestro-v4` desde `main` (`3c9205f`).
+- **Decisiones de Iván.** Errores del formulario público antes que el panel; ajustes de E6 cargados a mano, sin importación; WordPress fuera del panel; sin tablero de analítica (E8), sin TanStack Query y sin meta de cobertura del 90 %; de los extras de E4 queda solo el orden por columnas; `lucide-react` solo con texto al lado; antislop en modo «durante».
+- **Correcciones.** La importación con marca única podía dejar WordPress sin configurar; se quitan la caché de ajustes y el `gzip` ya resuelto; la especificación de E4 se unifica y suma las aprobaciones de diseño; se fija la ventana de rollback en 7 días; las épicas cerradas se resumen.
+- **Verificaciones.** `node scripts/ci/check-hygiene.mjs --all`. No se ejecutaron pruebas ni navegador: los errores de E7a están leídos en el código, no reproducidos.
+- **Revisión independiente.** Revisión adversarial de Codex sobre el diff (2 hallazgos medios): faltaban una prueba operativa antes del corte de E6 y límites para las retenciones. Corregidos en E6 y en la sección 2; al contrastar el código se corrigió además que la retención de notificaciones es retroactiva. Los rangos (7–30 y 30–365 días) los propuso Claude y quedan a confirmación de Iván. Estas correcciones no tuvieron una segunda revisión.
+- **Cierre.** Cambio solo documental (`AGENTS.md`: alcanza con implementación y revisión); fusión por squash con las 6 puertas de CI en verde.
 
 ### 2026-12-03 17:38 -03:00 — E4 Incremento 1: `wouter`, `React.lazy` para páginas admin, botón nativo en logo y cierre funcional de E5 (`f375444b`)
 - **Quién y alcance.** Antigravity (`Implementer` `inherit`) en rama `feat/e4-wouter-lazy-admin` creada desde `main` (`f375444b`). Alcance estricto: incorporar únicamente `wouter` (`^3.13.0`) en `apps/web`, cargar `AdminLoginPage` y `AdminProfilesPage` con `React.lazy` + `Suspense`, reemplazar el manejo manual de `window.history` y `popstate` en `apps/web/src/App.tsx` por `useLocation` de `wouter`, convertir el logo `.app-brand` en un `<button type="button">` nativo accesible, ampliar `apps/web/src/App.test.tsx`, verificar compatibilidad con `tests/e2e/` y medir el impacto en el bundle inicial (sin agregar otras librerías ni modificar `apps/api/`).
