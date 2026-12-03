@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { sql } from 'kysely';
 import { createKyselyDb } from './kysely.js';
 import { PostgresSubmissionRepository } from './postgres-submission-repository.js';
 import { runMigrations } from './migrate.js';
@@ -195,5 +196,47 @@ integrationDescribe('PostgresSubmissionRepository (Integration with PostgreSQL)'
     const reserved2 = await (repository as any).reserveDriveFileId(fileToken, 'drive-res-2');
     expect(reserved2).toBe('drive-res-1');
     expect(await (repository as any).getReservedDriveFileId(fileToken)).toBe('drive-res-1');
+  });
+
+  it('lista para exportación filtrando por destino y fecha, con orden estable y paginación', async () => {
+    const targetId = `export-${Date.now()}`;
+    const base = { targetId, configRevision: 'v1', targetTitle: 'Programa exportado', targetKind: 'academic_offer' };
+    const first = await repository.save({
+      ...base,
+      values: { email: 'ana@example.test', paisResidencia: 'Uruguay', nombre1: 'Ana', apellido1: 'Pérez', documento: '1' },
+      campaignTracking: {
+        nombre: 'Ana', apellido: 'Pérez', correo: 'ana@example.test', oferta: 'X', ofertaTipo: 'academic_offer', edicion: 'Cohorte 1', pais: 'Uruguay',
+        utm: { utm_source: 'ig', utm_medium: null, utm_campaign: 'c1', utm_term: null, utm_content: null, utm_id: null, fbclid: 'f' },
+      },
+    });
+    const second = await repository.save({ ...base, values: {} });
+    const page = { targetIds: [targetId], limit: 10, offset: 0 };
+
+    // El valor por defecto de la base se lee como el instante real, sea cual sea la zona del proceso.
+    const now = await repository.listForExport({ ...page, from: new Date(Date.now() - 60_000), before: new Date(Date.now() + 60_000) });
+    expect(now.total).toBe(2);
+    expect(Math.abs(now.rows[0]!.submittedAt.getTime() - Date.now())).toBeLessThan(60_000);
+
+    const setDate = (id: string, iso: string) =>
+      db.updateTable('submissions').set({ submitted_at: sql`${iso}::timestamptz` }).where('id', '=', id).execute();
+    await setDate(second.id, '2001-03-11T02:59:59Z');
+    await setDate(first.id, '2001-03-10T03:00:00Z');
+    const day = { from: new Date('2001-03-10T00:00:00-03:00'), before: new Date('2001-03-11T00:00:00-03:00') };
+
+    const all = await repository.listForExport({ ...page, ...day });
+    expect(all.rows.map((r) => r.submissionId)).toEqual([first.id, second.id]);
+    expect(all.rows[0]).toMatchObject({
+      submittedAt: new Date('2001-03-10T03:00:00Z'), programTitle: 'Programa exportado', targetKind: 'academic_offer',
+      tracking: { nombre: 'Ana', apellido: 'Pérez', correo: 'ana@example.test', oferta: 'X', edicion: 'Cohorte 1' }, processingStatus: 'pending', values: { email: 'ana@example.test', paisResidencia: 'Uruguay', nombre1: 'Ana', apellido1: 'Pérez' },
+      utm: { source: 'ig', campaign: 'c1', medium: null }, fbclid: 'f',
+    });
+    expect(all.rows[0]!.values).not.toHaveProperty('documento');
+    expect(all.rows[1]).toMatchObject({ tracking: null, values: {}, fbclid: null });
+
+    const paged = await repository.listForExport({ ...page, ...day, limit: 1, offset: 1 });
+    expect(paged).toMatchObject({ total: 2, rows: [{ submissionId: second.id }] });
+    expect((await repository.listForExport({ ...page, before: day.from })).total).toBe(0);
+    expect((await repository.listForExport({ ...page, from: day.before, before: new Date('2001-03-12T03:00:00Z') })).total).toBe(0);
+    expect(await repository.listForExport({ ...page, targetIds: [] })).toEqual({ rows: [], total: 0 });
   });
 });

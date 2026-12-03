@@ -27,6 +27,14 @@ function nameOrNumber(value?: { name?: string; number?: number | string }): stri
   return text || null;
 }
 
+/** Oferta y edición tal como las registra el seguimiento de campañas. */
+export function campaignOfferOf(target: AcademicTarget): Pick<CampaignTrackingRecord, 'oferta' | 'edicion'> {
+  return {
+    oferta: target.offer?.name ?? target.seminar?.name ?? target.title,
+    edicion: nameOrNumber(target.kind === 'seminar' ? target.edition : target.cohort),
+  };
+}
+
 export function buildCampaignTracking(
   target: AcademicTarget,
   values: Record<string, string>,
@@ -36,9 +44,8 @@ export function buildCampaignTracking(
     nombre: joinNames(values.nombre1, values.nombre2),
     apellido: joinNames(values.apellido1, values.apellido2),
     correo: (values.email ?? '').trim().toLowerCase(),
-    oferta: target.offer?.name ?? target.seminar?.name ?? target.title,
+    ...campaignOfferOf(target),
     ofertaTipo: target.kind,
-    edicion: nameOrNumber(target.kind === 'seminar' ? target.edition : target.cohort),
     pais: values.paisResidencia?.trim() || null,
     utm: Object.fromEntries(UTM_KEYS.map((key) => [key, utm[key]?.trim() || null])) as Record<UtmKey, string | null>,
   };
