@@ -293,6 +293,24 @@ describe('Submission HTTP Routes', () => {
     expect(data.error.code).toBe('INVALID_REQUEST');
   });
 
+  it('POST /api/targets/:id/submissions returns flattened required field messages when configRevision and values are missing', async () => {
+    const res = await fetch(`${baseUrl}/api/targets/davia-c11/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error.code).toBe('INVALID_REQUEST');
+    expect(data.error.details.fieldErrors.configRevision).toEqual([
+      'La revisión de configuración es obligatoria.',
+    ]);
+    expect(data.error.details.fieldErrors.values).toEqual([
+      'Los valores del formulario son obligatorios.',
+    ]);
+  });
+
   it('ensures error responses never leak connection strings or secrets', async () => {
     const res = await fetch(`${baseUrl}/api/targets/davia-c11/submissions`, {
       method: 'POST',
