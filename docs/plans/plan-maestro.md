@@ -78,7 +78,7 @@ Definida en detalle en [`AGENTS.md`](../../AGENTS.md) para trabajar por incremen
 1. **E0** hotfixes.
 1b. **Fusionar E0 por PR** como primer incremento que pasa por la puerta de CI. Completado en PR #15 (`cbe04e6`), según la bitácora.
 2. **E1 = la tubería de integración continua** (ver E1): ninguna otra épica arranca antes de que `main` tenga todas las puertas y la protección de rama. Además cobertura medida y candado, `AGENTS.md` y borrar el worker.
-3. **E2a:** lote 1 de dependencias y quitar SES. El código existente en `c306634` se retoma para integración sobre `main` `dce3b48`; el PR #22 corresponde a adjuntos. Cerrar revisión, QA, CI, squash y despliegue antes de E2b; registrar el estado real en la bitácora.
+3. **E2a:** lote 1 de dependencias y quitar SES. Entrega mediante PR #25 sobre `main` `dce3b48`, con el código existente de `c306634`. El PR #22 corresponde a adjuntos. Desplegar E2a antes de E2b y registrar el estado real en la bitácora.
 4. **E2b:** mayores de herramientas y de API, **uno por commit**: `@types/node` (`22 → 24`, coincidente con Node 24) → TypeScript 7 → Vitest 5 junto con Vite 8, `@vitejs/plugin-react` 6 y `@vitest/coverage-v8` (un solo paso forzado por compatibilidad) → `jsdom` y `@testing-library/jest-dom` → Zod 4 → Express 5 → Kysely 0.29.
 5. **E3 reducida:** seguridad.
 6. **E2c:** React 19 con sus tipos y `pdfjs-dist` 6 (justo antes de tocar la UI).
