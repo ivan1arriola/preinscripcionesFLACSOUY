@@ -8,6 +8,25 @@ import { TEST_ADMIN_EMAIL } from '../fixtures/test-emails.js';
 const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
 
+describe('PostgresAdminAllowedEmailRepository (validation)', () => {
+  it('rejects empty or whitespace-only email or addedBy before querying PostgreSQL', async () => {
+    let insertCalled = false;
+    const fakeDb = {
+      insertInto: () => {
+        insertCalled = true;
+        throw new Error('Should not query DB');
+      },
+    } as unknown as KyselyDb;
+    const repo = new PostgresAdminAllowedEmailRepository(fakeDb);
+
+    await expect(repo.add('', 'owner@example.test')).rejects.toThrow('El correo y el actor son obligatorios.');
+    await expect(repo.add('   ', 'owner@example.test')).rejects.toThrow('El correo y el actor son obligatorios.');
+    await expect(repo.add(TEST_ADMIN_EMAIL, '')).rejects.toThrow('El correo y el actor son obligatorios.');
+    await expect(repo.add(TEST_ADMIN_EMAIL, '   ')).rejects.toThrow('El correo y el actor son obligatorios.');
+    expect(insertCalled).toBe(false);
+  });
+});
+
 integrationDescribe('PostgresAdminAllowedEmailRepository (Integration with PostgreSQL)', () => {
   const SECONDARY_EMAIL = 'second-admin@example.test';
   const ADDED_BY_EMAIL = 'owner-admin@example.test';

@@ -25,6 +25,7 @@ import {
   type AdminSessionStore,
 } from '../../application/admin-session.js';
 import type { AdminAllowedEmailRepository } from '../../ports/admin-allowed-email-repository.js';
+import { InMemoryAdminAllowedEmailRepository } from '../../infrastructure/database/in-memory-admin-allowed-email-repository.js';
 import {
   createAdminAuthRoutes,
   createAdminMeRoute,
@@ -50,6 +51,7 @@ import {
   type RecaptchaVerifier,
 } from '../../infrastructure/recaptcha/recaptcha.js';
 import { createRecaptchaGuard } from './recaptcha-guard.js';
+import { createAdminAdminsRoutes } from './admin-admins-routes.js';
 import { createAdminRecaptchaRoutes } from './admin-recaptcha-routes.js';
 import { createIpRateLimit, type RateLimitOptions } from './rate-limit.js';
 
@@ -343,7 +345,9 @@ export function createApp(dependencies: AppDependencies): Express {
 
   // Admin session and routes
   const sessionStore = dependencies.adminSessionStore ?? new MemoryAdminSessionStore();
-  const isAdminEmailAllowed = createAdminEmailAuthorizer(dependencies.adminAllowedEmailRepository);
+  const adminAllowedEmailRepository =
+    dependencies.adminAllowedEmailRepository ?? new InMemoryAdminAllowedEmailRepository(sessionStore);
+  const isAdminEmailAllowed = createAdminEmailAuthorizer(adminAllowedEmailRepository);
   if (dependencies.googleIdentityVerifier) {
     if (rateLimits) {
       app.use('/api/admin/auth', createIpRateLimit(rateLimits.adminAuth));
@@ -353,6 +357,10 @@ export function createApp(dependencies: AppDependencies): Express {
   app.use('/api/admin', createAdminMeRoute(sessionStore, { isEmailAllowed: isAdminEmailAllowed }));
 
   // Debe montarse antes de /api/admin/settings, cuyo router exige sesión para todo su subárbol.
+  app.use(
+    '/api/admin/settings/admins',
+    createAdminAdminsRoutes(sessionStore, adminAllowedEmailRepository, { isEmailAllowed: isAdminEmailAllowed }),
+  );
   app.use('/api/admin/settings/recaptcha', createAdminRecaptchaRoutes(sessionStore, encryptedSettingsService, { isEmailAllowed: isAdminEmailAllowed }));
 
   app.use('/api/admin/settings', createAdminSettingsRoutes(

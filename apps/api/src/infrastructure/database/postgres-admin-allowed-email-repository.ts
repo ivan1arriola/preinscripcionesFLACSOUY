@@ -40,6 +40,9 @@ export class PostgresAdminAllowedEmailRepository implements AdminAllowedEmailRep
   async add(email: string, addedBy: string): Promise<AdminAllowedEmailRecord> {
     const normalized = email.trim().toLowerCase();
     const normalizedAddedBy = addedBy.trim().toLowerCase();
+    if (!normalized || !normalizedAddedBy) {
+      throw new Error('El correo y el actor son obligatorios.');
+    }
 
     const row = await this.db
       .insertInto('admin_allowed_emails')
