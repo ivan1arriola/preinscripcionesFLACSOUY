@@ -26,6 +26,25 @@ describe('diagnoseTarget', () => {
     expect(diagnostic.issues).toHaveLength(0);
   });
 
+  it('omits urls.edit from public diagnostics while preserving public, wordpress and legacyRegistration', () => {
+    const targetWithUrls: AcademicTarget = {
+      ...operationalTarget,
+      urls: {
+        public: 'https://flacso.edu.uy/formacion/davia/',
+        wordpress: 'https://flacso.edu.uy/?p=100',
+        edit: 'https://flacso.edu.uy/wp-admin/post.php?post=100&action=edit',
+        legacyRegistration: 'https://flacso.edu.uy/preinscripcion/davia/',
+      },
+    };
+    const diagnostic = diagnoseTarget(targetWithUrls);
+    expect(diagnostic.urls).toEqual({
+      public: 'https://flacso.edu.uy/formacion/davia/',
+      wordpress: 'https://flacso.edu.uy/?p=100',
+      legacyRegistration: 'https://flacso.edu.uy/preinscripcion/davia/',
+    });
+    expect(diagnostic.urls).not.toHaveProperty('edit');
+  });
+
   it('diagnoses a closed target with supported offer type as closed', () => {
     const closedTarget: AcademicTarget = {
       ...operationalTarget,

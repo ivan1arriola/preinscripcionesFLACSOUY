@@ -4,11 +4,55 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import { FileStorageError, type FileStorageErrorCode } from '../../infrastructure/files/temporary-file-storage.js';
 import type { TemporaryFileStoragePort } from '../../ports/file-storage.js';
+import type { AcademicTarget } from '@flacso/contracts';
 import type { AcademicCatalog } from '../../ports/academic-catalog.js';
 import { getCanonicalFormDefinition } from '../../domain/canonical-forms.js';
+import { CACHED_CATALOG_MAX_AGE_MS } from '../../application/submit-preinscription.js';
 
 const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024; // 10 MiB per file
 const MAX_TOTAL_SESSION_BYTES = 60 * 1024 * 1024; // 60 MiB total per preinscription (hasta 2 archivos por campo)
+const UPLOAD_REVALIDATION_MAX_AGE_MS = 15 * 1000;
+
+type UploadTargetResolution =
+  | { ok: true; target: AcademicTarget | null }
+  | { ok: false; rejection: Rejection };
+
+async function resolveUploadTarget(
+  catalog: AcademicCatalog,
+  targetId: string,
+): Promise<UploadTargetResolution> {
+  if (!catalog.listCachedTargets) {
+    const target = (await catalog.getTarget(targetId)) ?? (await catalog.revalidateTarget(targetId));
+    return { ok: true, target };
+  }
+
+  const recent = await catalog.listCachedTargets(UPLOAD_REVALIDATION_MAX_AGE_MS);
+  if (recent !== null) {
+    return { ok: true, target: recent.find((item) => item.id === targetId) ?? null };
+  }
+
+  try {
+    const target = await catalog.revalidateTarget(targetId);
+    return { ok: true, target };
+  } catch (error) {
+    console.warn(
+      '[Catalog] Revalidación no disponible en carga de archivo; usando catálogo guardado:',
+      error instanceof Error ? error.message : error,
+    );
+    const fallback = await catalog.listCachedTargets(CACHED_CATALOG_MAX_AGE_MS);
+    if (fallback !== null) {
+      return { ok: true, target: fallback.find((item) => item.id === targetId) ?? null };
+    }
+    return {
+      ok: false,
+      rejection: {
+        status: 503,
+        code: 'CATALOG_UNAVAILABLE',
+        message: 'El catálogo académico no está disponible temporalmente. Intentá nuevamente en unos minutos.',
+      },
+    };
+  }
+}
 
 interface UploadDiagnostic {
   event: 'resumable.start' | 'resumable.complete';
@@ -129,7 +173,9 @@ export function createUploadRoutes(
   ): Promise<Rejection | null> {
     if (!catalog || !upload.targetId) return null;
     const { targetId, fieldKey, mimeType, size } = upload;
-    const target = (await catalog.getTarget(targetId)) ?? (await catalog.revalidateTarget(targetId));
+    const resolved = await resolveUploadTarget(catalog, targetId);
+    if (!resolved.ok) return resolved.rejection;
+    const target = resolved.target;
     if (!target) return { status: 404, code: 'NOT_FOUND', message: `Destino académico no encontrado: ${targetId}` };
     if (!target.registrationOpen) return { status: 400, code: 'REGISTRATION_CLOSED', message: 'La preinscripción se encuentra cerrada.' };
     const form = getCanonicalFormDefinition(target);
@@ -522,7 +568,17 @@ export function createUploadRoutes(
         }
 
         if (catalog && targetId) {
-          const target = (await catalog.getTarget(targetId)) ?? (await catalog.revalidateTarget(targetId));
+          const resolved = await resolveUploadTarget(catalog, targetId);
+          if (!resolved.ok) {
+            res.status(resolved.rejection.status).json({
+              error: {
+                code: resolved.rejection.code,
+                message: resolved.rejection.message,
+              },
+            });
+            return;
+          }
+          const target = resolved.target;
           if (!target) {
             res.status(404).json({
               error: {

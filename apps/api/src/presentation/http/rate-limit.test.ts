@@ -140,4 +140,20 @@ describe('HTTP rate limits', () => {
       expect((await post(baseUrl, { 'X-Forwarded-For': '203.0.113.99' })).status).toBe(429);
     }, 0);
   });
+
+  it('rate limits GET /api/targets and GET /api/targets/:id via rateLimits.targets with 429 and Retry-After', async () => {
+    await withApp({ targets: { windowMs: 60_000, max: 2 } }, async (baseUrl) => {
+      expect((await fetch(`${baseUrl}/api/targets`)).status).toBe(200);
+      expect((await fetch(`${baseUrl}/api/targets/davia-c11`)).status).toBe(200);
+      const limitedList = await fetch(`${baseUrl}/api/targets`);
+      expect(limitedList.status).toBe(429);
+      expect(limitedList.headers.get('retry-after')).toMatch(/^\d+$/);
+      expect((await limitedList.json()).error.code).toBe('RATE_LIMITED');
+
+      const limitedDetail = await fetch(`${baseUrl}/api/targets/davia-c11`);
+      expect(limitedDetail.status).toBe(429);
+      expect(limitedDetail.headers.get('retry-after')).toMatch(/^\d+$/);
+      expect((await limitedDetail.json()).error.code).toBe('RATE_LIMITED');
+    });
+  });
 });
