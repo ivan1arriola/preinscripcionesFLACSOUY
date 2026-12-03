@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-academic-catalog.js';
@@ -46,6 +46,9 @@ describe('Admin Auth HTTP Routes', () => {
       }
       if (code === 'code-bad-nonce') {
         throw new Error('Invalid nonce in identity token');
+      }
+      if (code === 'code-secret-failure') {
+        throw new Error('Token mismatch secret=abc123');
       }
       if (code === 'code-valid-webmaster') {
         return {
@@ -115,18 +118,59 @@ describe('Admin Auth HTTP Routes', () => {
     expect(res.status).toBe(403);
   });
 
-  it('rejects authentication on bad nonce (400 Bad Request)', async () => {
-    const res = await fetch(`${baseUrl}/api/admin/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        code: 'code-bad-nonce',
-        redirectUri: 'https://example.com/callback',
-        state: await newState(),
-      }),
-    });
+  it('rejects authentication on bad nonce (400 INVALID_NONCE) with safe fixed message', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const res = await fetch(`${baseUrl}/api/admin/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: 'code-bad-nonce',
+          redirectUri: 'https://example.com/callback',
+          state: await newState(),
+        }),
+      });
 
-    expect(res.status).toBe(400);
+      expect(res.status).toBe(400);
+      const data = await res.json();
+      expect(data.error.code).toBe('INVALID_NONCE');
+      expect(data.error.message).toBe('La solicitud de inicio de sesión no pudo validarse. Intentá nuevamente.');
+      expect(JSON.stringify(data)).not.toContain('Invalid nonce in identity token');
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[AdminAuth] Error de autenticación:',
+        'Invalid nonce in identity token',
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('rejects authentication on verifier error (401 AUTH_FAILED) without leaking internal details', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const res = await fetch(`${baseUrl}/api/admin/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: 'code-secret-failure',
+          redirectUri: 'https://example.com/callback',
+          state: await newState(),
+        }),
+      });
+
+      expect(res.status).toBe(401);
+      const data = await res.json();
+      expect(data.error.code).toBe('AUTH_FAILED');
+      expect(data.error.message).toBe('No se pudo completar la autenticación con Google. Intentá nuevamente.');
+      expect(JSON.stringify(data)).not.toContain('Token mismatch');
+      expect(JSON.stringify(data)).not.toContain('abc123');
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[AdminAuth] Error de autenticación:',
+        'Token mismatch secret=***',
+      );
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 
   it('authenticates verified web@flacso.edu.uy, issues secure session cookie and CSRF token', async () => {
@@ -162,7 +206,30 @@ describe('Admin Auth HTTP Routes', () => {
     expect(meData.user.email).toBe('web@flacso.edu.uy');
     expect(meData.csrfToken).toBeDefined();
 
-    // Logout
+    // Logout without CSRF token or with invalid CSRF token returns 403 and preserves session
+    const logoutMissingCsrf = await fetch(`${baseUrl}/api/admin/auth/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookieHeader },
+    });
+    expect(logoutMissingCsrf.status).toBe(403);
+    expect((await logoutMissingCsrf.json()).error.code).toBe('INVALID_CSRF_TOKEN');
+
+    const logoutInvalidCsrf = await fetch(`${baseUrl}/api/admin/auth/logout`, {
+      method: 'POST',
+      headers: {
+        Cookie: cookieHeader,
+        'x-csrf-token': 'invalid-csrf-token',
+      },
+    });
+    expect(logoutInvalidCsrf.status).toBe(403);
+    expect((await logoutInvalidCsrf.json()).error.code).toBe('INVALID_CSRF_TOKEN');
+
+    const stillActiveMe = await fetch(`${baseUrl}/api/admin/me`, {
+      headers: { Cookie: cookieHeader },
+    });
+    expect(stillActiveMe.status).toBe(200);
+
+    // Logout with valid CSRF token deletes session
     const logoutRes = await fetch(`${baseUrl}/api/admin/auth/logout`, {
       method: 'POST',
       headers: {
@@ -177,6 +244,13 @@ describe('Admin Auth HTTP Routes', () => {
       headers: { Cookie: cookieHeader },
     });
     expect(postLogoutMe.status).toBe(401);
+
+    // Idempotent logout without session returns 200
+    const idempotentLogout = await fetch(`${baseUrl}/api/admin/auth/logout`, {
+      method: 'POST',
+    });
+    expect(idempotentLogout.status).toBe(200);
+    expect(await idempotentLogout.json()).toEqual({ ok: true });
   });
 
   describe('OAuth state', () => {

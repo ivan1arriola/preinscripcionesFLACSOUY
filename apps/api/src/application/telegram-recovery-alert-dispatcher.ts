@@ -1,5 +1,6 @@
 import type { TelegramAlertRepository } from '../ports/telegram-alert-repository.js';
 import type { TelegramProvider } from '../ports/telegram-provider.js';
+import { sanitizeSafeError } from '../domain/safe-error.js';
 
 export const TELEGRAM_BACKOFF_SCHEDULE_MS = [
   60_000, // 1 min
@@ -97,8 +98,7 @@ export class TelegramRecoveryAlertDispatcher {
         await this.repository.markSent(alert.id, result.providerMessageId, now);
         sent++;
       } catch (err: any) {
-        const rawMessage = err instanceof Error ? err.message : String(err);
-        const safeError = this.sanitizeError(rawMessage);
+        const safeError = sanitizeSafeError(err, 'Error al enviar alerta por Telegram.');
 
         if (isPermanentTelegramError(safeError) || alert.attemptCount >= alert.maxAttempts) {
           await this.repository.markPermanentFailure(alert.id, safeError, now);
@@ -111,16 +111,6 @@ export class TelegramRecoveryAlertDispatcher {
     }
 
     return { claimed: alerts.length, sent, failed };
-  }
-
-  private sanitizeError(raw: string): string {
-    let sanitized = raw.replace(/([?&](key|token|secret|password|access_token)=)[^&]+/gi, '$1***');
-    sanitized = sanitized.replace(/Bearer\s+[a-zA-Z0-9_\-\.]+/gi, 'Bearer ***');
-    sanitized = sanitized.replace(/\/bot[0-9]+:[a-zA-Z0-9_\-]+/g, '/bot[REDACTED_TOKEN]');
-    if (sanitized.length > 500) {
-      sanitized = sanitized.slice(0, 497) + '...';
-    }
-    return sanitized;
   }
 
   start(intervalMs = 15_000): { stop: () => void } {

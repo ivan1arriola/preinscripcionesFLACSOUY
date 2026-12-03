@@ -117,4 +117,27 @@ describe('FetchTelegramProvider', () => {
       expect(err.message).toContain('...');
     }
   });
+
+  it('redacts token containing regex metacharacters without throwing SyntaxError', async () => {
+    const metacharToken = '123:a+b*(c)?[d]';
+    const provider = new FetchTelegramProvider(secretToken);
+    (provider as unknown as { token: string }).token = metacharToken;
+
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+      new Error(`Request failed at https://api.telegram.org/bot${metacharToken}/sendMessage`),
+    );
+
+    let thrown: unknown;
+    try {
+      await provider.send('Alerta', '99999');
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).not.toBeInstanceOf(SyntaxError);
+    const message = (thrown as Error).message;
+    expect(message).toContain('[REDACTED_TOKEN]');
+    expect(message).not.toContain(metacharToken);
+  });
 });

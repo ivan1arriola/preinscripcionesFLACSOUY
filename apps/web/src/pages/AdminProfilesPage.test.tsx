@@ -195,4 +195,20 @@ describe('AdminProfilesPage Component', () => {
 
     expect(screen.getByText(/Formularios Canónicos Activos/i)).toBeInTheDocument();
   });
+
+  it('sends the session csrfToken when logging out', async () => {
+    const handleLogout = vi.fn();
+    vi.mocked(apiClient.getAdminMe).mockResolvedValue({ user: mockAdminUser, csrfToken: 'csrf-123' });
+    vi.mocked(apiClient.adminLogout).mockResolvedValue(undefined);
+
+    render(<AdminProfilesPage onRequireLogin={vi.fn()} onLogout={handleLogout} />);
+
+    const logoutBtn = await screen.findByRole('button', { name: 'Cerrar sesión' });
+    fireEvent.click(logoutBtn);
+
+    await waitFor(() => {
+      expect(apiClient.adminLogout).toHaveBeenCalledWith('csrf-123');
+      expect(handleLogout).toHaveBeenCalledTimes(1);
+    });
+  });
 });
