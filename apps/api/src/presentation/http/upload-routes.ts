@@ -312,7 +312,7 @@ export function createUploadRoutes(
 
     parser.on('file', (_name, stream, info) => {
       sawFile = true;
-      fileName = info.filename;
+      fileName = info.filename ?? '';
       mimeType = info.mimeType;
       stream.on('data', (chunk: Buffer) => chunks.push(chunk));
       stream.on('limit', () => {
