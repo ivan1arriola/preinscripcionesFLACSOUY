@@ -6,6 +6,7 @@ import type { AcademicCatalog } from '../../ports/academic-catalog.js';
 import type { SubmissionRepository } from '../../ports/submission-repository.js';
 import { healthResponse, type CatalogHealthResponse } from './health.js';
 import { createTargetRoutes } from './target-routes.js';
+import { createExportRoutes } from './export-routes.js';
 import { createSubmissionRoutes, type LeaseOptions } from './submission-routes.js';
 import { createMetaCapiTrackerFromEnv, type MetaCapiTracker } from '../../infrastructure/meta/meta-capi.js';
 import { createGa4TrackerFromEnv, type Ga4Tracker } from '../../infrastructure/ga4/ga4-measurement-protocol.js';
@@ -58,6 +59,8 @@ export interface RateLimitSettings {
   adminAuth: RateLimitOptions;
   /** Envíos por correo del postulante: evita usar el formulario para escribirle a un tercero. */
   submissionsPerEmail: RateLimitOptions;
+  /** Exportación: cuenta también los intentos con token inválido. */
+  export: RateLimitOptions;
 }
 
 const DEFAULT_RATE_LIMITS: RateLimitSettings = {
@@ -65,6 +68,7 @@ const DEFAULT_RATE_LIMITS: RateLimitSettings = {
   uploads: { windowMs: FIFTEEN_MINUTES_MS, max: 120 },
   adminAuth: { windowMs: FIFTEEN_MINUTES_MS, max: 30 },
   submissionsPerEmail: { windowMs: 60 * 60 * 1000, max: 5 },
+  export: { windowMs: 60 * 1000, max: 120 },
 };
 
 /**
@@ -320,6 +324,11 @@ export function createApp(dependencies: AppDependencies): Express {
 
   targetRoutes.use('/:id/submissions', submissionRoutes);
   app.use('/api/targets', targetRoutes);
+
+  if (rateLimits) {
+    app.use('/api/export', createIpRateLimit(rateLimits.export));
+  }
+  app.use('/api/export', createExportRoutes(dependencies.catalog, dependencies.repository));
 
   // Admin session and routes
   const sessionStore = dependencies.adminSessionStore ?? new MemoryAdminSessionStore();

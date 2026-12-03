@@ -35,6 +35,11 @@ services:
       META_CAPI_ACCESS_TOKEN: ${META_CAPI_ACCESS_TOKEN:-}
       GA4_MEASUREMENT_ID: ${GA4_MEASUREMENT_ID:-}
       GA4_API_SECRET: ${GA4_API_SECRET:-}
+      # Exportación de sólo lectura (/api/export). Opcionales: sin ambos (32+ caracteres) responde 503.
+      EXPORT_API_TOKEN: ${EXPORT_API_TOKEN:-}
+      EXPORT_HASH_KEY: ${EXPORT_HASH_KEY:-}
+      # Habilita nombre, apellido y correo en la exportación; 32+ caracteres y distinto de EXPORT_API_TOKEN.
+      EXPORT_PII_TOKEN: ${EXPORT_PII_TOKEN:-}
       GOOGLE_OIDC_CLIENT_ID: ${GOOGLE_OIDC_CLIENT_ID:-}
       GOOGLE_OIDC_CLIENT_SECRET: ${GOOGLE_OIDC_CLIENT_SECRET:-}
       GOOGLE_OIDC_REDIRECT_URI: ${GOOGLE_OIDC_REDIRECT_URI:-}
