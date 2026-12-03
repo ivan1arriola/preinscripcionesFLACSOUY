@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { TemporaryFileStorage } from './temporary-file-storage.js';
+import { FileStorageError, TemporaryFileStorage } from './temporary-file-storage.js';
 
 describe('TemporaryFileStorage', () => {
   it('continues a partial upload only from its confirmed offset and finalizes it as a normal file', async () => {
@@ -139,5 +139,168 @@ describe('TemporaryFileStorage', () => {
     const secondCleaned = await storage.cleanup(eightDaysLater);
     expect(secondCleaned).toBe(1);
     await expect(readFile(join(root, failedSubmissionFile.token, 'payload'))).rejects.toThrow();
+  });
+
+  it('uses the in-memory resumable index in countResumable without re-reading metadata.json from disk', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'flacso-upload-index-'));
+    const preExistingId = 'b'.repeat(32);
+    await mkdir(join(root, 'resumable', preExistingId), { recursive: true });
+    await writeFile(
+      join(root, 'resumable', preExistingId, 'metadata.json'),
+      JSON.stringify({
+        sessionId: 'session-idx',
+        fieldKey: 'cv',
+        originalName: 'pre.pdf',
+        mimeType: 'application/pdf',
+        size: 100,
+        createdAt: new Date().toISOString(),
+      }),
+    );
+
+    const storage = new TemporaryFileStorage({ rootDir: root, maxBytes: 1024, allowedMimeTypes: ['application/pdf'] });
+    expect(await storage.countResumable('session-idx', 'cv')).toBe(1);
+
+    // Si volviera a escanear metadata.json desde disco, el conteo caería a 0 tras borrarlo externamente.
+    await rm(join(root, 'resumable', preExistingId, 'metadata.json'));
+    expect(await storage.countResumable('session-idx', 'cv')).toBe(1);
+  });
+
+  it('enforces maxTotalResumableBytes on beginResumable and frees quota on finishResumable or cleanup', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'flacso-upload-quota-'));
+    const storage = new TemporaryFileStorage({
+      rootDir: root,
+      maxBytes: 20,
+      maxTotalResumableBytes: 20,
+      allowedMimeTypes: ['application/pdf'],
+    });
+
+    const first = await storage.beginResumable('session-q', 'cv', {
+      originalName: 'uno.pdf', mimeType: 'application/pdf', size: 12,
+    });
+
+    await expect(storage.beginResumable('session-q2', 'cv', {
+      originalName: 'dos.pdf', mimeType: 'application/pdf', size: 10,
+    })).rejects.toMatchObject({ code: 'STORAGE_LIMIT_EXCEEDED' });
+
+    // Completa la primera carga y verifica que se libere el cupo.
+    await storage.appendResumable(first.uploadId, 'session-q', 0, Buffer.from('%PDF-1234567'));
+    await storage.finishResumable(first.uploadId, 'session-q');
+
+    const concurrent = await Promise.allSettled([
+      storage.beginResumable('session-c1', 'cv', { originalName: 'c1.pdf', mimeType: 'application/pdf', size: 12 }),
+      storage.beginResumable('session-c2', 'cv', { originalName: 'c2.pdf', mimeType: 'application/pdf', size: 12 }),
+    ]);
+    const fulfilled = concurrent.filter((r): r is PromiseFulfilledResult<{ uploadId: string; offset: number }> => r.status === 'fulfilled');
+    const rejected = concurrent.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]!.reason).toBeInstanceOf(FileStorageError);
+    expect((rejected[0]!.reason as FileStorageError).code).toBe('STORAGE_LIMIT_EXCEEDED');
+
+    // Descarta por check fallido en finishResumable y libera el cupo.
+    const winnerId = fulfilled[0]!.value.uploadId;
+    const ownerSession = await storage.getResumableState(winnerId, 'session-c1').then(() => 'session-c1').catch(() => 'session-c2');
+    await storage.appendResumable(winnerId, ownerSession, 0, Buffer.from('%PDF-1234567'));
+    await expect(storage.finishResumable(winnerId, ownerSession, async () => {
+      throw new Error('rechazado');
+    })).rejects.toThrow('rechazado');
+
+    const third = await storage.beginResumable('session-q3', 'cv', {
+      originalName: 'tres.pdf', mimeType: 'application/pdf', size: 12,
+    });
+    expect(await storage.countResumable('session-q3', 'cv')).toBe(1);
+
+    // Cleanup vencido libera el cupo en el índice hidratado.
+    await storage.cleanup(Date.now() + 60 * 60 * 1000);
+    expect(await storage.countResumable('session-q3', 'cv')).toBe(0);
+    await expect(storage.beginResumable('session-q4', 'cv', {
+      originalName: 'cuatro.pdf', mimeType: 'application/pdf', size: 12,
+    })).resolves.toMatchObject({ offset: 0 });
+    void third;
+  });
+
+  it('returns updated { offset, size } in getResumableState and throws NOT_FOUND for missing or foreign uploads', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'flacso-upload-state-'));
+    const storage = new TemporaryFileStorage({ rootDir: root, maxBytes: 1024, allowedMimeTypes: ['application/pdf'] });
+
+    const { uploadId } = await storage.beginResumable('session-owner', 'cv', {
+      originalName: 'cv.pdf', mimeType: 'application/pdf', size: 15,
+    });
+    expect(await storage.getResumableState(uploadId, 'session-owner')).toEqual({ offset: 0, size: 15 });
+
+    await storage.appendResumable(uploadId, 'session-owner', 0, Buffer.from('%PDF-'));
+    expect(await storage.getResumableState(uploadId, 'session-owner')).toEqual({ offset: 5, size: 15 });
+
+    await expect(storage.getResumableState(uploadId, 'session-other')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(storage.getResumableState('a'.repeat(32), 'session-owner')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(storage.getResumableState('invalid-id', 'session-owner')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('rolls back the resumable quota reservation if beginResumable fails on disk', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'flacso-upload-rollback-'));
+    const storage = new TemporaryFileStorage({
+      rootDir: root,
+      maxBytes: 20,
+      maxTotalResumableBytes: 20,
+      allowedMimeTypes: ['application/pdf'],
+    });
+    // Hidrata el índice y bloquea la creación de `resumable/` con un archivo regular para forzar error de disco.
+    expect(await storage.countResumable('session-rb', 'cv')).toBe(0);
+    await writeFile(join(root, 'resumable'), 'not-a-directory');
+
+    await expect(storage.beginResumable('session-rb', 'cv', {
+      originalName: 'cv.pdf', mimeType: 'application/pdf', size: 20,
+    })).rejects.toThrow();
+
+    await rm(join(root, 'resumable'));
+    await expect(storage.beginResumable('session-rb', 'cv', {
+      originalName: 'cv.pdf', mimeType: 'application/pdf', size: 20,
+    })).resolves.toMatchObject({ offset: 0 });
+  });
+
+  it('ignores malformed metadata sizes during index hydration and keeps cleanup consistent with concurrent index hydration', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'flacso-upload-race-'));
+    const expiredId = 'c'.repeat(32);
+    const malformedId = 'd'.repeat(32);
+    await mkdir(join(root, 'resumable', expiredId), { recursive: true });
+    await writeFile(
+      join(root, 'resumable', expiredId, 'metadata.json'),
+      JSON.stringify({
+        sessionId: 'session-exp',
+        fieldKey: 'cv',
+        originalName: 'exp.pdf',
+        mimeType: 'application/pdf',
+        size: 18,
+        createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+      }),
+    );
+    await mkdir(join(root, 'resumable', malformedId), { recursive: true });
+    await writeFile(
+      join(root, 'resumable', malformedId, 'metadata.json'),
+      JSON.stringify({
+        sessionId: 'session-bad',
+        fieldKey: 'cv',
+        size: 'NaN',
+        createdAt: new Date().toISOString(),
+      }),
+    );
+
+    const storage = new TemporaryFileStorage({
+      rootDir: root,
+      maxBytes: 20,
+      maxTotalResumableBytes: 20,
+      ttlMs: 30 * 60 * 1000,
+      allowedMimeTypes: ['application/pdf'],
+    });
+
+    await Promise.all([
+      storage.cleanup(Date.now()),
+      storage.countResumable('session-exp', 'cv'),
+    ]);
+
+    expect(await storage.countResumable('session-exp', 'cv')).toBe(0);
+    await expect(storage.beginResumable('session-fresh', 'cv', {
+      originalName: 'fresh.pdf', mimeType: 'application/pdf', size: 20,
+    })).resolves.toMatchObject({ offset: 0 });
   });
 });

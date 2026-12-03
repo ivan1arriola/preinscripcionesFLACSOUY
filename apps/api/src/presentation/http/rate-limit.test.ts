@@ -104,6 +104,21 @@ describe('HTTP rate limits', () => {
     });
   });
 
+  it('rate limits resumable chunk PATCHes via uploadChunks and answers 429 with Retry-After', async () => {
+    await withApp({ uploadChunks: { windowMs: 60_000, max: 2 } }, async (baseUrl) => {
+      const patch = () => fetch(`${baseUrl}/api/uploads/resumable/${'a'.repeat(32)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/octet-stream' },
+      });
+      expect((await patch()).status).not.toBe(429);
+      expect((await patch()).status).not.toBe(429);
+      const limited = await patch();
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get('retry-after')).toMatch(/^\d+$/);
+      expect((await limited.json()).error.code).toBe('RATE_LIMITED');
+    });
+  });
+
   it('can be disabled', async () => {
     await withApp(false, async (baseUrl) => {
       for (let i = 0; i < 5; i += 1) expect((await post(baseUrl)).status).toBe(400);

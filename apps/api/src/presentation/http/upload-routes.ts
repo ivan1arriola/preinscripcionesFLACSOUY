@@ -48,7 +48,41 @@ const STORAGE_ERROR_STATUS: Partial<Record<FileStorageErrorCode, number>> = {
   UPLOAD_INCOMPLETE: 409,
   INVALID_MIME_TYPE: 400,
   FILE_TOO_LARGE: 400,
+  STORAGE_LIMIT_EXCEEDED: 503,
 };
+
+interface ParsedContentRange {
+  start: number;
+  end: number;
+  total: number;
+  expected: number;
+}
+
+function parseContentRangeHeader(header: string | undefined): ParsedContentRange | null {
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(header ?? '');
+  if (!match) return null;
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  const total = Number(match[3]);
+  if (
+    !Number.isSafeInteger(start) ||
+    !Number.isSafeInteger(end) ||
+    !Number.isSafeInteger(total) ||
+    start < 0 ||
+    end < start ||
+    total <= 0 ||
+    end >= total
+  ) {
+    return null;
+  }
+  return { start, end, total, expected: end - start + 1 };
+}
+
+function drainRequest(req: Request): void {
+  if (req.destroyed || req.readableEnded) return;
+  req.on('data', () => undefined);
+  req.resume();
+}
 
 interface Rejection { status: number; code: string; message: string }
 
@@ -193,29 +227,119 @@ export function createUploadRoutes(
     }
   });
 
-  router.patch('/resumable/:uploadId', (req, res, next) => {
+  router.patch('/resumable/:uploadId', async (req, res, next) => {
+    // Pausar y registrar error antes de cualquier await evita perder eventos data/end o fugas de error.
+    req.pause();
+    req.on('error', (error) => {
+      if (!res.headersSent) next(error);
+    });
     const sessionId = req.header('x-preinscription-session')?.trim();
-    const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(req.header('content-range') ?? '');
-    if (!sessionId || !match || !storage.appendResumable) { res.sendStatus(400); return; }
+    const range = parseContentRangeHeader(req.header('content-range'));
+    if (!sessionId || !range || !storage.appendResumable) {
+      drainRequest(req);
+      res.sendStatus(400);
+      return;
+    }
+
+    const { start, total, expected } = range;
+    if (total > MAX_UPLOAD_FILE_BYTES || expected > MAX_UPLOAD_FILE_BYTES) {
+      drainRequest(req);
+      res.status(413).json({
+        error: { code: 'FILE_TOO_LARGE', message: 'El fragmento supera el tamaño máximo permitido.' },
+      });
+      return;
+    }
+
+    const contentLengthHeader = req.header('content-length');
+    if (contentLengthHeader !== undefined) {
+      if (!/^\d+$/.test(contentLengthHeader)) {
+        drainRequest(req);
+        res.sendStatus(400);
+        return;
+      }
+      const contentLength = Number(contentLengthHeader);
+      if (contentLength > expected || contentLength > MAX_UPLOAD_FILE_BYTES) {
+        drainRequest(req);
+        res.status(413).json({
+          error: { code: 'FILE_TOO_LARGE', message: 'El fragmento supera el tamaño máximo permitido.' },
+        });
+        return;
+      }
+      if (contentLength !== expected) {
+        drainRequest(req);
+        res.sendStatus(400);
+        return;
+      }
+    }
+
+    if (storage.getResumableState) {
+      let state: { offset: number; size: number };
+      try {
+        state = await storage.getResumableState(req.params.uploadId, sessionId);
+      } catch (error) {
+        drainRequest(req);
+        sendStorageError(error, res, next);
+        return;
+      }
+      if (total > state.size || start + expected > state.size) {
+        drainRequest(req);
+        res.status(413).json({
+          error: { code: 'FILE_TOO_LARGE', message: 'El fragmento supera el tamaño declarado.' },
+        });
+        return;
+      }
+      if (total !== state.size) {
+        drainRequest(req);
+        res.sendStatus(400);
+        return;
+      }
+      if (start !== state.offset) {
+        drainRequest(req);
+        res.setHeader('Upload-Offset', String(state.offset));
+        res.status(409).json({
+          error: {
+            code: 'OFFSET_MISMATCH',
+            message: `Offset inválido: el servidor confirmó ${state.offset} bytes.`,
+          },
+        });
+        return;
+      }
+    }
+
     const chunks: Buffer[] = [];
     let received = 0;
+    let tooLarge = false;
+
     req.on('data', (chunk: Buffer) => {
       received += chunk.byteLength;
-      if (received > MAX_UPLOAD_FILE_BYTES) req.destroy();
-      else chunks.push(chunk);
+      if (tooLarge) return;
+      if (received > expected || received > MAX_UPLOAD_FILE_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        if (!res.headersSent) {
+          res.status(413).json({
+            error: { code: 'FILE_TOO_LARGE', message: 'El fragmento supera el tamaño declarado.' },
+          });
+        }
+        return;
+      }
+      chunks.push(chunk);
     });
-    req.on('error', next);
     req.on('end', async () => {
+      if (tooLarge || res.headersSent) return;
+      if (received !== expected) {
+        res.sendStatus(400);
+        return;
+      }
       try {
-        const expected = Number(match[2]) - Number(match[1]) + 1;
-        if (received !== expected) { res.sendStatus(400); return; }
-        const offset = await storage.appendResumable!(req.params.uploadId, sessionId, Number(match[1]), Buffer.concat(chunks));
+        const offset = await storage.appendResumable!(req.params.uploadId, sessionId, start, Buffer.concat(chunks));
         res.setHeader('Upload-Offset', String(offset));
         res.sendStatus(204);
       } catch (error) {
         sendStorageError(error, res, next);
       }
     });
+    req.resume();
   });
 
   router.post('/resumable/:uploadId/complete', async (req, res, next) => {
@@ -297,13 +421,22 @@ export function createUploadRoutes(
     let fileName = '';
     let mimeType = '';
     let fileTooLarge = false;
+    let limitExceededMessage: string | null = null;
     const chunks: Buffer[] = [];
     let sawFile = false;
 
     const parser = Busboy({
       headers: req.headers,
-      limits: { files: 1, fileSize: MAX_UPLOAD_FILE_BYTES },
+      limits: { files: 1, fileSize: MAX_UPLOAD_FILE_BYTES, fields: 10, fieldSize: 1024, parts: 12 },
     });
+
+    const markLimitExceeded = (message: string) => () => {
+      limitExceededMessage ??= message;
+      chunks.length = 0;
+    };
+    parser.on('fieldsLimit', markLimitExceeded('La solicitud excede el límite de campos permitidos.'));
+    parser.on('partsLimit', markLimitExceeded('La solicitud excede el límite de campos permitidos.'));
+    parser.on('filesLimit', markLimitExceeded('Solo se permite subir un archivo por solicitud.'));
 
     parser.on('field', (name, value) => {
       if (name === 'targetId') targetId = value.trim();
@@ -314,9 +447,14 @@ export function createUploadRoutes(
       sawFile = true;
       fileName = info.filename ?? '';
       mimeType = info.mimeType;
-      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+      stream.on('data', (chunk: Buffer) => {
+        if (fileTooLarge || limitExceededMessage) return;
+        chunks.push(chunk);
+      });
       stream.on('limit', () => {
         fileTooLarge = true;
+        chunks.length = 0;
+        stream.resume();
       });
     });
 
@@ -324,6 +462,16 @@ export function createUploadRoutes(
 
     parser.on('finish', async () => {
       try {
+        if (limitExceededMessage) {
+          res.status(400).json({
+            error: {
+              code: 'INVALID_REQUEST',
+              message: limitExceededMessage,
+            },
+          });
+          return;
+        }
+
         if (fileTooLarge) {
           res.status(400).json({
             error: {

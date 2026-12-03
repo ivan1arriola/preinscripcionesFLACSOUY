@@ -18,7 +18,8 @@ export type FileStorageErrorCode =
   | 'OFFSET_MISMATCH'
   | 'UPLOAD_INCOMPLETE'
   | 'INVALID_MIME_TYPE'
-  | 'FILE_TOO_LARGE';
+  | 'FILE_TOO_LARGE'
+  | 'STORAGE_LIMIT_EXCEEDED';
 
 /** Error de dominio del almacenamiento: el código permite mapear a HTTP sin comparar mensajes. */
 export class FileStorageError extends Error {
@@ -33,6 +34,7 @@ const RETAINED_DIR = 'retained';
 const DELETING_DIR = 'deleting';
 const RESUMABLE_DIR = 'resumable';
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_MAX_TOTAL_RESUMABLE_BYTES = 512 * 1024 * 1024;
 const TOKEN_PATTERN = /^[a-f0-9]{32}$/;
 
 interface TemporaryFileStorageOptions {
@@ -40,7 +42,14 @@ interface TemporaryFileStorageOptions {
   maxBytes: number;
   allowedMimeTypes: string[];
   ttlMs?: number;
+  maxTotalResumableBytes?: number;
   repository?: TemporaryUploadRepository;
+}
+
+interface ResumableIndexEntry {
+  sessionId: string;
+  fieldKey: string;
+  size: number;
 }
 
 interface StoredMetadata {
@@ -71,27 +80,92 @@ interface ResumableMetadata extends ResumableUploadMetadata {
  */
 export class TemporaryFileStorage implements TemporaryFileStoragePort {
   private readonly ttlMs: number;
+  private readonly maxTotalResumableBytes: number;
   private readonly repository?: TemporaryUploadRepository;
+  private resumableIndexPromise?: Promise<Map<string, ResumableIndexEntry>>;
 
   constructor(private readonly options: TemporaryFileStorageOptions) {
     this.ttlMs = options.ttlMs ?? 30 * 60 * 1000;
+    this.maxTotalResumableBytes = options.maxTotalResumableBytes ?? DEFAULT_MAX_TOTAL_RESUMABLE_BYTES;
     this.repository = options.repository;
+  }
+
+  private ensureResumableIndex(): Promise<Map<string, ResumableIndexEntry>> {
+    if (!this.resumableIndexPromise) {
+      this.resumableIndexPromise = (async () => {
+        const index = new Map<string, ResumableIndexEntry>();
+        const root = join(this.options.rootDir, RESUMABLE_DIR);
+        for (const uploadId of await readdir(root).catch(() => [] as string[])) {
+          if (!TOKEN_PATTERN.test(uploadId)) continue;
+          try {
+            const metadata = JSON.parse(await readFile(join(root, uploadId, 'metadata.json'), 'utf8')) as Partial<ResumableMetadata> | null;
+            if (
+              metadata &&
+              typeof metadata === 'object' &&
+              typeof metadata.sessionId === 'string' &&
+              typeof metadata.fieldKey === 'string' &&
+              typeof metadata.size === 'number' &&
+              Number.isFinite(metadata.size) &&
+              metadata.size >= 0
+            ) {
+              index.set(uploadId, {
+                sessionId: metadata.sessionId,
+                fieldKey: metadata.fieldKey,
+                size: metadata.size,
+              });
+            }
+          } catch {}
+        }
+        return index;
+      })();
+    }
+    return this.resumableIndexPromise;
+  }
+
+  private async deleteFromResumableIndex(uploadId: string): Promise<void> {
+    if (!this.resumableIndexPromise) return;
+    (await this.resumableIndexPromise).delete(uploadId);
   }
 
   async beginResumable(sessionId: string, fieldKey: string, upload: ResumableUploadMetadata): Promise<{ uploadId: string; offset: number }> {
     if (!this.options.allowedMimeTypes.includes(upload.mimeType)) throw new FileStorageError('INVALID_MIME_TYPE', `El tipo de archivo no está permitido: ${upload.mimeType}`);
     if (upload.size > this.options.maxBytes) throw new FileStorageError('FILE_TOO_LARGE', `El tamaño del archivo supera el máximo de ${this.options.maxBytes} bytes`);
+
+    const index = await this.ensureResumableIndex();
+    let totalBytes = 0;
+    for (const entry of index.values()) totalBytes += entry.size;
+    if (totalBytes + upload.size > this.maxTotalResumableBytes) {
+      throw new FileStorageError(
+        'STORAGE_LIMIT_EXCEEDED',
+        'Se alcanzó el límite temporal de cargas en curso. Intentá nuevamente en unos minutos.',
+      );
+    }
+
     const uploadId = crypto.randomBytes(16).toString('hex');
+    // Reservar en el índice antes de escribir en disco evita carreras concurrentes sobre el cupo.
+    index.set(uploadId, { sessionId, fieldKey, size: upload.size });
     const directory = join(this.options.rootDir, RESUMABLE_DIR, uploadId);
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    await writeFile(join(directory, 'payload'), Buffer.alloc(0), { mode: 0o600 });
-    await writeFile(join(directory, 'metadata.json'), JSON.stringify({ ...upload, sessionId, fieldKey, createdAt: new Date().toISOString() }), { mode: 0o600 });
+    try {
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      await writeFile(join(directory, 'payload'), Buffer.alloc(0), { mode: 0o600 });
+      await writeFile(join(directory, 'metadata.json'), JSON.stringify({ ...upload, sessionId, fieldKey, createdAt: new Date().toISOString() }), { mode: 0o600 });
+    } catch (error) {
+      index.delete(uploadId);
+      await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+      throw error;
+    }
     return { uploadId, offset: 0 };
   }
 
+  async getResumableState(uploadId: string, sessionId: string): Promise<{ offset: number; size: number }> {
+    const { directory, metadata } = await this.readResumable(uploadId, sessionId);
+    const offset = (await stat(join(directory, 'payload'))).size;
+    return { offset, size: metadata.size };
+  }
+
   async getResumableOffset(uploadId: string, sessionId: string): Promise<number> {
-    const { directory } = await this.readResumable(uploadId, sessionId);
-    return (await stat(join(directory, 'payload'))).size;
+    const { offset } = await this.getResumableState(uploadId, sessionId);
+    return offset;
   }
 
   async appendResumable(uploadId: string, sessionId: string, offset: number, chunk: Buffer): Promise<number> {
@@ -112,14 +186,10 @@ export class TemporaryFileStorage implements TemporaryFileStoragePort {
 
   /** Cantidad de cargas reanudables en curso de la sesión para el campo (acota el disco usado). */
   async countResumable(sessionId: string, fieldKey: string): Promise<number> {
-    const root = join(this.options.rootDir, RESUMABLE_DIR);
+    const index = await this.ensureResumableIndex();
     let count = 0;
-    for (const uploadId of await readdir(root).catch(() => [] as string[])) {
-      if (!TOKEN_PATTERN.test(uploadId)) continue;
-      try {
-        const metadata = JSON.parse(await readFile(join(root, uploadId, 'metadata.json'), 'utf8')) as ResumableMetadata;
-        if (metadata.sessionId === sessionId && metadata.fieldKey === fieldKey) count++;
-      } catch {}
+    for (const entry of index.values()) {
+      if (entry.sessionId === sessionId && entry.fieldKey === fieldKey) count++;
     }
     return count;
   }
@@ -138,6 +208,7 @@ export class TemporaryFileStorage implements TemporaryFileStoragePort {
         await check(metadata);
       } catch (error) {
         await rm(directory, { recursive: true, force: true });
+        await this.deleteFromResumableIndex(uploadId);
         throw error;
       }
     }
@@ -145,6 +216,7 @@ export class TemporaryFileStorage implements TemporaryFileStoragePort {
       originalName: metadata.originalName, mimeType: metadata.mimeType, data,
     }, { targetId: metadata.targetId });
     await rm(directory, { recursive: true, force: true });
+    await this.deleteFromResumableIndex(uploadId);
     return saved;
   }
 
@@ -553,7 +625,10 @@ export class TemporaryFileStorage implements TemporaryFileStoragePort {
           .then((raw) => new Date((JSON.parse(raw) as ResumableMetadata).createdAt).getTime())
           .catch(() => NaN);
         const age = Number.isNaN(createdAt) ? (await stat(directory)).mtimeMs : createdAt;
-        if (age + this.ttlMs < before) await rm(directory, { recursive: true, force: true });
+        if (age + this.ttlMs < before) {
+          await rm(directory, { recursive: true, force: true });
+          await this.deleteFromResumableIndex(uploadId);
+        }
       } catch {}
     }
   }
