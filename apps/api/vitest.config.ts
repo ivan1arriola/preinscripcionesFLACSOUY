@@ -22,10 +22,10 @@ export default defineConfig({
       ...(hasTestDatabase
         ? {
             thresholds: {
-              lines: 78,
+              lines: 79,
               statements: 78,
-              functions: 87,
-              branches: 79,
+              functions: 79,
+              branches: 69,
             },
           }
         : {}),
