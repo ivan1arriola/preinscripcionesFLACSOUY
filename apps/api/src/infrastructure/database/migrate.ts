@@ -27,6 +27,7 @@ import * as submissionProtocolSchema from './migrations/027_submission_protocol.
 import * as sheetPayloadSchema from './migrations/028_sheet_payload.js';
 import * as campaignTrackingSchema from './migrations/029_campaign_tracking.js';
 import * as campaignTrackingCountryIdsSchema from './migrations/030_campaign_tracking_country_ids.js';
+import * as adminAllowedEmailsSchema from './migrations/031_admin_allowed_emails.js';
 
 export async function runMigrations(db = createKyselyDb()): Promise<void> {
   console.log('Running migrations...');
@@ -58,7 +59,25 @@ export async function runMigrations(db = createKyselyDb()): Promise<void> {
   await sheetPayloadSchema.up(db);
   await campaignTrackingSchema.up(db);
   await campaignTrackingCountryIdsSchema.up(db);
+  await adminAllowedEmailsSchema.up(db);
   console.log('Migrations complete.');
+}
+
+export async function runStartupMigrations(options: {
+  db: { destroy(): Promise<void> };
+  migrate: () => Promise<void>;
+  logger?: Pick<Console, 'error'>;
+  exit?: (code: number) => void;
+}): Promise<void> {
+  try {
+    await options.migrate();
+  } catch (err) {
+    const logger = options.logger ?? console;
+    const exit = options.exit ?? ((code: number) => process.exit(code));
+    logger.error('[Startup] Error ejecutando migraciones; la API no puede iniciar:', err);
+    await options.db.destroy().catch(() => undefined);
+    exit(1);
+  }
 }
 
 if (process.argv[1]?.endsWith('migrate.ts') || process.argv[1]?.endsWith('migrate.js')) {

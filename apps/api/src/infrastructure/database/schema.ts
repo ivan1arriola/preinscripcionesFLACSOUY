@@ -176,6 +176,12 @@ export interface AdminUsersTable {
   last_login_at: Date | null;
 }
 
+export interface AdminAllowedEmailsTable {
+  email: string;
+  added_by: string;
+  added_at: Generated<Date>;
+}
+
 export interface FormProfilesTable {
   id: string;
   type: string;
@@ -341,6 +347,7 @@ export interface DatabaseSchema {
   offer_registration_links: OfferRegistrationLinksTable;
   spreadsheet_operations: SpreadsheetOperationsTable;
   admin_users: AdminUsersTable;
+  admin_allowed_emails: AdminAllowedEmailsTable;
   admin_sessions: AdminSessionsTable;
   temporary_uploads: TemporaryUploadsTable;
   form_profiles: FormProfilesTable;
