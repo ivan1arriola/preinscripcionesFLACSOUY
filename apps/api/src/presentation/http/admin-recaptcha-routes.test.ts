@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-academic-catalog.js';
@@ -7,10 +7,25 @@ import { MemoryAdminSessionStore } from '../../application/admin-session.js';
 import { MemorySystemSettingsRepository } from '../../infrastructure/fixtures/memory-system-settings-repository.js';
 import { EncryptedSettingsService } from '../../infrastructure/security/encrypted-settings.js';
 import { loadRecaptchaConfig } from '../../infrastructure/recaptcha/recaptcha.js';
+import { TEST_ADMIN_EMAIL } from '../../infrastructure/fixtures/test-emails.js';
 
 const MASTER_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 describe('Admin reCAPTCHA HTTP Routes (/api/admin/settings/recaptcha)', () => {
+  const previousAllowedEmails = process.env.ADMIN_ALLOWED_EMAILS;
+
+  beforeEach(() => {
+    process.env.ADMIN_ALLOWED_EMAILS = TEST_ADMIN_EMAIL;
+  });
+
+  afterEach(() => {
+    if (previousAllowedEmails === undefined) {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+    } else {
+      process.env.ADMIN_ALLOWED_EMAILS = previousAllowedEmails;
+    }
+  });
+
   async function withApp(
     run: (ctx: {
       baseUrl: string;
@@ -25,7 +40,7 @@ describe('Admin reCAPTCHA HTTP Routes (/api/admin/settings/recaptcha)', () => {
     const session = await sessionStore.createSession({
       id: 'admin_recaptcha_test',
       googleSubject: 'sub-recaptcha-1',
-      email: 'admin@example.test',
+      email: TEST_ADMIN_EMAIL,
       name: 'Admin Test',
       role: 'admin',
       createdAt: new Date(),

@@ -89,6 +89,20 @@ export class PostgresAdminSessionStore implements AdminSessionStore {
       .execute();
   }
 
+  async deleteSessionsByEmail(email: string): Promise<number> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) {
+      return 0;
+    }
+
+    const result = await this.db
+      .deleteFrom('admin_sessions')
+      .where('email', '=', normalized)
+      .execute();
+
+    return Number(result[0]?.numDeletedRows ?? 0n);
+  }
+
   async cleanExpiredSessions(): Promise<number> {
     const result = await this.db
       .deleteFrom('admin_sessions')

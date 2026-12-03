@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'node:http';
 import { createApp } from './app.js';
 import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-academic-catalog.js';
@@ -145,6 +145,20 @@ describe('reCAPTCHA in the HTTP app', () => {
   });
 
   describe('admin settings', () => {
+    const previousAllowedEmails = process.env.ADMIN_ALLOWED_EMAILS;
+
+    beforeEach(() => {
+      process.env.ADMIN_ALLOWED_EMAILS = TEST_ADMIN_EMAIL;
+    });
+
+    afterEach(() => {
+      if (previousAllowedEmails === undefined) {
+        delete process.env.ADMIN_ALLOWED_EMAILS;
+      } else {
+        process.env.ADMIN_ALLOWED_EMAILS = previousAllowedEmails;
+      }
+    });
+
     async function adminHeaders(sessionStore: MemoryAdminSessionStore) {
       const session = await sessionStore.createSession({
         id: 'admin_1', googleSubject: 'sub', email: TEST_ADMIN_EMAIL, name: 'Admin', role: 'admin',

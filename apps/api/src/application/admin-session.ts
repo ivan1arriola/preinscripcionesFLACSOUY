@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import type { AdminUser } from '../domain/admin-user.js';
+import type { AdminAllowedEmailRepository } from '../ports/admin-allowed-email-repository.js';
 
 export const getAllowedAdminEmails = (): string[] => {
   const envVal = process.env.ADMIN_ALLOWED_EMAILS;
@@ -38,6 +39,7 @@ export interface AdminSessionStore {
   getSession(sessionId: string): Promise<AdminSession | null>;
   deleteSession(sessionId: string): Promise<void>;
   touchSession?(sessionId: string): Promise<Date | null>;
+  deleteSessionsByEmail?(email: string): Promise<number>;
 }
 
 export class MemoryAdminSessionStore implements AdminSessionStore {
@@ -85,6 +87,42 @@ export class MemoryAdminSessionStore implements AdminSessionStore {
   async deleteSession(sessionId: string): Promise<void> {
     this.sessions.delete(sessionId);
   }
+
+  async deleteSessionsByEmail(email: string): Promise<number> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) {
+      return 0;
+    }
+
+    let deleted = 0;
+    for (const [id, session] of this.sessions) {
+      if (session.user?.email?.trim().toLowerCase() === normalized) {
+        this.sessions.delete(id);
+        deleted++;
+      }
+    }
+    return deleted;
+  }
+}
+
+export type AdminEmailAuthorizer = (email: string) => Promise<boolean>;
+
+export function createAdminEmailAuthorizer(
+  repository?: Pick<AdminAllowedEmailRepository, 'has'>,
+): AdminEmailAuthorizer {
+  return async (email: string): Promise<boolean> => {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) {
+      return false;
+    }
+    if (getAllowedAdminEmails().includes(normalized)) {
+      return true;
+    }
+    if (repository) {
+      return repository.has(normalized);
+    }
+    return false;
+  };
 }
 
 export interface RequestWithAdminSession extends Request {
@@ -105,7 +143,12 @@ export function csrfTokenMatches(provided: string | string[] | undefined, expect
   return providedBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(providedBuffer, expectedBuffer);
 }
 
-export function createRequireAdminSession(sessionStore: AdminSessionStore) {
+export function createRequireAdminSession(
+  sessionStore: AdminSessionStore,
+  options?: { isEmailAllowed?: AdminEmailAuthorizer },
+) {
+  const checkAllowed = options?.isEmailAllowed ?? createAdminEmailAuthorizer();
+
   return async (req: RequestWithAdminSession, res: Response, next: NextFunction): Promise<void> => {
     const sessionId = extractSessionId(req);
     if (!sessionId) {
@@ -129,8 +172,23 @@ export function createRequireAdminSession(sessionStore: AdminSessionStore) {
       return;
     }
 
-    if (sessionStore.touchSession) {
-      await sessionStore.touchSession(sessionId);
+    // Revalidación antes de CSRF y antes de renovar la sesión: un admin dado de baja pierde acceso de inmediato.
+    const sessionEmail = session.user?.email?.trim() || '';
+    if (!sessionEmail || !(await checkAllowed(sessionEmail))) {
+      await sessionStore.deleteSession(sessionId).catch(() => undefined);
+      res.clearCookie(ADMIN_SESSION_COOKIE, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+      });
+      res.status(401).json({
+        error: {
+          code: 'UNAUTHORIZED',
+          message: 'Sesión administrativa revocada o sin autorización vigente.',
+        },
+      });
+      return;
     }
 
     // CSRF check for state mutations
@@ -145,6 +203,10 @@ export function createRequireAdminSession(sessionStore: AdminSessionStore) {
         });
         return;
       }
+    }
+
+    if (sessionStore.touchSession) {
+      await sessionStore.touchSession(sessionId);
     }
 
     req.adminUser = session.user;

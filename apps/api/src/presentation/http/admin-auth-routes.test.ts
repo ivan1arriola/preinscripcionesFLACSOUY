@@ -5,6 +5,7 @@ import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-ac
 import { InMemorySubmissionRepository } from '../../infrastructure/database/in-memory-submission-repository.js';
 import type { GoogleIdentityVerifierPort } from '../../infrastructure/auth/google-oidc.js';
 import { getAllowedAdminEmails, MemoryAdminSessionStore } from '../../application/admin-session.js';
+import { InMemoryAdminAllowedEmailRepository } from '../../infrastructure/database/in-memory-admin-allowed-email-repository.js';
 import { TEST_ADMIN_EMAIL } from '../../infrastructure/fixtures/test-emails.js';
 
 describe('Admin Auth HTTP Routes', () => {
@@ -406,6 +407,187 @@ describe('Admin Auth HTTP Routes', () => {
     } finally {
       process.off('unhandledRejection', onRejection);
       await new Promise<void>((resolve) => errServer.close(() => resolve()));
+    }
+  });
+
+  it('authenticates and serves /api/admin/me when email is authorized only in adminAllowedEmailRepository', async () => {
+    const store = new MemoryAdminSessionStore();
+    const allowedRepo = new InMemoryAdminAllowedEmailRepository(store);
+    await allowedRepo.add(TEST_ADMIN_EMAIL, 'bootstrap@example.test');
+
+    const isolatedApp = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: new InMemorySubmissionRepository(),
+      googleIdentityVerifier: mockVerifier,
+      adminSessionStore: store,
+      adminAllowedEmailRepository: allowedRepo,
+      rateLimits: false,
+    });
+    let isolatedServer!: Server;
+    await new Promise<void>((resolve) => {
+      isolatedServer = isolatedApp.listen(0, () => resolve());
+    });
+
+    const saved = process.env.ADMIN_ALLOWED_EMAILS;
+    try {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+      const addr = isolatedServer.address();
+      const isolatedBaseUrl = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
+      const stateRes = await fetch(`${isolatedBaseUrl}/api/admin/auth/google/url?redirectUri=${encodeURIComponent(REDIRECT_URI)}`);
+      const { state } = (await stateRes.json()) as { state: string };
+
+      const loginRes = await fetch(`${isolatedBaseUrl}/api/admin/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: 'code-valid-webmaster',
+          redirectUri: REDIRECT_URI,
+          state,
+        }),
+      });
+      expect(loginRes.status).toBe(200);
+      const setCookie = loginRes.headers.get('set-cookie');
+      expect(setCookie).toMatch(/flacso_admin_session=/);
+      const cookieHeader = (setCookie?.split(';')[0]) ?? '';
+
+      const meRes = await fetch(`${isolatedBaseUrl}/api/admin/me`, {
+        headers: { Cookie: cookieHeader },
+      });
+      expect(meRes.status).toBe(200);
+      expect((await meRes.json()).user.email).toBe(TEST_ADMIN_EMAIL);
+    } finally {
+      if (saved === undefined) {
+        delete process.env.ADMIN_ALLOWED_EMAILS;
+      } else {
+        process.env.ADMIN_ALLOWED_EMAILS = saved;
+      }
+      await new Promise<void>((resolve) => isolatedServer.close(() => resolve()));
+    }
+  });
+
+  it('aborts login without issuing cookie or leaving live session if membership is revoked concurrently during login', async () => {
+    const store = new MemoryAdminSessionStore();
+    const createdSessionIds: string[] = [];
+    const originalCreate = store.createSession.bind(store);
+    vi.spyOn(store, 'createSession').mockImplementation(async (user) => {
+      const s = await originalCreate(user);
+      createdSessionIds.push(s.id);
+      return s;
+    });
+    const deleteSpy = vi.spyOn(store, 'deleteSession');
+
+    const hasSpy = vi.fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const allowedRepo = new InMemoryAdminAllowedEmailRepository(store);
+    allowedRepo.has = hasSpy;
+
+    const isolatedApp = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: new InMemorySubmissionRepository(),
+      googleIdentityVerifier: mockVerifier,
+      adminSessionStore: store,
+      adminAllowedEmailRepository: allowedRepo,
+      rateLimits: false,
+    });
+    let isolatedServer!: Server;
+    await new Promise<void>((resolve) => {
+      isolatedServer = isolatedApp.listen(0, () => resolve());
+    });
+
+    const saved = process.env.ADMIN_ALLOWED_EMAILS;
+    try {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+      const addr = isolatedServer.address();
+      const isolatedBaseUrl = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
+      const stateRes = await fetch(`${isolatedBaseUrl}/api/admin/auth/google/url?redirectUri=${encodeURIComponent(REDIRECT_URI)}`);
+      const { state } = (await stateRes.json()) as { state: string };
+
+      const loginRes = await fetch(`${isolatedBaseUrl}/api/admin/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: 'code-valid-webmaster',
+          redirectUri: REDIRECT_URI,
+          state,
+        }),
+      });
+
+      expect(loginRes.status).toBe(403);
+      expect((await loginRes.json()).error.code).toBe('FORBIDDEN');
+      expect(loginRes.headers.get('set-cookie')).toBeNull();
+      expect(createdSessionIds).toHaveLength(1);
+      expect(deleteSpy).toHaveBeenCalledWith(createdSessionIds[0]);
+      expect(await store.getSession(createdSessionIds[0]!)).toBeNull();
+    } finally {
+      if (saved === undefined) {
+        delete process.env.ADMIN_ALLOWED_EMAILS;
+      } else {
+        process.env.ADMIN_ALLOWED_EMAILS = saved;
+      }
+      await new Promise<void>((resolve) => isolatedServer.close(() => resolve()));
+    }
+  });
+
+  it('revokes session and clears cookie on GET /api/admin/me after admin loses authorization', async () => {
+    const store = new MemoryAdminSessionStore();
+    const allowedRepo = new InMemoryAdminAllowedEmailRepository(store);
+    await allowedRepo.add(TEST_ADMIN_EMAIL, 'bootstrap@example.test');
+    const session = await store.createSession({
+      id: 'admin_me_revoked',
+      googleSubject: 'sub-webmaster-1',
+      email: TEST_ADMIN_EMAIL,
+      name: 'Admin Test',
+      role: 'admin',
+      createdAt: new Date(),
+    });
+
+    const isolatedApp = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: new InMemorySubmissionRepository(),
+      googleIdentityVerifier: mockVerifier,
+      adminSessionStore: store,
+      adminAllowedEmailRepository: allowedRepo,
+      rateLimits: false,
+    });
+    let isolatedServer!: Server;
+    await new Promise<void>((resolve) => {
+      isolatedServer = isolatedApp.listen(0, () => resolve());
+    });
+
+    const saved = process.env.ADMIN_ALLOWED_EMAILS;
+    try {
+      delete process.env.ADMIN_ALLOWED_EMAILS;
+      const addr = isolatedServer.address();
+      const isolatedBaseUrl = `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`;
+      const cookieHeader = `flacso_admin_session=${session.id}`;
+
+      const firstMe = await fetch(`${isolatedBaseUrl}/api/admin/me`, {
+        headers: { Cookie: cookieHeader },
+      });
+      expect(firstMe.status).toBe(200);
+
+      // Simulate removal from DB without deleteSessionsByEmail (to exercise /me revalidation)
+      const emptyRepoOnly = {
+        ...allowedRepo,
+        has: async () => false,
+      };
+      allowedRepo.has = emptyRepoOnly.has;
+
+      const revokedMe = await fetch(`${isolatedBaseUrl}/api/admin/me`, {
+        headers: { Cookie: cookieHeader },
+      });
+      expect(revokedMe.status).toBe(401);
+      expect((await revokedMe.json()).error.code).toBe('UNAUTHORIZED');
+      expect(revokedMe.headers.get('set-cookie')).toMatch(/flacso_admin_session=;/);
+      expect(await store.getSession(session.id)).toBeNull();
+    } finally {
+      if (saved === undefined) {
+        delete process.env.ADMIN_ALLOWED_EMAILS;
+      } else {
+        process.env.ADMIN_ALLOWED_EMAILS = saved;
+      }
+      await new Promise<void>((resolve) => isolatedServer.close(() => resolve()));
     }
   });
 });
