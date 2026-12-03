@@ -1046,7 +1046,7 @@ export function createAdminSettingsRoutes(
     const parsed = ListRecoveriesQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       res.status(400).json({
-        error: { code: 'INVALID_QUERY', message: 'Parámetros de búsqueda inválidos.', details: parsed.error.flatten() },
+        error: { code: 'INVALID_QUERY', message: 'Parámetros de búsqueda inválidos.', details: z.flattenError(parsed.error) },
       });
       return;
     }

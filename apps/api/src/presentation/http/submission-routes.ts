@@ -82,9 +82,9 @@ const MAX_SUBMISSION_FILES = 20;
 const submissionSchema = z.object({
   // La columna es varchar(128): un identificador más largo provocaría un 500 al guardar.
   clientSubmissionId: z.string().min(1).max(128).optional(),
-  configRevision: z.string({ required_error: 'La revisión de configuración es obligatoria.' }),
-  values: z.record(z.string().max(5000), {
-    required_error: 'Los valores del formulario son obligatorios.',
+  configRevision: z.string({ error: (issue) => (issue.input === undefined ? 'La revisión de configuración es obligatoria.' : undefined) }),
+  values: z.record(z.string(), z.string().max(5000), {
+    error: (issue) => (issue.input === undefined ? 'Los valores del formulario son obligatorios.' : undefined),
   }),
   // Sólo claves utm_* conocidas; lo demás se descarta para no guardar basura enviada por el cliente.
   utm: z.object({
@@ -198,7 +198,7 @@ export function createSubmissionRoutes(
           error: {
             code: 'INVALID_REQUEST',
             message: 'El cuerpo de la solicitud no cumple con el formato esperado.',
-            details: parsed.error.flatten(),
+            details: z.flattenError(parsed.error),
           },
         });
         return;
