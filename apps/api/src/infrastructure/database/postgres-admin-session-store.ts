@@ -25,7 +25,7 @@ export class PostgresAdminSessionStore implements AdminSessionStore {
       .values({
         id,
         user_id: user.id,
-        email: user.email.toLowerCase(),
+        email: user.email.trim().toLowerCase(),
         user_data: JSON.stringify(user),
         csrf_token: csrfToken,
         created_at: now,

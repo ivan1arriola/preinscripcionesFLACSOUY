@@ -30,6 +30,9 @@ export class InMemoryAdminAllowedEmailRepository implements AdminAllowedEmailRep
   async add(email: string, addedBy: string): Promise<AdminAllowedEmailRecord> {
     const normalized = email.trim().toLowerCase();
     const normalizedAddedBy = addedBy.trim().toLowerCase();
+    if (!normalized || !normalizedAddedBy) {
+      throw new Error('El correo y el actor son obligatorios.');
+    }
 
     if (this.records.has(normalized)) {
       const error = new Error(`duplicate key value violates unique constraint (${normalized})`);

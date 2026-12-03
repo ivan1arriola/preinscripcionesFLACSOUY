@@ -56,4 +56,15 @@ describe('InMemoryAdminAllowedEmailRepository', () => {
     expect(await store.getSession(s2.id)).not.toBeNull();
     expect(await repo.removeAndRevokeSessions('')).toEqual({ removed: false, revokedSessions: 0 });
   });
+
+  it('rejects empty or whitespace-only email or addedBy before inserting', async () => {
+    const repo = new InMemoryAdminAllowedEmailRepository();
+
+    await expect(repo.add('', 'owner@example.test')).rejects.toThrow('El correo y el actor son obligatorios.');
+    await expect(repo.add('   ', 'owner@example.test')).rejects.toThrow('El correo y el actor son obligatorios.');
+    await expect(repo.add(TEST_ADMIN_EMAIL, '')).rejects.toThrow('El correo y el actor son obligatorios.');
+    await expect(repo.add(TEST_ADMIN_EMAIL, '   ')).rejects.toThrow('El correo y el actor son obligatorios.');
+
+    expect(await repo.list()).toEqual([]);
+  });
 });
