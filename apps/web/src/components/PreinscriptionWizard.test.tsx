@@ -1262,4 +1262,88 @@ describe('PreinscriptionWizard Component', () => {
     expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Título inválido' })).toBeInTheDocument();
   });
+
+  it('shows closed notice on start card when registrationOpen is false and prevents starting', () => {
+    render(<PreinscriptionWizard form={{ ...diplomaForm, registrationOpen: false }} onSubmit={vi.fn()} />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Preinscripción cerrada');
+    expect(alert).toHaveTextContent(
+      'Las preinscripciones para esta propuesta no se encuentran abiertas en este momento.'
+    );
+
+    const startButton = screen.getByRole('button', { name: /Comenzar preinscripción/i });
+    expect(startButton).toBeDisabled();
+    fireEvent.click(startButton);
+    expect(screen.queryByText('Datos personales y demográficos')).not.toBeInTheDocument();
+  });
+
+  it('does not show closed notice on start card when registrationOpen is true', () => {
+    render(<PreinscriptionWizard form={diplomaForm} onSubmit={vi.fn()} />);
+
+    expect(screen.queryByText(/Preinscripción cerrada/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Comenzar preinscripción/i })).toBeEnabled();
+  });
+
+  it('shows closed notice and blocks form submission when registrationOpen becomes false mid-wizard', () => {
+    const { container, rerender } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} />
+    );
+    startWizard();
+
+    fireEvent.change(screen.getByLabelText(/Primer nombre/i), { target: { value: 'Lucía' } });
+    fireEvent.change(screen.getByLabelText(/Primer apellido/i), { target: { value: 'Méndez' } });
+    fireEvent.change(screen.getByLabelText(/Fecha de nacimiento/i), { target: { value: '1990-05-15' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de documento/i), { target: { value: 'cedula_uruguaya' } });
+    fireEvent.change(screen.getByLabelText(/Cédula de identidad uruguaya/i), { target: { value: '34567894' } });
+    fireEvent.change(screen.getByLabelText(/Identidad de género/i), { target: { value: 'Mujer' } });
+    fireEvent.change(screen.getByLabelText(/Raza \/ etnia/i), { target: { value: 'Blanca' } });
+    fireEvent.change(screen.getByLabelText(/País de nacimiento/i), { target: { value: 'Uruguay' } });
+
+    rerender(<PreinscriptionWizard form={{ ...seminarForm, registrationOpen: false }} onSubmit={vi.fn()} />);
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Preinscripción cerrada');
+    expect(screen.getByRole('button', { name: /Siguiente/i })).toBeDisabled();
+
+    fireEvent.submit(container.querySelector('form')!);
+    expect(screen.queryByRole('heading', { name: 'Residencia y contacto' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Datos personales y demográficos' })).toBeInTheDocument();
+  });
+
+  it('shows closed notice and prevents confirmation on review screen when registrationOpen becomes false', async () => {
+    const handleSubmit = vi.fn().mockResolvedValue(undefined);
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    const { rerender } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={handleSubmit} onUpload={mockUpload} serverErrors={{}} />
+    );
+    await advanceSeminarToReviewScreen();
+
+    rerender(
+      <PreinscriptionWizard
+        form={{ ...seminarForm, registrationOpen: false }}
+        onSubmit={handleSubmit}
+        onUpload={mockUpload}
+        serverErrors={{}}
+      />
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Preinscripción cerrada');
+
+    const confirmButton = screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i });
+    expect(confirmButton).toBeDisabled();
+    fireEvent.click(confirmButton);
+    expect(handleSubmit).not.toHaveBeenCalled();
+  });
 });

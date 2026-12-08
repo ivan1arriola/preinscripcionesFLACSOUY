@@ -255,6 +255,7 @@ input[type="file"].file-input::file-selector-button:hover { background: var(--fl
 .page-notice h2 { margin: 0; font-size: 1.2rem; font-weight: 800; }
 .page-notice p { margin: .4rem 0 0; font-size: 1rem; font-weight: 500; }
 .page-notice .btn { margin-top: 1rem; }
+.preinscription-wizard > .page-notice { margin-bottom: 1.25rem; }
 
 /* ---------- Selector de país con banderas ---------- */
 .country-select { position: relative; }

@@ -316,6 +316,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   };
 
   const handleNext = () => {
+    if (!form.registrationOpen) return;
     if (activeUploadsRef.current > 0) return;
     if (!validateCurrentStep()) return;
     const nextIdx = currentStepIndex + 1;
@@ -348,6 +349,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
   const handleReview = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!form.registrationOpen) return;
     if (activeUploadsRef.current > 0) return;
     if (!validateCurrentStep()) return;
     setIsReviewing(true);
@@ -415,6 +417,14 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   const currentStepHasServerErrors = currentStepOrderedKeys.some((key) => Boolean(activeServerErrors[key]));
 
   const isFinalStep = currentStepIndex === steps.length - 1;
+  const closedNotice = !form.registrationOpen ? (
+    <div className="page-notice" role="alert">
+      <div>
+        <h2>Preinscripción cerrada</h2>
+        <p>Las preinscripciones para esta propuesta no se encuentran abiertas en este momento.</p>
+      </div>
+    </div>
+  ) : null;
   const uploadNotice = hasActiveUploads ? (
     <div className="wizard-upload-notice" role="status" aria-live="polite">
       {activeUploads === 1
@@ -430,6 +440,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   if (!hasStarted) {
     return (
       <div className="preinscription-wizard">
+        {closedNotice}
         <PreinscriptionStartCard
           title={form.title}
           documentSummary={(form.documents ?? []).map((document) => ({
@@ -437,7 +448,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
             required: document.required,
           }))}
           sectionCount={steps.length}
-          onStart={() => setHasStarted(true)}
+          onStart={() => { if (form.registrationOpen) setHasStarted(true); }}
           disabled={isSubmitting || !form.registrationOpen}
         />
         <FormHelp />
@@ -447,6 +458,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
   return (
     <div className="preinscription-wizard">
+      {closedNotice}
       <WizardProgress
         steps={steps}
         currentStepIndex={currentStepIndex}
