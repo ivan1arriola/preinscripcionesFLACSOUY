@@ -68,4 +68,57 @@ describe('PreinscriptionSummary file previews', () => {
     expect(screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i })).toBeInTheDocument();
   });
 
+  it('muestra lenguas y el texto visible de fuente, fuenteDetalle y fuenteOtros en el resumen', () => {
+    const result = getCanonicalFormDefinition(target);
+    if (!result.ok) throw new Error(result.error.message);
+
+    render(
+      <PreinscriptionSummary
+        form={result.value}
+        values={{
+          lenguas: 'Inglés, Otra: alemán',
+          fuente: 'Mailing',
+          fuenteDetalle: 'Boletín de mayo',
+          fuenteOtros: 'Web, Linkedin, Recomendacion',
+        }}
+        files={[]}
+        onEditStep={vi.fn()}
+        onConfirm={vi.fn()}
+        disabled={false}
+      />,
+    );
+
+    expect(screen.getByText('Inglés, Otra: alemán')).toBeInTheDocument();
+    expect(screen.getByText('Correo de FLACSO Uruguay')).toBeInTheDocument();
+    expect(screen.getByText('Boletín de mayo')).toBeInTheDocument();
+    expect(
+      screen.getByText('Sitio web de FLACSO Uruguay, LinkedIn, Recomendación de una persona'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Mailing$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Recomendacion$/)).not.toBeInTheDocument();
+  });
+
+  it('oculta fuenteDetalle en el resumen cuando el canal principal no tiene detalle', () => {
+    const result = getCanonicalFormDefinition(target);
+    if (!result.ok) throw new Error(result.error.message);
+
+    render(
+      <PreinscriptionSummary
+        form={result.value}
+        values={{
+          lenguas: 'Ninguna',
+          fuente: 'Web',
+          fuenteDetalle: 'No debería verse',
+        }}
+        files={[]}
+        onEditStep={vi.fn()}
+        onConfirm={vi.fn()}
+        disabled={false}
+      />,
+    );
+
+    expect(screen.getByText('Sitio web de FLACSO Uruguay')).toBeInTheDocument();
+    expect(screen.queryByText('Detalle del canal')).not.toBeInTheDocument();
+    expect(screen.queryByText('No debería verse')).not.toBeInTheDocument();
+  });
 });

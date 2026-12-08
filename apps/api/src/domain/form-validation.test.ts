@@ -34,12 +34,13 @@ describe('validateSubmission', () => {
       { key: 'estudios', label: 'Estudios cursados', type: 'textarea', required: true, position: 19 },
       { key: 'posgradoFlacso', label: '¿Cursaste algún posgrado en FLACSO?', type: 'select', required: true, position: 20 },
       { key: 'posgradoCual', label: '¿Cuál posgrado?', type: 'text', required: false, position: 21 },
+      { key: 'lenguas', label: '¿En qué lenguas extranjeras podés leer textos?', type: 'checkbox_group', required: true, position: 22 },
       {
         key: 'orientacion',
         label: 'Orientación',
         type: 'select',
         required: true,
-        position: 22,
+        position: 23,
         optionsSource: 'wordpress.orientaciones',
       },
       {
@@ -47,14 +48,16 @@ describe('validateSubmission', () => {
         label: 'Mención',
         type: 'select',
         required: false,
-        position: 23,
+        position: 24,
         optionsSource: 'wordpress.menciones',
       },
+      { key: 'fuenteDetalle', label: 'Detalle del canal', type: 'text', required: false, position: 25 },
+      { key: 'fuenteOtros', label: '¿Dónde más viste información? (opcional)', type: 'checkbox_group', required: false, position: 26 },
     ],
     orientations: ['educacion', 'politicas'],
     mentions: ['tec-edu', 'gestion-edu', 'gestion-pub'],
     offerType: 'diploma',
-    profileVersionId: 'canonical-v2',
+    profileVersionId: 'canonical-v3',
     effectiveRevision: 'sha256:effective_rev_test',
     steps: [],
     documents: [],
@@ -86,6 +89,7 @@ describe('validateSubmission', () => {
     estudios: 'Licenciatura',
     posgradoFlacso: 'No',
     posgradoCual: '',
+    lenguas: 'Inglés',
     orientacion: 'educacion',
     mencion: 'tec-edu',
   };
@@ -230,5 +234,100 @@ describe('validateSubmission', () => {
     const tooMany = validateSubmission(withDocs, validValues, form.effectiveRevision, ['cedula', 'cedula', 'cedula', 'cv', 'cv']);
     expect(tooMany.fieldErrors.cedula).toHaveLength(1);
     expect(tooMany.fieldErrors.cv).toHaveLength(1);
+  });
+
+  describe('Lenguas y canal de conocimiento (R2)', () => {
+    it.each(['Inglés', 'Inglés, Portugués', 'Inglés, Otra: alemán', 'Inglés, Otra: alemán, italiano', 'Ninguna'])(
+      'acepta combinaciones válidas de lenguas: %s',
+      (lenguas) => {
+        const result = validateSubmission(form, { ...validValues, lenguas }, form.effectiveRevision);
+        expect(result.valid).toBe(true);
+        expect(result.fieldErrors.lenguas).toBeUndefined();
+      },
+    );
+
+    it.each(['', '   ', 'Klingon', 'Otra', 'Otra:   ', 'Ninguna, Inglés', 'Ninguna, Otra: alemán'])(
+      'rechaza respuestas inválidas de lenguas: %s',
+      (lenguas) => {
+        const result = validateSubmission(form, { ...validValues, lenguas }, form.effectiveRevision);
+        expect(result.valid).toBe(false);
+        expect(result.fieldErrors.lenguas).toBeDefined();
+      },
+    );
+
+    it('rechaza Twitter o canales desconocidos en fuente', () => {
+      const twitterRes = validateSubmission(form, { ...validValues, fuente: 'Twitter' }, form.effectiveRevision);
+      expect(twitterRes.valid).toBe(false);
+      expect(twitterRes.fieldErrors.fuente).toBeDefined();
+
+      const unknownRes = validateSubmission(form, { ...validValues, fuente: 'Radio' }, form.effectiveRevision);
+      expect(unknownRes.valid).toBe(false);
+      expect(unknownRes.fieldErrors.fuente).toBeDefined();
+    });
+
+    it('exige detalle cuando fuente es Otro y valida opciones de Recomendacion y consistencia', () => {
+      const otroSinDetalle = validateSubmission(
+        form,
+        { ...validValues, fuente: 'Otro', fuenteDetalle: '' },
+        form.effectiveRevision,
+      );
+      expect(otroSinDetalle.valid).toBe(false);
+      expect(otroSinDetalle.fieldErrors.fuenteDetalle).toBeDefined();
+
+      const otroConDetalle = validateSubmission(
+        form,
+        { ...validValues, fuente: 'Otro', fuenteDetalle: 'Cartelera en facultad' },
+        form.effectiveRevision,
+      );
+      expect(otroConDetalle.valid).toBe(true);
+
+      const recValida = validateSubmission(
+        form,
+        { ...validValues, fuente: 'Recomendacion', fuenteDetalle: 'Persona egresada' },
+        form.effectiveRevision,
+      );
+      expect(recValida.valid).toBe(true);
+
+      const recInvalida = validateSubmission(
+        form,
+        { ...validValues, fuente: 'Recomendacion', fuenteDetalle: 'Juan Pérez' },
+        form.effectiveRevision,
+      );
+      expect(recInvalida.valid).toBe(false);
+      expect(recInvalida.fieldErrors.fuenteDetalle).toBeDefined();
+
+      const detalleNoAplica = validateSubmission(
+        form,
+        { ...validValues, fuente: 'Web', fuenteDetalle: 'Dato residual' },
+        form.effectiveRevision,
+      );
+      expect(detalleNoAplica.valid).toBe(false);
+      expect(detalleNoAplica.fieldErrors.fuenteDetalle).toBeDefined();
+    });
+
+    it('valida fuenteOtros aceptando canales válidos y rechazando Otro o Twitter', () => {
+      const ok = validateSubmission(
+        form,
+        { ...validValues, fuenteOtros: 'Instagram, Mailing, Web' },
+        form.effectiveRevision,
+      );
+      expect(ok.valid).toBe(true);
+
+      const conOtro = validateSubmission(
+        form,
+        { ...validValues, fuenteOtros: 'Instagram, Otro' },
+        form.effectiveRevision,
+      );
+      expect(conOtro.valid).toBe(false);
+      expect(conOtro.fieldErrors.fuenteOtros).toBeDefined();
+
+      const conTwitter = validateSubmission(
+        form,
+        { ...validValues, fuenteOtros: 'Twitter' },
+        form.effectiveRevision,
+      );
+      expect(conTwitter.valid).toBe(false);
+      expect(conTwitter.fieldErrors.fuenteOtros).toBeDefined();
+    });
   });
 });

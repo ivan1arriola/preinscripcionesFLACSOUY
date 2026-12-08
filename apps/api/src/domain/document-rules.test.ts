@@ -130,8 +130,9 @@ describe('Document Rules Domain Specification', () => {
       ocupacion: 'Docente',
       estudios: 'Universitarios completos',
       posgradoFlacso: 'No',
+      lenguas: 'Inglés',
       tieneConvenio: 'No',
-      fuente: 'Redes sociales',
+      fuente: 'Instagram',
       aceptaDifusion: 'Si',
       aceptaComunicaciones: 'Si',
     };
@@ -260,10 +261,11 @@ describe('Document Rules Domain Specification', () => {
       ocupacion: 'Investigador',
       estudios: 'Licenciatura completa',
       posgradoFlacso: 'No',
+      lenguas: 'Inglés',
       sinTituloActual: 'No',
       tituloDenominacion: 'Licenciado en Ciencia Política',
       tieneConvenio: 'No',
-      fuente: 'Correo electrónico',
+      fuente: 'Mailing',
       aceptaDifusion: 'Si',
       aceptaComunicaciones: 'Si',
     };

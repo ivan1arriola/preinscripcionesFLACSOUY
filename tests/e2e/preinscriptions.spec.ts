@@ -86,6 +86,7 @@ test.describe('Preinscriptions Versioned Profiles & Wizard End-to-End', () => {
     await expect(page.getByRole('heading', { name: 'Trayectoria académica' })).toBeVisible();
     await page.locator('#input-estudios').fill('Universitario Completo');
     await page.locator('input[name="posgradoFlacso"][value="No"]').check();
+    await page.getByRole('checkbox', { name: 'Inglés' }).check();
     await page.locator('#titulo-denominacion').fill('Licenciatura en Sociología');
     await page.locator('#file-titulo').setInputFiles({
       name: 'titulo.pdf',
@@ -174,6 +175,7 @@ test.describe('Preinscriptions Versioned Profiles & Wizard End-to-End', () => {
 
     await page.locator('#input-estudios').fill('Universitario Completo');
     await page.locator('input[name="posgradoFlacso"][value="No"]').check();
+    await page.getByRole('checkbox', { name: 'Inglés' }).check();
     await page.locator('#titulo-denominacion').fill('Licenciatura en Medicina');
     await page.locator('#file-titulo').setInputFiles({
       name: 'titulo.pdf',
@@ -233,6 +235,7 @@ test.describe('Preinscriptions Versioned Profiles & Wizard End-to-End', () => {
 
     // Step 3: Trayectoria académica for seminar
     await expect(page.getByRole('heading', { name: 'Trayectoria académica' })).toBeVisible();
+    await expect(page.locator('#input-lenguas')).toBeVisible();
 
     // No orientations or mentions
     await expect(page.locator('#input-orientacion')).toHaveCount(0);

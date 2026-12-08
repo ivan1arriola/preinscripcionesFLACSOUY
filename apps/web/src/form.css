@@ -127,7 +127,7 @@ body { background: var(--page); color: var(--ink); }
 .field-group input:not([type="checkbox"], [type="radio"], [type="file"]), .field-group select, .field-group textarea { width: 100%; min-height: 2.9rem; margin-top: 0; padding: .7rem .9rem; border: 1.5px solid #c5d1e3; border-radius: .7rem; background: #fff; color: var(--ink); font-size: 1rem; box-shadow: none; transition: border-color .15s ease, box-shadow .15s ease, background .15s ease; }
 .field-group select { appearance: none; padding-right: 2.4rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23073f8c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .9rem center; }
 .field-group input:hover:not(:disabled), .field-group select:hover:not(:disabled), .field-group textarea:hover:not(:disabled) { border-color: #93a9cb; }
-.field-group input:focus, .field-group select:focus, .field-group textarea:focus { border-color: var(--flacso-blue); box-shadow: var(--focus-ring); outline: none; }
+.field-group input:not([type="checkbox"], [type="radio"], [type="file"]):focus, .field-group select:focus, .field-group textarea:focus { border-color: var(--flacso-blue); box-shadow: var(--focus-ring); outline: none; }
 .field-group input:disabled, .field-group select:disabled, .field-group textarea:disabled { background: #f1f4f9; color: var(--ink-faint); }
 .field-group input::placeholder, .field-group textarea::placeholder { color: #98a6bd; }
 .field-group.has-error input:not([type="checkbox"], [type="radio"], [type="file"]), .field-group.has-error select, .field-group.has-error textarea { border-color: var(--danger); background-color: var(--danger-soft); }
@@ -144,6 +144,19 @@ body { background: var(--page); color: var(--ink); }
 .choice-card:has(input:focus-visible) { box-shadow: var(--focus-ring); }
 .choice-card input { accent-color: var(--flacso-yellow); }
 .field-group.has-error .choice-card { border-color: var(--danger); }
+
+/* Grupo de casillas (lenguas y otros canales) */
+.checkbox-group-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.checkbox-group-fieldset > legend.field-label { margin-bottom: .5rem; padding: 0; }
+.checkbox-group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: .55rem; min-width: 0; }
+.checkbox-option { display: flex; align-items: center; gap: .6rem; min-width: 0; min-height: 2.75rem; padding: .55rem .8rem; border: 1.5px solid #c5d1e3; border-radius: .7rem; background: #fff; color: var(--ink); font-size: .95rem; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; transition: border-color .15s ease, background .15s ease; }
+.checkbox-option:hover { border-color: var(--flacso-blue); background: var(--flacso-blue-soft); }
+.checkbox-option:has(input:checked) { border-color: var(--flacso-blue); background: var(--flacso-blue-soft); color: var(--flacso-blue-strong); }
+.checkbox-option:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.checkbox-option input[type="checkbox"] { flex: 0 0 1.15rem; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--flacso-blue); cursor: pointer; }
+.checkbox-option:has(input:disabled) { opacity: .6; cursor: not-allowed; }
+.field-group.has-error .checkbox-option { border-color: var(--danger); }
+.checkbox-other-field { display: flex; flex-direction: column; gap: .4rem; margin-top: .75rem; min-width: 0; }
 
 /* Teléfono */
 .phone-input { grid-template-columns: minmax(10.5rem, .8fr) minmax(0, 1.6fr); }

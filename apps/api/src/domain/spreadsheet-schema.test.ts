@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FormDefinition } from '@flacso/contracts';
+import { getCanonicalFormDefinition } from './canonical-forms.js';
+import { resolveAdditiveHeaders } from './spreadsheet-row.js';
 import {
   buildSpreadsheetSchema,
   buildSpreadsheetValues,
@@ -256,5 +258,52 @@ describe('spreadsheet schema', () => {
     expect(values['Primer nombre']).toBe('\'=HYPERLINK("https://evil.example"; "Click")');
     expect(values['Curriculum Vitae']).toMatch(/^=HYPERLINK\("https:\/\/drive\.google\.com\/file\/d\/file1\/view"/);
     expect(values[SPREADSHEET_DOCUMENTS_FOLDER_COLUMN]).toMatch(/^=HYPERLINK\("https:\/\/drive\.google\.com\/drive\/folders\/abc"/);
+  });
+
+  it('incluye Lenguas que lee, Detalle del canal y Otros canales en requiredColumns y conserva columnas manuales existentes', () => {
+    const composed = getCanonicalFormDefinition({
+      id: 'diploma-test',
+      kind: 'academic_offer',
+      title: 'Diploma Test',
+      offerType: 'diploma',
+      registrationOpen: true,
+      configRevision: 'rev-1',
+      orientations: [],
+      mentions: [],
+    });
+    expect(composed.ok).toBe(true);
+    if (!composed.ok) return;
+
+    const schema = buildSpreadsheetSchema(composed.value);
+    expect(schema.requiredColumns).toContain('Lenguas que lee');
+    expect(schema.requiredColumns).toContain('Cómo conociste la propuesta');
+    expect(schema.requiredColumns).toContain('Detalle del canal');
+    expect(schema.requiredColumns).toContain('Otros canales');
+
+    // Simula una planilla existente que ya tenía una columna manual y aún no tenía las columnas nuevas de R2.
+    const existingHeaders = [
+      ...schema.headers.filter((col) => !['Lenguas que lee', 'Detalle del canal', 'Otros canales'].includes(col)),
+      'Observaciones administrativas',
+    ];
+    const additive = resolveAdditiveHeaders(existingHeaders, schema.requiredColumns);
+
+    expect(additive.missingColumnsAdded).toEqual(['Lenguas que lee', 'Detalle del canal', 'Otros canales']);
+    expect(additive.updatedHeaders).toContain('Observaciones administrativas');
+    expect(additive.updatedHeaders.slice(0, existingHeaders.length)).toEqual(existingHeaders);
+
+    const rowValues = buildSpreadsheetValues(
+      composed.value,
+      {
+        lenguas: 'Inglés, Otra: alemán',
+        fuente: 'Mailing',
+        fuenteDetalle: 'Boletín de marzo',
+        fuenteOtros: 'Instagram, Web',
+      },
+      'sub_r2',
+    );
+    expect(rowValues['Lenguas que lee']).toBe('Inglés, Otra: alemán');
+    expect(rowValues['Cómo conociste la propuesta']).toBe('Mailing');
+    expect(rowValues['Detalle del canal']).toBe('Boletín de marzo');
+    expect(rowValues['Otros canales']).toBe('Instagram, Web');
   });
 });

@@ -7,7 +7,7 @@ import type {
   InputDefinition,
 } from './catalog.js';
 
-export const CANONICAL_SCHEMA_VERSION = 'canonical-v2';
+export const CANONICAL_SCHEMA_VERSION = 'canonical-v3';
 
 export const CANONICAL_STEPS: FormStepDefinition[] = [
   { id: 'personal', title: 'Datos personales y demográficos', order: 1 },
@@ -44,6 +44,7 @@ export const CANONICAL_BASE_INPUTS: Array<Omit<InputDefinition, 'position'>> = [
   { key: 'estudios', label: 'Estudios cursados', type: 'textarea', required: true, stepId: 'academico', spreadsheetColumn: 'Estudios cursados' },
   { key: 'posgradoFlacso', label: '¿Cursaste algún posgrado en FLACSO?', type: 'select', required: true, stepId: 'academico', spreadsheetColumn: '¿Cursó posgrado en FLACSO?' },
   { key: 'posgradoCual', label: '¿Cuál posgrado?', type: 'text', required: false, stepId: 'academico', spreadsheetColumn: 'Cuál posgrado' },
+  { key: 'lenguas', label: '¿En qué lenguas extranjeras podés leer textos?', type: 'checkbox_group', required: true, stepId: 'academico', spreadsheetColumn: 'Lenguas que lee' },
 
   // Title companion fields are rendered with the title document in Trayectoria académica.
   { key: 'tituloDenominacion', label: 'Denominación del título', type: 'text', required: false, stepId: 'academico', spreadsheetColumn: 'Denominación del título' },
@@ -52,7 +53,9 @@ export const CANONICAL_BASE_INPUTS: Array<Omit<InputDefinition, 'position'>> = [
   // Step 5: Convenios y declaraciones
   { key: 'tieneConvenio', label: '¿Te corresponde algún convenio?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: '¿Te corresponde algún convenio?' },
   { key: 'convenioWordpressId', label: '¿Cuál convenio te corresponde?', type: 'text', required: false, stepId: 'declaracion', spreadsheetColumn: 'Convenio' },
-  { key: 'fuente', label: '¿Cómo conociste esta propuesta?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: 'Cómo conociste la propuesta' },
+  { key: 'fuente', label: '¿Cuál fue el principal medio por el que conociste esta propuesta?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: 'Cómo conociste la propuesta' },
+  { key: 'fuenteDetalle', label: 'Detalle del canal', type: 'text', required: false, stepId: 'declaracion', spreadsheetColumn: 'Detalle del canal' },
+  { key: 'fuenteOtros', label: '¿Dónde más viste información? (opcional)', type: 'checkbox_group', required: false, stepId: 'declaracion', spreadsheetColumn: 'Otros canales' },
   { key: 'aceptaDifusion', label: '¿Autorizás la difusión de imagen por parte de FLACSO Uruguay?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: 'Autoriza difusión' },
   { key: 'aceptaComunicaciones', label: '¿Querés recibir novedades y propuestas académicas de FLACSO Uruguay por correo?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: 'Acepta comunicaciones' },
 ];

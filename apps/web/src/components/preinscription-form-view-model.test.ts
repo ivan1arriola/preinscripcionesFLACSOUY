@@ -64,4 +64,26 @@ describe('mobile preinscription form view model', () => {
     expect(getFirstErrorSectionIndex(sections, { mencion: 'Obligatoria' })).toBe(3);
     expect(getFirstErrorSectionIndex(sections, { desconocido: 'Error' })).toBe(-1);
   });
+
+  it('incluye lenguas en academico y fuenteDetalle/fuenteOtros en declaracion aun sin stepId', () => {
+    const sections = getMobileFormSections(
+      form({
+        inputs: [
+          { key: 'lenguas', label: 'Lenguas', type: 'checkbox_group', required: true, position: 1 },
+          { key: 'fuente', label: 'Fuente', type: 'select', required: true, position: 2 },
+          { key: 'fuenteDetalle', label: 'Detalle', type: 'text', required: false, position: 3 },
+          { key: 'fuenteOtros', label: 'Otros', type: 'checkbox_group', required: false, position: 4 },
+        ],
+        orientations: [],
+        mentions: [],
+      }),
+    );
+
+    expect(sections.find((s) => s.category === 'academic-history')?.inputKeys).toContain('lenguas');
+    expect(sections.find((s) => s.category === 'declarations')?.inputKeys).toEqual([
+      'fuente',
+      'fuenteDetalle',
+      'fuenteOtros',
+    ]);
+  });
 });

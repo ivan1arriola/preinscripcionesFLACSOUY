@@ -36,7 +36,7 @@ export interface RegistrationWindow {
   until: string | null;
 }
 
-export type InputType = 'text' | 'email' | 'tel' | 'date' | 'select' | 'textarea' | 'checkbox';
+export type InputType = 'text' | 'email' | 'tel' | 'date' | 'select' | 'textarea' | 'checkbox' | 'checkbox_group';
 
 export interface InputDefinition {
   key: string;

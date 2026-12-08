@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
 import type { FormDefinition, SubmissionFileToken } from '@flacso/contracts';
+import {
+  LANGUAGE_NONE_OPTION,
+  RECOMMENDATION_DETAIL_OPTIONS,
+  getChannelDetailConfig,
+  parseLenguasValue,
+} from '@flacso/contracts';
 import { apiClient } from '../api/client.js';
 import { OrientationMentionFields } from './OrientationMentionFields.js';
 import { UniversalFields } from './UniversalFields.js';
@@ -41,14 +47,25 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   const mencionInput = form.inputs.find((input) => input.key === 'mencion');
 
   const handleInputChange = (key: string, value: string) => {
-    setValues((current) => ({ ...current, [key]: value }));
-    setClientErrors((current) => { const next = { ...current }; delete next[key]; return next; });
+    const channelChanged = key === 'fuente' && value !== (values.fuente ?? '');
+    setValues((current) => ({
+      ...current,
+      [key]: value,
+      ...(key === 'fuente' && value !== (current.fuente ?? '') ? { fuenteDetalle: '' } : {}),
+    }));
+    setClientErrors((current) => {
+      const next = { ...current };
+      delete next[key];
+      if (channelChanged) delete next.fuenteDetalle;
+      return next;
+    });
   };
 
   const visibleInput = (key: string) => {
     if (key === 'generoOtra') return values.genero === 'Otra';
     if (key === 'convenioWordpressId') return values.tieneConvenio === 'Si';
     if (key === 'posgradoCual') return values.posgradoFlacso === 'Si';
+    if (key === 'fuenteDetalle') return Boolean(getChannelDetailConfig(values.fuente));
     return true;
   };
 
@@ -59,6 +76,28 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
     for (const input of form.inputs) {
       if (!visibleInput(input.key)) continue;
       if (input.required && !(values[input.key] || '').trim()) errors[input.key] = `El campo ${input.label} es obligatorio.`;
+    }
+    const lenguasRaw = (values.lenguas || '').trim();
+    if (lenguasRaw) {
+      const parsedLenguas = parseLenguasValue(lenguasRaw);
+      if (parsedLenguas.invalidTokens.length > 0) {
+        errors.lenguas = 'Seleccioná opciones válidas de lengua.';
+      } else if (parsedLenguas.selected.includes(LANGUAGE_NONE_OPTION) && (parsedLenguas.selected.length > 1 || parsedLenguas.hasOther)) {
+        errors.lenguas = 'No podés combinar «Ninguna» con otras lenguas.';
+      } else if (parsedLenguas.hasOther && !parsedLenguas.otherText) {
+        errors.lenguas = 'Indicá cuál otra lengua podés leer.';
+      }
+    }
+    const detailConfig = getChannelDetailConfig(values.fuente);
+    const fuenteDetalle = (values.fuenteDetalle || '').trim();
+    if (detailConfig?.required && !fuenteDetalle) {
+      errors.fuenteDetalle = 'Indicá cuál fue el medio por el que conociste esta propuesta.';
+    } else if (
+      values.fuente === 'Recomendacion' &&
+      fuenteDetalle &&
+      !(RECOMMENDATION_DETAIL_OPTIONS as readonly string[]).includes(fuenteDetalle)
+    ) {
+      errors.fuenteDetalle = 'La opción de recomendación seleccionada no es válida.';
     }
     for (const document of form.documents ?? []) {
       if (document.required && !document.canDefer && !files.some((file) => file.fieldKey === document.key)) {

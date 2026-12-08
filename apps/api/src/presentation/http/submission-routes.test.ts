@@ -44,6 +44,7 @@ describe('Submission HTTP Routes', () => {
       estudios: 'Profesorado',
       posgradoFlacso: 'No',
       posgradoCual: '',
+      lenguas: 'Inglés',
       orientacion: 'Educación',
       mencion: 'Tecnología Educativa',
       tituloDenominacion: 'Profesora de Historia',

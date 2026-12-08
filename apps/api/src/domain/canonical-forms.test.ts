@@ -5,6 +5,8 @@ import {
   CANONICAL_SCHEMA_VERSION,
   CANONICAL_STEPS,
   CANONICAL_CORE_DOCUMENTS,
+  parseLenguasValue,
+  serializeLenguasValue,
 } from './canonical-forms.js';
 
 describe('Canonical Forms Specification', () => {
@@ -39,14 +41,14 @@ describe('Canonical Forms Specification', () => {
     ]);
   });
 
-  it('composes standard form with canonical-v2 revision and 4 base documents for non-maestria', () => {
+  it('composes standard form with canonical-v3 revision and 4 base documents for non-maestria', () => {
     const result = getCanonicalFormDefinition(baseTarget);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
     const form = result.value;
     expect(form.profileVersionId).toBe(CANONICAL_SCHEMA_VERSION);
-    expect(form.effectiveRevision).toBe('wp-rev-100:canonical-v2');
+    expect(form.effectiveRevision).toBe('wp-rev-100:canonical-v3');
     expect(form.steps).toHaveLength(5);
 
     // Documents check
@@ -244,6 +246,98 @@ describe('Textos de ayuda por documento (R1)', () => {
       'Primera carta de recomendación',
       'Segunda carta de recomendación',
     ]);
-    expect(CANONICAL_SCHEMA_VERSION).toBe('canonical-v2');
+    expect(CANONICAL_SCHEMA_VERSION).toBe('canonical-v3');
+  });
+});
+
+describe('Lenguas y canal de conocimiento (R2)', () => {
+  const target = (offerType: string): AcademicTarget => ({
+    id: `t-${offerType}`,
+    kind: offerType === 'seminar' ? 'seminar' : 'academic_offer',
+    title: `Oferta ${offerType}`,
+    offerType,
+    registrationOpen: true,
+    configRevision: 'rev-r2',
+    orientations: [],
+    mentions: [],
+  });
+
+  it.each(['maestria', 'diploma', 'diplomado', 'especializacion', 'seminar'])(
+    '%s: incluye lenguas en academico y fuente, fuenteDetalle, fuenteOtros en declaracion',
+    (offerType) => {
+      const result = getCanonicalFormDefinition(target(offerType));
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+
+      const inputs = result.value.inputs;
+      const lenguas = inputs.find((i) => i.key === 'lenguas');
+      const fuente = inputs.find((i) => i.key === 'fuente');
+      const fuenteDetalle = inputs.find((i) => i.key === 'fuenteDetalle');
+      const fuenteOtros = inputs.find((i) => i.key === 'fuenteOtros');
+
+      expect(lenguas).toMatchObject({
+        key: 'lenguas',
+        label: '¿En qué lenguas extranjeras podés leer textos?',
+        type: 'checkbox_group',
+        required: true,
+        stepId: 'academico',
+        spreadsheetColumn: 'Lenguas que lee',
+      });
+      expect(fuente).toMatchObject({
+        key: 'fuente',
+        label: '¿Cuál fue el principal medio por el que conociste esta propuesta?',
+        type: 'select',
+        required: true,
+        stepId: 'declaracion',
+        spreadsheetColumn: 'Cómo conociste la propuesta',
+      });
+      expect(fuenteDetalle).toMatchObject({
+        key: 'fuenteDetalle',
+        label: 'Detalle del canal',
+        type: 'text',
+        required: false,
+        stepId: 'declaracion',
+        spreadsheetColumn: 'Detalle del canal',
+      });
+      expect(fuenteOtros).toMatchObject({
+        key: 'fuenteOtros',
+        label: '¿Dónde más viste información? (opcional)',
+        type: 'checkbox_group',
+        required: false,
+        stepId: 'declaracion',
+        spreadsheetColumn: 'Otros canales',
+      });
+
+      const idxFuente = inputs.findIndex((i) => i.key === 'fuente');
+      const idxDetalle = inputs.findIndex((i) => i.key === 'fuenteDetalle');
+      const idxOtros = inputs.findIndex((i) => i.key === 'fuenteOtros');
+      expect(idxDetalle).toBe(idxFuente + 1);
+      expect(idxOtros).toBe(idxDetalle + 1);
+    },
+  );
+
+  it('parseLenguasValue no secuestra tokens fijos ni Ninguna escritos dentro de Otra:', () => {
+    expect(parseLenguasValue('Otra: alemán, Inglés')).toEqual({
+      selected: [],
+      hasOther: true,
+      otherText: 'alemán, Inglés',
+      invalidTokens: [],
+    });
+
+    expect(parseLenguasValue('Otra: alemán, Ninguna')).toEqual({
+      selected: [],
+      hasOther: true,
+      otherText: 'alemán, Ninguna',
+      invalidTokens: [],
+    });
+
+    expect(parseLenguasValue('Inglés, Otra: alemán, Portugués, italiano')).toEqual({
+      selected: ['Inglés'],
+      hasOther: true,
+      otherText: 'alemán, Portugués, italiano',
+      invalidTokens: [],
+    });
+
+    expect(serializeLenguasValue(['Inglés', 'Otra'], 'alemán, italiano ')).toBe('Inglés, Otra: alemán, italiano');
   });
 });

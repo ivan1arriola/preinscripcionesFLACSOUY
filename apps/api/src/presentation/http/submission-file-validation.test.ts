@@ -22,7 +22,7 @@ const values = {
   tipoDocumento: 'cedula_uruguaya', documento: '34567894', paisEmisorDocumento: 'Uruguay', genero: 'Mujer', generoOtra: '',
   etnia: 'No declara', celular: '+59899123456', domicilio: 'Montevideo', ciudadResidencia: 'Montevideo', ocupacion: 'Docente',
   paisNacimiento: 'Uruguay', paisResidencia: 'Uruguay', tieneConvenio: 'No', convenioWordpressId: '', fuente: 'Web',
-  aceptaDifusion: 'No', aceptaComunicaciones: 'Si', estudios: 'Licenciatura', posgradoFlacso: 'No',
+  aceptaDifusion: 'No', aceptaComunicaciones: 'Si', estudios: 'Licenciatura', posgradoFlacso: 'No', lenguas: 'Inglés',
   tituloDenominacion: 'Licenciatura', sinTituloActual: 'No', institucion: 'UdelaR',
 };
 
@@ -33,7 +33,7 @@ const files = [
   { token: 'tmp-4', fieldKey: 'cartaMotivacion', originalName: 'carta.pdf', size: 3, mimeType: 'application/pdf' },
 ];
 
-const revision = `${target.configRevision}:canonical-v2`;
+const revision = `${target.configRevision}:canonical-v3`;
 
 /** Lo que el servidor todavía conserva de la sesión (lo vencido ya lo borró la limpieza). */
 function record(token: string, fieldKey: string): TemporaryFileRecord {

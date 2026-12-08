@@ -1,4 +1,9 @@
-import { MAESTRIA_NEXT_STEPS } from '@flacso/contracts';
+import {
+  MAESTRIA_NEXT_STEPS,
+  formatChannelListLabels,
+  getChannelDetailConfig,
+  getChannelLabel,
+} from '@flacso/contracts';
 import type {
   SubmissionNotificationSnapshot,
   NotificationAudience,
@@ -62,25 +67,29 @@ const SECTIONS: Section[] = [
     id: 'formacion',
     title: 'Formación',
     keys: [
-      'estudios', 'posgradoFlacso', 'posgradoCual', 'tituloDenominacion', 'sinTituloActual',
+      'estudios', 'posgradoFlacso', 'posgradoCual', 'lenguas', 'tituloDenominacion', 'sinTituloActual',
       'mencion',
     ],
   },
   {
     id: 'declaracion',
     title: 'Convenio y consentimientos',
-    keys: ['tieneConvenio', 'convenioWordpressId', 'fuente', 'aceptaDifusion', 'aceptaComunicaciones'],
+    keys: ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'aceptaDifusion', 'aceptaComunicaciones'],
   },
 ];
 
 /** Campos opcionales o que solo se solicitan si se cumple su condición. */
-const OPTIONAL_KEYS = new Set(['nombre2', 'apellido2', 'generoOtra', 'posgradoCual', 'mencion', 'convenioWordpressId', 'sinTituloActual']);
+const OPTIONAL_KEYS = new Set([
+  'nombre2', 'apellido2', 'generoOtra', 'posgradoCual', 'mencion',
+  'convenioWordpressId', 'sinTituloActual', 'fuenteDetalle', 'fuenteOtros',
+]);
 
 function isApplicable(key: string, snapshot: SubmissionNotificationSnapshot): boolean {
   const answer = (field: string) => snapshot.values[field]?.value?.trim().toLowerCase() ?? '';
   if (key === 'generoOtra') return ['otra', 'otro', 'other'].includes(answer('genero'));
   if (key === 'posgradoCual') return ['sí', 'si'].includes(answer('posgradoFlacso'));
   if (key === 'convenioWordpressId') return ['sí', 'si'].includes(answer('tieneConvenio'));
+  if (key === 'fuenteDetalle') return Boolean(getChannelDetailConfig(snapshot.values.fuente?.value?.trim()));
   return true;
 }
 
@@ -99,6 +108,12 @@ function humanizeValue(value: string): string {
   const words = value.split('_').map((word) => (word === 'cedula' ? 'cédula' : word));
   const sentence = words.join(' ');
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
+function formatNotificationValue(key: string, value: string): string {
+  if (key === 'fuente') return getChannelLabel(value);
+  if (key === 'fuenteOtros') return formatChannelListLabels(value);
+  return humanizeValue(value);
 }
 
 interface Row {
@@ -150,8 +165,11 @@ function buildModel(snapshot: SubmissionNotificationSnapshot): NotificationModel
       if (!OPTIONAL_KEYS.has(key) && isApplicable(key, snapshot)) missing.push(item.label);
       continue;
     }
+    if (key === 'fuenteDetalle' && !isApplicable(key, snapshot)) {
+      continue;
+    }
 
-    const row: Row = { key, label: item.label, value: humanizeValue(item.value) };
+    const row: Row = { key, label: item.label, value: formatNotificationValue(key, item.value) };
     const sectionId = known.get(key);
     if (sectionId) {
       const rows = bySection.get(sectionId) ?? [];
@@ -170,7 +188,7 @@ function buildModel(snapshot: SubmissionNotificationSnapshot): NotificationModel
 
 function valueOf(snapshot: SubmissionNotificationSnapshot, key: string): string {
   const value = snapshot.values[key]?.value;
-  return isEmpty(value) ? '' : humanizeValue(value ?? '');
+  return isEmpty(value) ? '' : formatNotificationValue(key, value ?? '');
 }
 
 interface SummaryEntry {
