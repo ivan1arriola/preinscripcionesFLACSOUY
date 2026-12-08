@@ -574,4 +574,337 @@ describe('PreinscriptionWizard Component', () => {
     // Finish submission
     resolveSubmit();
   });
+
+  const advanceSeminarToDocumentsStep = () => {
+    startWizard();
+
+    // Step 1: Personal (first step keeps is-first-step on disabled Back button)
+    const firstStepBackButton = screen.getByRole('button', { name: /Atrás/i });
+    expect(firstStepBackButton).toBeDisabled();
+    expect(firstStepBackButton).toHaveClass('is-first-step');
+
+    fireEvent.change(screen.getByLabelText(/Primer nombre/i), { target: { value: 'Lucía' } });
+    fireEvent.change(screen.getByLabelText(/Primer apellido/i), { target: { value: 'Méndez' } });
+    fireEvent.change(screen.getByLabelText(/Fecha de nacimiento/i), { target: { value: '1990-05-15' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de documento/i), { target: { value: 'cedula_uruguaya' } });
+    fireEvent.change(screen.getByLabelText(/Cédula de identidad uruguaya/i), { target: { value: '34567894' } });
+    fireEvent.change(screen.getByLabelText(/Identidad de género/i), { target: { value: 'Mujer' } });
+    fireEvent.change(screen.getByLabelText(/Raza \/ etnia/i), { target: { value: 'Blanca' } });
+    fireEvent.change(screen.getByLabelText(/País de nacimiento/i), { target: { value: 'Uruguay' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Step 2: Contacto
+    fireEvent.change(screen.getByLabelText(/País de residencia/i), { target: { value: 'Uruguay' } });
+    fireEvent.change(screen.getByLabelText(/Ciudad de residencia/i), { target: { value: 'Montevideo' } });
+    fireEvent.change(screen.getByLabelText(/^Celular/), { target: { value: '099 123 456' } });
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), { target: { value: 'lucia@example.test' } });
+    fireEvent.change(screen.getByLabelText(/Ocupación actual/i), { target: { value: 'Docente' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Step 3: Académico (skip titulo to reach documentos quickly)
+    fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByLabelText(/No poseo actualmente título/i));
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+  };
+
+  it('blocks navigation and step jumping while a second file upload is in progress and unlocks once it finishes', async () => {
+    let resolveSecondCv!: (token: { token: string; fieldKey: string; originalName: string; size: number; mimeType: string }) => void;
+    const secondCvPromise = new Promise<{ token: string; fieldKey: string; originalName: string; size: number; mimeType: string }>((resolve) => {
+      resolveSecondCv = resolve;
+    });
+
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string, file: File) => {
+      if (fieldKey === 'cv' && file.name === 'cv-2.pdf') {
+        return secondCvPromise;
+      }
+      return Promise.resolve({
+        token: `token-${fieldKey}-${file.name}`,
+        fieldKey,
+        originalName: file.name,
+        size: file.size || 1024,
+        mimeType: 'application/pdf',
+      });
+    });
+
+    render(<PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} />);
+    advanceSeminarToDocumentsStep();
+
+    // Step 4: Documentos - upload required files first so step validation passes
+    const identidadFile = new File(['id'], 'identidad.pdf', { type: 'application/pdf' });
+    const cvFile1 = new File(['cv1'], 'cv-1.pdf', { type: 'application/pdf' });
+    const cvFile2 = new File(['cv2'], 'cv-2.pdf', { type: 'application/pdf' });
+
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), { target: { files: [identidadFile] } });
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), { target: { files: [cvFile1] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('identidad.pdf')).toBeInTheDocument();
+      expect(screen.getByText('cv-1.pdf')).toBeInTheDocument();
+    });
+
+    // Trigger second pending upload on CV while step is already valid
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), { target: { files: [cvFile2] } });
+
+    const nextButton = screen.getByRole('button', { name: /Siguiente/i });
+    const backButton = screen.getByRole('button', { name: /Atrás/i });
+    const step1Button = screen.getByRole('button', { name: /Datos personales y demográficos/i });
+    const step2Button = screen.getByRole('button', { name: /Residencia y contacto/i });
+    const step3Button = screen.getByRole('button', { name: /Trayectoria académica/i });
+
+    expect(nextButton).toBeDisabled();
+    expect(backButton).toBeDisabled();
+    expect(backButton).not.toHaveClass('is-first-step');
+    expect(step1Button).toBeDisabled();
+    expect(step2Button).toBeDisabled();
+    expect(step3Button).toBeDisabled();
+
+    const uploadNotice = screen.getByText('Subiendo 1 archivo. Esperá a que termine antes de continuar.');
+    expect(uploadNotice).toBeInTheDocument();
+    expect(uploadNotice).toHaveAttribute('role', 'status');
+
+    // Resolve the second CV upload
+    resolveSecondCv({
+      token: 'token-cv-2',
+      fieldKey: 'cv',
+      originalName: 'cv-2.pdf',
+      size: 2048,
+      mimeType: 'application/pdf',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('cv-2.pdf')).toBeInTheDocument();
+    });
+
+    expect(nextButton).toBeEnabled();
+    expect(backButton).toBeEnabled();
+    expect(step1Button).toBeEnabled();
+    expect(step2Button).toBeEnabled();
+    expect(step3Button).toBeEnabled();
+    expect(screen.queryByText(/Subiendo 1 archivo/i)).not.toBeInTheDocument();
+
+    fireEvent.click(nextButton);
+    expect(screen.getByRole('heading', { name: 'Convenios y declaraciones' })).toBeInTheDocument();
+  });
+
+  it('keeps navigation blocked across concurrent uploads until every upload finishes', async () => {
+    let resolveIdentidad!: (token: { token: string; fieldKey: string; originalName: string; size: number; mimeType: string }) => void;
+    let resolveCv!: (token: { token: string; fieldKey: string; originalName: string; size: number; mimeType: string }) => void;
+
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) => {
+      if (fieldKey === 'identidad') {
+        return new Promise((resolve) => {
+          resolveIdentidad = resolve;
+        });
+      }
+      return new Promise((resolve) => {
+        resolveCv = resolve;
+      });
+    });
+
+    render(<PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} />);
+    advanceSeminarToDocumentsStep();
+
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), {
+      target: { files: [new File(['id'], 'identidad-a.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), {
+      target: { files: [new File(['cv'], 'cv-a.pdf', { type: 'application/pdf' })] },
+    });
+
+    expect(screen.getByText('Subiendo 2 archivos. Esperá a que terminen antes de continuar.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Siguiente/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Atrás/i })).toBeDisabled();
+
+    // First upload finishes; second is still in flight
+    resolveIdentidad({
+      token: 'tok-id-a',
+      fieldKey: 'identidad',
+      originalName: 'identidad-a.pdf',
+      size: 1024,
+      mimeType: 'application/pdf',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('identidad-a.pdf')).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Subiendo 1 archivo. Esperá a que termine antes de continuar.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Siguiente/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Atrás/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Datos personales y demográficos/i })).toBeDisabled();
+
+    // Second upload finishes
+    resolveCv({
+      token: 'tok-cv-a',
+      fieldKey: 'cv',
+      originalName: 'cv-a.pdf',
+      size: 1024,
+      mimeType: 'application/pdf',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('cv-a.pdf')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Siguiente/i })).toBeEnabled();
+    });
+
+    expect(screen.queryByText(/Subiendo \d+ archivo/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Atrás/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Datos personales y demográficos/i })).toBeEnabled();
+  });
+
+  it('unlocks navigation when an upload rejects so the applicant is not trapped', async () => {
+    let rejectUpload!: (err: Error) => void;
+    const mockUpload = vi.fn().mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectUpload = reject;
+        })
+    );
+
+    render(<PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} />);
+    advanceSeminarToDocumentsStep();
+
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), {
+      target: { files: [new File(['id'], 'identidad-fail.pdf', { type: 'application/pdf' })] },
+    });
+
+    expect(screen.getByRole('button', { name: /Siguiente/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Atrás/i })).toBeDisabled();
+    expect(screen.getByText('Subiendo 1 archivo. Esperá a que termine antes de continuar.')).toBeInTheDocument();
+
+    rejectUpload(new Error('Fallo de red'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Siguiente/i })).toBeEnabled();
+    });
+
+    expect(screen.getByRole('button', { name: /Atrás/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Datos personales y demográficos/i })).toBeEnabled();
+    expect(screen.queryByText(/Subiendo 1 archivo/i)).not.toBeInTheDocument();
+  });
+
+  it('ignores form submit while an upload is active on an intermediate or final step', async () => {
+    let resolveIntermediate!: (token: { token: string; fieldKey: string; originalName: string; size: number; mimeType: string }) => void;
+    const mockIntermediateUpload = vi.fn().mockImplementation((fieldKey: string, file: File) => {
+      if (fieldKey === 'cv' && file.name === 'cv-pending.pdf') {
+        return new Promise((resolve) => {
+          resolveIntermediate = resolve;
+        });
+      }
+      return Promise.resolve({
+        token: `tok-${fieldKey}-${file.name}`,
+        fieldKey,
+        originalName: file.name,
+        size: 1024,
+        mimeType: 'application/pdf',
+      });
+    });
+
+    const intermediateRender = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockIntermediateUpload} />
+    );
+    advanceSeminarToDocumentsStep();
+
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), {
+      target: { files: [new File(['id'], 'id-ok.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), {
+      target: { files: [new File(['cv1'], 'cv-ok.pdf', { type: 'application/pdf' })] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('cv-ok.pdf')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), {
+      target: { files: [new File(['cv2'], 'cv-pending.pdf', { type: 'application/pdf' })] },
+    });
+
+    const intermediateForm = intermediateRender.container.querySelector('form')!;
+    fireEvent.submit(intermediateForm);
+    expect(screen.queryByRole('heading', { name: 'Convenios y declaraciones' })).not.toBeInTheDocument();
+
+    resolveIntermediate({
+      token: 'tok-cv-pending',
+      fieldKey: 'cv',
+      originalName: 'cv-pending.pdf',
+      size: 1024,
+      mimeType: 'application/pdf',
+    });
+    await waitFor(() => {
+      expect(screen.getByText('cv-pending.pdf')).toBeInTheDocument();
+    });
+    intermediateRender.unmount();
+
+    let resolveUpload!: (token: { token: string; fieldKey: string; originalName: string; size: number; mimeType: string }) => void;
+    const mockUpload = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUpload = resolve;
+        })
+    );
+    const handleSubmit = vi.fn().mockResolvedValue(undefined);
+
+    const finalDocsForm: FormDefinition = {
+      ...seminarForm,
+      steps: [{ id: 'documentos', title: 'Documentación requerida', order: 1 }],
+      inputs: [],
+      documents: [
+        {
+          key: 'identidad',
+          label: 'Documento de identidad',
+          required: false,
+          canDefer: false,
+          maxFiles: 2,
+          maxBytes: 10 * 1024 * 1024,
+          acceptedMimeTypes: ['application/pdf'],
+          stepId: 'documentos',
+          position: 1,
+        },
+      ],
+    };
+
+    const { container } = render(
+      <PreinscriptionWizard form={finalDocsForm} onSubmit={handleSubmit} onUpload={mockUpload} />
+    );
+    startWizard();
+
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), {
+      target: { files: [new File(['id'], 'identidad-final.pdf', { type: 'application/pdf' })] },
+    });
+
+    const reviewButton = screen.getByRole('button', { name: /Revisar datos/i });
+    expect(reviewButton).toBeDisabled();
+
+    // Direct form submit attempt while upload is active must be ignored
+    const formEl = container.querySelector('form')!;
+    fireEvent.submit(formEl);
+
+    expect(screen.queryByRole('heading', { name: /Revisión de datos antes de enviar/i })).not.toBeInTheDocument();
+    expect(handleSubmit).not.toHaveBeenCalled();
+
+    // Finish upload, then submit/confirm works
+    resolveUpload({
+      token: 'tok-id-final',
+      fieldKey: 'identidad',
+      originalName: 'identidad-final.pdf',
+      size: 1024,
+      mimeType: 'application/pdf',
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('identidad-final.pdf')).toBeInTheDocument();
+    });
+
+    expect(reviewButton).toBeEnabled();
+    fireEvent.submit(formEl);
+
+    expect(screen.getByRole('heading', { name: /Revisión de datos antes de enviar/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i }));
+
+    await waitFor(() => {
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+  });
 });

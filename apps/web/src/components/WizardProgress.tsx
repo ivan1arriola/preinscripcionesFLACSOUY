@@ -11,6 +11,7 @@ interface WizardProgressProps {
   currentStepIndex: number;
   highestStepReached: number;
   onStepClick: (stepIndex: number) => void;
+  disabled?: boolean;
 }
 
 export const WizardProgress: React.FC<WizardProgressProps> = ({
@@ -18,6 +19,7 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
   currentStepIndex,
   highestStepReached,
   onStepClick,
+  disabled = false,
 }) => {
   const currentStep = steps[currentStepIndex];
   const progress = steps.length === 0 ? 0 : ((currentStepIndex + 1) / steps.length) * 100;
@@ -41,11 +43,11 @@ export const WizardProgress: React.FC<WizardProgressProps> = ({
       >
         <div className="wizard-progress__bar" style={{ width: `${progress}%` }} />
       </div>
-      <ol className="stepper wizard-progress-list">
+      <ol className={`stepper wizard-progress-list${disabled ? ' stepper--locked' : ''}`}>
         {steps.map((step, idx) => {
           const isCurrent = idx === currentStepIndex;
           const isPassed = idx < currentStepIndex;
-          const isClickable = idx <= highestStepReached && idx !== currentStepIndex;
+          const isClickable = !disabled && idx <= highestStepReached && idx !== currentStepIndex;
           const state = isCurrent ? ' is-current' : isPassed ? ' is-done' : '';
 
           return (
