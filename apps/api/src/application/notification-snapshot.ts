@@ -103,8 +103,11 @@ export function buildSubmissionNotificationSnapshot(params: BuildSnapshotParams)
   let lastName = '';
 
   const knownKeys = new Set<string>();
+  // Datos sensibles de salud que nunca deben incluirse en el snapshot de correos.
+  const EXCLUDED_NOTIFICATION_KEYS = new Set(['apoyosAccesibilidad']);
 
   for (const field of fields) {
+    if (EXCLUDED_NOTIFICATION_KEYS.has(field.key)) continue;
     orderedFieldKeys.push(field.key);
     knownKeys.add(field.key);
 
@@ -153,6 +156,7 @@ export function buildSubmissionNotificationSnapshot(params: BuildSnapshotParams)
 
   // Include any extra payload fields not in known fields
   for (const [key, rawVal] of Object.entries(payload)) {
+    if (EXCLUDED_NOTIFICATION_KEYS.has(key)) continue;
     if (knownKeys.has(key)) continue;
     if (key.startsWith('_')) continue; // Skip private metadata
 

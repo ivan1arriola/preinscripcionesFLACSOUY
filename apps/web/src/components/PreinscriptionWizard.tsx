@@ -193,7 +193,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
         return ['estudios', 'posgradoFlacso', 'posgradoCual', 'lenguas', 'orientacion', 'mencion', 'tituloDenominacion', 'sinTituloActual'].includes(i.key);
       }
       if (stepToValidate.id === 'declaracion') {
-        return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
+        return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'apoyosAccesibilidad', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
       }
       return steps.findIndex((s) => s.id === stepToValidate.id) === 0;
     });
@@ -436,7 +436,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
       return ['estudios', 'posgradoFlacso', 'posgradoCual', 'lenguas', 'orientacion', 'mencion', 'tituloDenominacion', 'sinTituloActual'].includes(i.key);
     }
     if (currentStep.id === 'declaracion') {
-      return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
+      return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'apoyosAccesibilidad', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
     }
     return currentStepIndex === 0;
   });

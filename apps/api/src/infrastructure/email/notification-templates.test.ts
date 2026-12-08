@@ -383,3 +383,43 @@ describe('Lenguas y canal visible en correos (R2)', () => {
     expect(message.html).not.toContain('No completados:');
   });
 });
+
+describe('Exclusión de apoyosAccesibilidad en plantillas de correo (R3)', () => {
+  it('omite apoyosAccesibilidad en texto y HTML para postulante, destino y maestro incluso si el snapshot lo trae', () => {
+    const legacyOrManualSnapshot: SubmissionNotificationSnapshot = {
+      submissionId: 'sub_r3_mail',
+      targetId: 'maestria-r3',
+      targetTitle: 'Maestría R3',
+      targetKind: 'academic_offer',
+      offerType: 'maestria',
+      applicantEmail: 'postulante@example.com',
+      applicantName: 'Ana Silva',
+      notificationEmails: ['coord@example.test'],
+      orderedFieldKeys: ['email', 'apoyosAccesibilidad'],
+      values: {
+        email: { key: 'email', label: 'Correo electrónico', value: 'postulante@example.com' },
+        apoyosAccesibilidad: {
+          key: 'apoyosAccesibilidad',
+          label: '¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada? (opcional)',
+          value: 'Necesito rampa y subtítulos',
+        },
+      },
+      spreadsheetRowUrl: 'https://docs.google.com/spreadsheets/d/x/edit',
+      documentsFolderUrl: 'https://drive.google.com/drive/folders/x',
+      templateVersion: 'preinscription-notification-v1',
+    };
+
+    const messages = renderAllNotifications(legacyOrManualSnapshot, ['admin@example.test']);
+    expect(messages).toHaveLength(3);
+    expect(messages.map((m) => m.audience)).toEqual(['applicant', 'target', 'master']);
+
+    for (const message of messages) {
+      expect(message.text).not.toContain('Necesito rampa y subtítulos');
+      expect(message.text).not.toContain('apoyo de accesibilidad');
+      expect(message.text).not.toContain('apoyosAccesibilidad');
+      expect(message.html).not.toContain('Necesito rampa y subtítulos');
+      expect(message.html).not.toContain('apoyo de accesibilidad');
+      expect(message.html).not.toContain('apoyosAccesibilidad');
+    }
+  });
+});

@@ -27,7 +27,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
 | **E11** Rendimiento (quick wins) | En curso (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). En E4 Incremento 1 (`wouter` + `React.lazy` admin), `index-*.js` baja de `770.53 kB` (`200.79 kB` gzip) a `674.09 kB` (`181.89 kB` gzip). |
-| **Requisitos de ingreso** *(plan externo)* | **R1 implementada**; **R2 implementada** (pendiente revisión/QA/E2E); restan R3–R6 | `feat/req-2-lenguas-y-canal` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento, 5 siguientes pasos y aviso de lenguas. R2: `canonical-v3`, `lenguas` (casillas con `Otra` y `Ninguna` excluyente), `fuente` (12 opciones sin `Twitter`), `fuenteDetalle` condicional, `fuenteOtros` (11 casillas), `requiredColumns` aditivas en planillas y textos visibles en resumen/correo. Pendiente externo: confirmación de coordinación sobre presentación diferida de copia legalizada. |
+| **Requisitos de ingreso** *(plan externo)* | **R1 implementada**; **R2 implementada** (pendiente revisión/QA/E2E); **R3 implementada** (pendiente revisión/QA/E2E); restan R4 a R6 | `feat/req-3-accesibilidad` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento, 5 siguientes pasos y aviso de lenguas. R2: `canonical-v3`, `lenguas`, `fuente`, `fuenteDetalle`, `fuenteOtros` y columnas aditivas. R3: `apoyosAccesibilidad` (`textarea` opcional en `declaracion`), columna aditiva `'Apoyos de accesibilidad'` en planillas, y exclusión total de correos (snapshot y plantillas) y exportaciones (nota operativa: queda solo en Google Sheets y BD). Pendiente externo: confirmación de coordinación sobre presentación diferida de copia legalizada. |
 
 ---
 
@@ -43,6 +43,34 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 18:50 -03:00: Requisitos de ingreso / R3 (Accesibilidad)
+- **Quién y alcance.** Antigravity (`scoped-implementer`, perfil `inherit` heredado de la sesión principal de Antigravity) en rama `feat/req-3-accesibilidad`. Alcance estricto sobre la sección 3 (Accesibilidad) del plan externo, sin tocar `AdminProfilesPage.tsx`, `docs/ARQUITECTURA.md` ni `docs/plans/plan-maestro.md`.
+- **Fase RED (`r3-red.txt`).** Se agregaron pruebas unitarias, de componentes y de exportación antes de implementar:
+  - API: **5** archivos fallando (`canonical-forms.test.ts`, `spreadsheet-schema.test.ts`, `notification-snapshot.test.ts`, `create-preinscription-notifications.test.ts`, `notification-templates.test.ts`), **10 failed | 818 passed | 74 skipped (902)** (`export-routes.test.ts` ya pasaba por lista blanca previa, confirmando el resguardo).
+  - Web: **3** archivos fallando (`preinscription-form-view-model.test.ts`, `PreinscriptionSummary.test.tsx`, `PreinscriptionWizard.test.tsx`), **3 failed | 249 passed (252)**.
+- **Decisiones tomadas y verificación de canales de salida.**
+  - **Contrato canónico y web:** se agregó `apoyosAccesibilidad` (`textarea`, `required: false`, paso `declaracion`, columna `'Apoyos de accesibilidad'`) en `packages/contracts/src/canonical-forms.ts` manteniendo `CANONICAL_SCHEMA_VERSION` en `'canonical-v3'` y presente en todos los tipos de oferta (maestría, diploma, diplomado, especialización y seminario). Se sincronizaron las listas fallback de `declaracion` en `preinscription-form-view-model.ts`, `PreinscriptionWizard.tsx` (en `validateStep` y `currentStepInputs`) y `PreinscriptionSummary.tsx` (el postulante sí revisa lo escrito antes de confirmar). `UniversalFields.tsx` ya lo renderiza como `<textarea>` de ancho completo (`.field-group--wide`).
+  - **Planillas aditivas:** se agregó `'apoyosAccesibilidad'` a `ALWAYS_REQUIRED_SPREADSHEET_INPUT_KEYS` en `apps/api/src/domain/spreadsheet-schema.ts` para garantizar `'Apoyos de accesibilidad'` en `requiredColumns` y asegurar que `resolveAdditiveHeaders` / `appendByHeaders` la agreguen sin perder columnas existentes ni descartar el dato en silencio.
+  - **Exclusión total de correos (dato sensible de salud):** en `apps/api/src/application/notification-snapshot.ts` se definió `EXCLUDED_NOTIFICATION_KEYS = new Set(['apoyosAccesibilidad'])` omitiéndola tanto al recorrer `fields` como al recorrer `payload` (no entra en `values` ni en `orderedFieldKeys`). Como defensa en profundidad, `buildModel` en `apps/api/src/infrastructure/email/notification-templates.ts` omite `apoyosAccesibilidad` incluso ante snapshots preexistentes para que nunca aparezca en texto ni HTML (postulante, destino ni maestro).
+  - **Auditoría de exportaciones, seguimiento y Mautic:** se revisaron `preinscription-export.ts` (`EXPORT_VALUE_KEYS` y `toExportItem` por lista blanca), `export-routes.ts`, `campaign-tracking.ts`, `postgres-submission-repository.ts` (`listForExport` filtra `input_key` por `EXPORT_VALUE_KEYS`), `admin-settings-routes.ts` (`/campaign-tracking.csv`), `preinscription-telegram-notification.ts` y `infrastructure/mautic/*` (`mautic-contact.ts` y `mautic-enrollment.ts`); ninguno itera ni expone `apoyosAccesibilidad`.
+  - **Nota operativa:** la coordinación debe saber que `apoyosAccesibilidad` queda únicamente en la planilla de Google Sheets y en base de datos, nunca en correos ni exportaciones.
+- **Archivos tocados (17 en total: todos modificados).**
+  - Contratos: `packages/contracts/src/canonical-forms.ts`.
+  - API: `apps/api/src/domain/spreadsheet-schema.ts`, `apps/api/src/application/notification-snapshot.ts`, `apps/api/src/infrastructure/email/notification-templates.ts`.
+  - Web: `apps/web/src/components/preinscription-form-view-model.ts`, `apps/web/src/components/PreinscriptionWizard.tsx`, `apps/web/src/components/PreinscriptionSummary.tsx`.
+  - Pruebas API: `apps/api/src/domain/canonical-forms.test.ts`, `apps/api/src/domain/spreadsheet-schema.test.ts`, `apps/api/src/application/notification-snapshot.test.ts`, `apps/api/src/application/create-preinscription-notifications.test.ts`, `apps/api/src/infrastructure/email/notification-templates.test.ts`, `apps/api/src/presentation/http/export-routes.test.ts`.
+  - Pruebas Web: `apps/web/src/components/preinscription-form-view-model.test.ts`, `apps/web/src/components/PreinscriptionSummary.test.tsx`, `apps/web/src/components/PreinscriptionWizard.test.tsx`.
+  - Documentación: `docs/plans/bitacora.md`.
+- **Verificaciones tras la última edición de código (`r3-green.txt`).**
+  - `pnpm --filter @flacso/contracts build`: **EXIT_CODE 0**.
+  - `pnpm typecheck`: **EXIT_CODE 0**.
+  - `pnpm --filter web test`: **39/39** archivos, **252/252** tests en verde.
+  - `pnpm --filter api test`: **94** archivos en verde y **13** archivos omitidos (`107` en total), **828** tests en verde y **74** omitidos (`902` en total; los omitidos son pruebas de integración PostgreSQL que requieren `TEST_DATABASE_URL`).
+  - `node scripts/ci/check-hygiene.mjs --all`: **OK** (`462` archivos revisados; re-verificado tras actualizar esta bitácora).
+- **Pendientes y no verificados.**
+  - No se ejecutaron `pnpm build` ni `pnpm e2e` en navegador real (la verificación visual móvil a `360px` y los flujos E2E quedan para QA/CI).
+  - La coordinación debe tener presente que los pedidos de apoyos de accesibilidad se consultan exclusivamente en Google Sheets (o BD), no en notificaciones por correo ni exportaciones.
 
 ### 2026-12-08 18:29 -03:00: Requisitos de ingreso / R2 (Lenguas y canal de conocimiento)
 - **Quién y alcance.** Antigravity (`scoped-implementer`, perfil `inherit` heredado de la sesión principal de Antigravity) en rama `feat/req-2-lenguas-y-canal`. Alcance estricto sobre secciones 2, 5 (salvo «Reporte cruzado», diferido a R4) y 6 del plan externo, sin tocar `AdminProfilesPage.tsx`, `docs/ARQUITECTURA.md` ni `docs/plans/plan-maestro.md`.

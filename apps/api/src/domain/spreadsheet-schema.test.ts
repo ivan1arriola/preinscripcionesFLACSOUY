@@ -306,4 +306,42 @@ describe('spreadsheet schema', () => {
     expect(rowValues['Detalle del canal']).toBe('Boletín de marzo');
     expect(rowValues['Otros canales']).toBe('Instagram, Web');
   });
+
+  it('incluye Apoyos de accesibilidad en requiredColumns, lo agrega aditivamente y escribe su valor o vacio', () => {
+    const composed = getCanonicalFormDefinition({
+      id: 'maestria-r3',
+      kind: 'academic_offer',
+      title: 'Maestría R3',
+      offerType: 'maestria',
+      registrationOpen: true,
+      configRevision: 'rev-r3',
+      orientations: [],
+      mentions: [],
+    });
+    expect(composed.ok).toBe(true);
+    if (!composed.ok) return;
+
+    const schema = buildSpreadsheetSchema(composed.value);
+    expect(schema.headers).toContain('Apoyos de accesibilidad');
+    expect(schema.requiredColumns).toContain('Apoyos de accesibilidad');
+
+    const existingHeaders = [
+      ...schema.headers.filter((col) => col !== 'Apoyos de accesibilidad'),
+      'Observaciones administrativas',
+    ];
+    const additive = resolveAdditiveHeaders(existingHeaders, schema.requiredColumns);
+    expect(additive.missingColumnsAdded).toEqual(['Apoyos de accesibilidad']);
+    expect(additive.updatedHeaders).toContain('Observaciones administrativas');
+    expect(additive.updatedHeaders.slice(0, existingHeaders.length)).toEqual(existingHeaders);
+
+    const withText = buildSpreadsheetValues(
+      composed.value,
+      { apoyosAccesibilidad: 'Intérprete de LSU para la entrevista' },
+      'sub_r3_1',
+    );
+    expect(withText['Apoyos de accesibilidad']).toBe('Intérprete de LSU para la entrevista');
+
+    const emptyText = buildSpreadsheetValues(composed.value, {}, 'sub_r3_2');
+    expect(emptyText['Apoyos de accesibilidad']).toBe('');
+  });
 });

@@ -56,6 +56,7 @@ export const CANONICAL_BASE_INPUTS: Array<Omit<InputDefinition, 'position'>> = [
   { key: 'fuente', label: '¿Cuál fue el principal medio por el que conociste esta propuesta?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: 'Cómo conociste la propuesta' },
   { key: 'fuenteDetalle', label: 'Detalle del canal', type: 'text', required: false, stepId: 'declaracion', spreadsheetColumn: 'Detalle del canal' },
   { key: 'fuenteOtros', label: '¿Dónde más viste información? (opcional)', type: 'checkbox_group', required: false, stepId: 'declaracion', spreadsheetColumn: 'Otros canales' },
+  { key: 'apoyosAccesibilidad', label: '¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada? (opcional)', type: 'textarea', required: false, stepId: 'declaracion', spreadsheetColumn: 'Apoyos de accesibilidad' },
   { key: 'aceptaDifusion', label: '¿Autorizás la difusión de imagen por parte de FLACSO Uruguay?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: 'Autoriza difusión' },
   { key: 'aceptaComunicaciones', label: '¿Querés recibir novedades y propuestas académicas de FLACSO Uruguay por correo?', type: 'select', required: true, stepId: 'declaracion', spreadsheetColumn: 'Acepta comunicaciones' },
 ];

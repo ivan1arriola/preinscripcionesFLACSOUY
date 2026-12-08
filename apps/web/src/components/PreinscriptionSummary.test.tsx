@@ -121,4 +121,49 @@ describe('PreinscriptionSummary file previews', () => {
     expect(screen.queryByText('Detalle del canal')).not.toBeInTheDocument();
     expect(screen.queryByText('No debería verse')).not.toBeInTheDocument();
   });
+
+  it('muestra apoyosAccesibilidad en el resumen del postulante si se completó o No informado si quedó vacío (R3)', () => {
+    const result = getCanonicalFormDefinition(target);
+    if (!result.ok) throw new Error(result.error.message);
+
+    const { rerender } = render(
+      <PreinscriptionSummary
+        form={result.value}
+        values={{
+          lenguas: 'Ninguna',
+          fuente: 'Web',
+          apoyosAccesibilidad: 'Material en letra grande',
+        }}
+        files={[]}
+        onEditStep={vi.fn()}
+        onConfirm={vi.fn()}
+        disabled={false}
+      />,
+    );
+
+    expect(
+      screen.getByText('¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada? (opcional)'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Material en letra grande')).toBeInTheDocument();
+
+    rerender(
+      <PreinscriptionSummary
+        form={result.value}
+        values={{
+          lenguas: 'Ninguna',
+          fuente: 'Web',
+          apoyosAccesibilidad: '',
+        }}
+        files={[]}
+        onEditStep={vi.fn()}
+        onConfirm={vi.fn()}
+        disabled={false}
+      />,
+    );
+
+    const accTerm = screen.getByText(
+      '¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada? (opcional)',
+    );
+    expect(accTerm.parentElement).toHaveTextContent('No informado');
+  });
 });
