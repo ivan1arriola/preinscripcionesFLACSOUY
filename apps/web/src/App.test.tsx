@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { DiagnosticTarget, FormDefinition } from '@flacso/contracts';
 import { App } from './App.js';
 import { apiClient } from './api/client.js';
@@ -294,6 +294,280 @@ describe('App legacy registration routes', () => {
 
       expect(await screen.findByText(/conflicto/i)).toBeInTheDocument();
       expect(apiClient.getTarget).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('direct link loading state', () => {
+    const secondTarget: DiagnosticTarget = {
+      ...target,
+      id: 'especializacion-genero-c1',
+      title: 'Especialización en Género — Cohorte I',
+      urls: {
+        legacyRegistration: 'https://preinscripciones.flacso.edu.uy/oferta/especializacion-en-genero/',
+      },
+    };
+
+    const secondForm: FormDefinition = {
+      ...form,
+      targetId: secondTarget.id,
+      title: secondTarget.title,
+    };
+
+    const createDeferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+
+    it('shows loading state without HomePage while resolving a valid direct link', async () => {
+      window.history.replaceState({}, '', '/oferta/maestria-en-genero/');
+      const deferred = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets).mockReturnValue(deferred.promise);
+      vi.mocked(apiClient.getTarget).mockResolvedValue(form);
+
+      render(<App />);
+
+      expect(screen.getByRole('status')).toHaveTextContent(/Cargando preinscripción/i);
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+      expect(apiClient.listTargets).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        deferred.resolve([target]);
+      });
+
+      await waitFor(() => {
+        expect(apiClient.getTarget).toHaveBeenCalledWith(target.id);
+      });
+      expect(await screen.findByRole('heading', { name: target.title })).toBeInTheDocument();
+      expect(apiClient.listTargets).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows loading state then route error alert without HomePage for a non-existent direct link and navigates home on action click', async () => {
+      window.history.replaceState({}, '', '/ruta-inexistente/');
+      const deferred = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets).mockReturnValue(deferred.promise);
+
+      render(<App />);
+
+      expect(screen.getByRole('status')).toHaveTextContent(/Cargando preinscripción/i);
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+      expect(apiClient.listTargets).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        deferred.resolve([target]);
+      });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos una preinscripción para este enlace.');
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+
+      vi.mocked(apiClient.listTargets).mockResolvedValueOnce([target]);
+      fireEvent.click(screen.getByRole('button', { name: 'Ver todas las preinscripciones' }));
+
+      expect(window.location.pathname).toBe('/');
+      expect(await screen.findByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).toBeInTheDocument();
+    });
+
+    it('shows loading state then network error alert without HomePage when direct link resolution rejects and navigates home on action click', async () => {
+      window.history.replaceState({}, '', '/oferta/maestria-en-genero/');
+      const deferred = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets).mockReturnValue(deferred.promise);
+
+      render(<App />);
+
+      expect(screen.getByRole('status')).toHaveTextContent(/Cargando preinscripción/i);
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+
+      await act(async () => {
+        deferred.reject(new Error('Network error'));
+      });
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'No pudimos verificar este enlace. Intente nuevamente más tarde.',
+      );
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+
+      vi.mocked(apiClient.listTargets).mockResolvedValueOnce([target]);
+      fireEvent.click(screen.getByRole('button', { name: 'Ver todas las preinscripciones' }));
+
+      expect(window.location.pathname).toBe('/');
+      expect(await screen.findByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).toBeInTheDocument();
+    });
+
+    it('enters loading state without HomePage flash when re-selecting the same target after returning home', async () => {
+      window.history.replaceState({}, '', '/');
+      vi.mocked(apiClient.listTargets).mockResolvedValue([target]);
+      vi.mocked(apiClient.getTarget).mockResolvedValue(form);
+
+      render(<App />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Completar preinscripción' }));
+      expect(window.location.pathname).toBe('/oferta/maestria-en-genero/');
+      await waitFor(() => {
+        expect(apiClient.getTarget).toHaveBeenCalledWith(target.id);
+      });
+      expect(await screen.findByRole('button', { name: /Volver al listado/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: target.title })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: /FLACSO Uruguay/i }));
+      expect(window.location.pathname).toBe('/');
+      expect(await screen.findByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).toBeInTheDocument();
+
+      const deferred = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets).mockReturnValueOnce(deferred.promise);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Completar preinscripción' }));
+      expect(window.location.pathname).toBe('/oferta/maestria-en-genero/');
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando preinscripción...');
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+
+      await act(async () => {
+        deferred.resolve([target]);
+      });
+
+      await waitFor(() => {
+        expect(apiClient.getTarget).toHaveBeenCalledTimes(2);
+      });
+      expect(await screen.findByRole('button', { name: /Volver al listado/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: target.title })).toBeInTheDocument();
+    });
+
+    it('cancels pending direct link resolution when navigating home via brand logo', async () => {
+      window.history.replaceState({}, '', '/oferta/maestria-en-genero/');
+      const firstDeferred = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets)
+        .mockReturnValueOnce(firstDeferred.promise)
+        .mockResolvedValueOnce([target]);
+      vi.mocked(apiClient.getTarget).mockResolvedValue(form);
+
+      render(<App />);
+
+      expect(screen.getByRole('status')).toHaveTextContent(/Cargando preinscripción/i);
+      expect(apiClient.listTargets).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByRole('button', { name: /FLACSO Uruguay/i }));
+      expect(window.location.pathname).toBe('/');
+      expect(await screen.findByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).toBeInTheDocument();
+      expect(apiClient.listTargets).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        firstDeferred.resolve([target]);
+      });
+
+      expect(apiClient.getTarget).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe('/');
+      expect(screen.getByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Volver al listado/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 2, name: target.title })).not.toBeInTheDocument();
+    });
+
+    it('shows loading state without previous TargetPage or HomePage when navigating from direct link A to direct link B', async () => {
+      window.history.replaceState({}, '', '/oferta/maestria-en-genero/');
+      vi.mocked(apiClient.listTargets).mockResolvedValueOnce([target, secondTarget]);
+      vi.mocked(apiClient.getTarget).mockImplementation(async (id) =>
+        id === secondTarget.id ? secondForm : form,
+      );
+
+      render(<App />);
+
+      expect(await screen.findByRole('heading', { name: target.title })).toBeInTheDocument();
+
+      const deferredB = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets).mockReturnValueOnce(deferredB.promise);
+
+      act(() => {
+        window.history.pushState({}, '', '/oferta/especializacion-en-genero/');
+      });
+
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando preinscripción...');
+      expect(screen.queryByRole('heading', { name: target.title })).not.toBeInTheDocument();
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+
+      await act(async () => {
+        deferredB.resolve([target, secondTarget]);
+      });
+
+      await waitFor(() => {
+        expect(apiClient.getTarget).toHaveBeenCalledWith(secondTarget.id);
+      });
+      expect(await screen.findByRole('heading', { name: secondTarget.title })).toBeInTheDocument();
+    });
+
+    it('stays in loading state without HomePage when returning from pending link B back to link A', async () => {
+      window.history.replaceState({}, '', '/oferta/maestria-en-genero/');
+      vi.mocked(apiClient.listTargets).mockResolvedValueOnce([target, secondTarget]);
+      vi.mocked(apiClient.getTarget).mockImplementation(async (id) =>
+        id === secondTarget.id ? secondForm : form,
+      );
+
+      render(<App />);
+
+      expect(await screen.findByRole('heading', { name: target.title })).toBeInTheDocument();
+
+      const deferredB = createDeferred<DiagnosticTarget[]>();
+      const deferredA2 = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets)
+        .mockReturnValueOnce(deferredB.promise)
+        .mockReturnValue(deferredA2.promise);
+
+      act(() => {
+        window.history.pushState({}, '', '/oferta/especializacion-en-genero/');
+      });
+
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando preinscripción...');
+      expect(apiClient.listTargets).toHaveBeenCalledTimes(2);
+
+      act(() => {
+        window.history.replaceState({}, '', '/oferta/maestria-en-genero/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando preinscripción...');
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).not.toBeInTheDocument();
+      expect(apiClient.listTargets).toHaveBeenCalledTimes(3);
+
+      await act(async () => {
+        deferredB.resolve([target, secondTarget]);
+      });
+
+      expect(apiClient.getTarget).not.toHaveBeenCalledWith(secondTarget.id);
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando preinscripción...');
+      expect(screen.queryByText('Estamos preparando la oferta')).not.toBeInTheDocument();
+
+      await act(async () => {
+        deferredA2.resolve([target, secondTarget]);
+      });
+
+      expect(await screen.findByRole('heading', { name: target.title })).toBeInTheDocument();
+      expect(apiClient.getTarget).not.toHaveBeenCalledWith(secondTarget.id);
+    });
+
+    it('shows HomePage loading state rather than direct link loading state when visiting /', async () => {
+      window.history.replaceState({}, '', '/');
+      const deferred = createDeferred<DiagnosticTarget[]>();
+      vi.mocked(apiClient.listTargets).mockReturnValueOnce(deferred.promise);
+
+      render(<App />);
+
+      expect(screen.getByRole('status')).toHaveTextContent('Estamos preparando la oferta');
+      expect(screen.queryByText('Cargando preinscripción...')).not.toBeInTheDocument();
+
+      await act(async () => {
+        deferred.resolve([target]);
+      });
+
+      expect(await screen.findByRole('heading', { name: 'Elegí tu próxima propuesta de formación' })).toBeInTheDocument();
     });
   });
 });
