@@ -27,7 +27,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
 | **E11** Rendimiento (quick wins) | En curso (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). En E4 Incremento 1 (`wouter` + `React.lazy` admin), `index-*.js` baja de `770.53 kB` (`200.79 kB` gzip) a `674.09 kB` (`181.89 kB` gzip). |
-| **Requisitos de ingreso** *(plan externo)* | **R1 implementada**; **R2 implementada** (pendiente revisión/QA/E2E); **R3 implementada** (pendiente revisión/QA/E2E); restan R4 a R6 | `feat/req-3-accesibilidad` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento, 5 siguientes pasos y aviso de lenguas. R2: `canonical-v3`, `lenguas`, `fuente`, `fuenteDetalle`, `fuenteOtros` y columnas aditivas. R3: `apoyosAccesibilidad` (`textarea` opcional en `declaracion`), columna aditiva `'Apoyos de accesibilidad'` en planillas, y exclusión total de correos (snapshot y plantillas) y exportaciones (nota operativa: queda solo en Google Sheets y BD). Pendiente externo: confirmación de coordinación sobre presentación diferida de copia legalizada. |
+| **Requisitos de ingreso** *(plan externo)* | **R1 implementada**; **R2 implementada**; **R3 implementada**; **R4 implementada** (pendiente revisión/QA/E2E) | `feat/req-4-reporte-campanas-y-docs` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento, 5 siguientes pasos y aviso de lenguas. R2: `canonical-v3`, `lenguas`, `fuente`, `fuenteDetalle`, `fuenteOtros` y columnas aditivas. R3: `apoyosAccesibilidad` excluido de correos y exportaciones (queda en BD y Google Sheets). R4: columnas `canal`, `canal_detalle`, `otros_canales` en `GET /campaign-tracking.csv`, `AdminProfilesPage.tsx` (`canonical-v3`), `docs/ARQUITECTURA.md` y bitácora. **Despliegue:** desplegar `canonical-v3` en horario de poco uso (`STALE_REVISION`) y **no** usar `spreadsheets/provision`. **Pendientes externos:** coordinación (confirmar copia legalizada diferida y uso en planilla de accesibilidad) y comunicaciones (UTM en todos los enlaces). |
 
 ---
 
@@ -43,6 +43,35 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 19:10 -03:00: Requisitos de ingreso / R4 (Reporte cruzado de campañas y documentación)
+- **Quién y alcance.** Antigravity (`scoped-implementer`, perfil `inherit` heredado de la sesión principal de Antigravity; identificador exacto de modelo no expuesto al subagente) en rama `feat/req-4-reporte-campanas-y-docs`. Alcance estricto sobre la sección 5 ("Reporte cruzado") y la sección 6 del plan externo, sin tocar `docs/plans/plan-maestro.md`.
+- **Fase RED (`r4-red.txt`).** Se agregaron y actualizaron pruebas antes de editar la implementación:
+  - API (`pnpm --filter api test` con los archivos de R4): **2** archivos fallando (`postgres-submission-repository.test.ts` y `admin-settings-routes.test.ts`), **2 failed | 827 passed | 74 skipped (903)** en **107** archivos (**93 passed | 12 skipped**).
+  - Web (`AdminProfilesPage.test.tsx`): **1** archivo fallando, **1 failed | 5 passed (6)**.
+- **Decisiones consolidadas del plan y cambios implementados.**
+  - **Criterios funcionales heredados de R1–R3 documentados:** copia legalizada resuelta solo como texto de ayuda (`MAESTRIA_TITLE_HELP`) sin campo adicional y sin aclaración extra para ausencia de título; `lenguas` obligatorio en todos los formularios incluidos seminarios sin excluir respuestas; siguientes pasos de admisión solo en maestrías; `apoyosAccesibilidad` opcional en todos los formularios, persistido únicamente en BD y Google Sheets y excluido de correos y exportaciones; esquema activo en `canonical-v3`.
+  - **Reporte cruzado sin migración (`GET /api/admin/settings/campaign-tracking.csv`):** se extendió `CampaignTrackingRow` en `apps/api/src/domain/campaign-tracking.ts` con `canal?: string | null`, `canalDetalle?: string | null` y `otrosCanales?: string | null`. En `PostgresSubmissionRepository.listCampaignTracking` (`apps/api/src/infrastructure/database/postgres-submission-repository.ts`) se incorporaron tres `LEFT JOIN` directos desde `campaign_tracking as ct` sobre `submission_values` (`sv_canal` para `'fuente'`, `sv_detalle` para `'fuenteDetalle'` y `sv_otros` para `'fuenteOtros'`), manteniendo `CAMPAIGN_TRACKING_MAX_ROWS = 100_000`, ordenamiento/filtros calificados sobre `ct.created_at`, inclusión de filas sin UTM y columnas `null` para registros previos a R2, sin unir ni devolver nunca `apoyosAccesibilidad`. Se actualizó `InMemorySubmissionRepository.listCampaignTracking` (`apps/api/src/infrastructure/database/in-memory-submission-repository.ts`) con paridad exacta y `admin-settings-routes.ts` sumó `canal`, `canal_detalle` y `otros_canales` al CSV.
+  - **UI fija y documentación técnica:** se actualizó `apps/web/src/pages/AdminProfilesPage.tsx` de `canonical-v2` a `canonical-v3` reflejando lenguas extranjeras, canales de difusión, apoyos de accesibilidad, textos de ayuda por documento, copia legalizada en maestrías y exclusión de accesibilidad en correos/exportaciones (sin rayas largas `—`). Se actualizó `docs/ARQUITECTURA.md` (secciones `9.5`, `9.6` y nueva `9.7`).
+- **Advertencias operativas de despliegue.**
+  - Al actualizar `CANONICAL_SCHEMA_VERSION` a `'canonical-v3'`, las pestañas del formulario público que hayan quedado abiertas con `'canonical-v2'` recibirán `STALE_REVISION` al enviar y perderán lo cargado al recargar: **desplegar en horario de poco uso**.
+  - **No ejecutar la resincronización de planillas (`spreadsheets/provision`)**, porque elimina columnas agregadas manualmente.
+- **Pendientes externos.**
+  - **Coordinación académica:** confirmar que la copia legalizada del título de maestría puede presentarse con posterioridad a la preinscripción y contemplar que los pedidos de `apoyosAccesibilidad` se consultan únicamente en la planilla de Google Sheets (y en BD), no en correos ni exportaciones.
+  - **Equipo de comunicaciones:** incluir parámetros UTM en todos los enlaces que difundan (correos, WhatsApp, YouTube, historias, eventos con QR); de lo contrario el reporte cruzado solo dispone del canal declarado por la persona postulante.
+- **Archivos tocados (10 en total: todos modificados).**
+  - API: `apps/api/src/domain/campaign-tracking.ts`, `apps/api/src/infrastructure/database/postgres-submission-repository.ts`, `apps/api/src/infrastructure/database/in-memory-submission-repository.ts`, `apps/api/src/presentation/http/admin-settings-routes.ts`.
+  - Web: `apps/web/src/pages/AdminProfilesPage.tsx`.
+  - Pruebas: `apps/api/src/presentation/http/admin-settings-routes.test.ts`, `apps/api/src/infrastructure/database/postgres-submission-repository.test.ts`, `apps/web/src/pages/AdminProfilesPage.test.tsx`.
+  - Documentación: `docs/ARQUITECTURA.md`, `docs/plans/bitacora.md`.
+- **Verificaciones tras la última edición de código (`r4-green.txt`).**
+  - `pnpm --filter @flacso/contracts build`: **EXIT_CODE 0**.
+  - `pnpm typecheck`: **EXIT_CODE 0**.
+  - `pnpm --filter web test`: **39/39** archivos, **252/252** tests en verde.
+  - `pnpm --filter api test`: **95** archivos en verde y **12** archivos omitidos (`107` en total), **829** tests en verde y **74** omitidos (`903` en total; los omitidos corresponden a pruebas de integración PostgreSQL que requieren `PREINSCRIPTIONS_TEST_DATABASE_URL`, mientras que la nueva prueba unitaria de `PostgresSubmissionRepository.listCampaignTracking` corrió y pasó).
+  - `node scripts/ci/check-hygiene.mjs --all`: **OK** (`462` archivos revisados; se re-verificará tras editar esta bitácora).
+- **No verificado.**
+  - Pruebas de integración contra PostgreSQL real en `postgres-submission-repository.test.ts` (omitidas sin `PREINSCRIPTIONS_TEST_DATABASE_URL`), `pnpm build` y `pnpm e2e` en navegador real.
 
 ### 2026-12-08 18:50 -03:00: Requisitos de ingreso / R3 (Accesibilidad)
 - **Quién y alcance.** Antigravity (`scoped-implementer`, perfil `inherit` heredado de la sesión principal de Antigravity) en rama `feat/req-3-accesibilidad`. Alcance estricto sobre la sección 3 (Accesibilidad) del plan externo, sin tocar `AdminProfilesPage.tsx`, `docs/ARQUITECTURA.md` ni `docs/plans/plan-maestro.md`.

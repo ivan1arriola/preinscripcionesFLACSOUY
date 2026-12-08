@@ -203,28 +203,29 @@ export const AdminProfilesPage: React.FC<AdminProfilesPageProps> = ({
         <div className="space-y-6">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-6 shadow-sm">
             <h2 className="text-lg font-bold text-blue-900 mb-2">
-              Formularios Canónicos Activos (canonical-v2)
+              Formularios Canónicos Activos (canonical-v3)
             </h2>
             <p className="text-sm text-blue-800 mb-4 leading-relaxed">
               La plataforma utiliza una definición canónica unificada y declarativa en código TypeScript. Los perfiles dinámicos y editables han sido reemplazados para garantizar estabilidad, consistencia y trazabilidad. Los cambios de formulario se realizan mediante revisiones de código y despliegues controlados.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-blue-900 mt-4 pt-4 border-t border-blue-200">
               <div>
-                <h3 className="font-semibold mb-1">Estructura unificada (5 pasos)</h3>
+                <h3 className="font-semibold mb-1">Estructura unificada (5 pasos; 6 si incluye mención)</h3>
                 <ol className="list-decimal list-inside space-y-1 text-blue-800">
                   <li>Datos personales y demográficos</li>
                   <li>Residencia y contacto (incluye ciudad de residencia)</li>
-                  <li>Trayectoria académica</li>
+                  <li>Trayectoria académica (incluye lenguas extranjeras)</li>
                   <li>Documentación requerida</li>
-                  <li>Convenios y declaraciones</li>
+                  <li>Convenios, canales de difusión, apoyos de accesibilidad y declaraciones</li>
                 </ol>
               </div>
               <div>
                 <h3 className="font-semibold mb-1">Documentación</h3>
                 <ul className="list-disc list-inside space-y-1 text-blue-800">
-                  <li>Base obligatoria: Cédula/documento, CV, Título y Carta de motivación.</li>
-                  <li>Maestrías: solicitan dos cartas de recomendación adicionales (obligatorias).</li>
+                  <li>Base obligatoria: Cédula/documento, CV, Título y Carta de motivación (con textos de ayuda por documento).</li>
+                  <li>Maestrías: solicitan dos cartas de recomendación adicionales (obligatorias), copia legalizada del título (o entrega posterior) y muestran los pasos del proceso de admisión.</li>
                   <li>Las menciones y los convenios se obtienen automáticamente desde WordPress.</li>
+                  <li>Los apoyos de accesibilidad se registran solo en la planilla y en la base de datos (excluidos de correos y exportaciones).</li>
                 </ul>
               </div>
             </div>
