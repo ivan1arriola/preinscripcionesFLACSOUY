@@ -22,7 +22,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E4** Panel: navegación y base de UI | En pausa tras el incremento 1 (PR #45); sigue después de E7a | `main` (`3c9205f`) | Antigravity con equipo de agentes; Iván Arriola (decisiones) | Antes de construir secciones, Iván aprueba wireframe, diseño visual y prototipo. Sin TanStack Query. |
 | **E5** Administradores por UI | Cerrada funcionalmente (PRs #41–#44); resta E5.4 | `main` | Antigravity | E5.4 ya no espera ventana de rollback (nadie lee `admin_users`). |
 | **E6** Configuración en UI | Pendiente | — | Por asignar | Meta, GA4 y retención; carga manual; WordPress queda en el entorno. |
-| **E7** Portal y wizard | **E7a.1 cerrada y desplegada** (`eb42669c`, PR #47); **E7a.2 implementada** (pendiente revisión/QA/E2E); restan E7a.3–5 y E7b | `fix/e7a-2-server-errors-summary-clear` | Antigravity (`scoped-implementer`) | E7a.1 desplegada en `servidor-flacso` (`eb42669c`, CI `48099822453` 6/6, `QA` `1290faa2` aprobado, `PREVIOUS_SHA=3c9205fc`). E7a.2: `FormErrorSummary` visible en errores del servidor y limpieza por campo al editar/subir/diferir (`PreinscriptionWizard.tsx`). Restan E7a.3–5 y E7b. |
+| **E7** Portal y wizard | **E7a.1 cerrada y desplegada** (`eb42669c`, PR #47); **E7a.2 cerrada y desplegada** (`409ffe84`, PR #48); **E7a.3 implementada** (pendiente revisión/QA/E2E); restan E7a.4–5 y E7b | `fix/e7a-3-direct-link-loading-state` | Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) | E7a.1 desplegada (`eb42669c`, PR #47). E7a.2 desplegada (`409ffe84`, PR #48). Desbloqueo de CI E2E en PR #49 (`14da3ae`, omitir `--with-deps` redundante al instalar Chromium). E7a.3: estado de carga dedicado durante la resolución de enlaces directos en `App.tsx` sin montar `HomePage` (incluyendo reseteo de `resolvedPath` al iniciar resolución de enlace directo para cubrir `A -> B (pendiente) -> A`). Restan E7a.4–5 y E7b. |
 | **E8** Analítica mínima | Eliminada (2026-12-03) | — | — | Quedan el CSV y la API de exportación. |
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
@@ -42,6 +42,24 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 14:44 -03:00 — E7a / Punto 3: Evitar mostrar la portada mientras se resuelve un enlace directo
+- **Quién y alcance.** Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) en rama `fix/e7a-3-direct-link-loading-state` sobre `409ffe8` (PR #48). Alcance acotado a `apps/web/src/App.tsx`, `apps/web/src/App.test.tsx`, `docs/plans/plan-maestro.md` y `docs/plans/bitacora.md` (sin modificar estilos CSS ni otros archivos de la app).
+- **Cierre previo y desbloqueo de CI.** Se registra el despliegue de E7a.2 (`409ffe84`, PR #48) y el desbloqueo de CI E2E en PR #49 (`14da3ae`).
+- **Fase RED (reproducción previa al fix).** Se agregaron **5** pruebas iniciales en `apps/web/src/App.test.tsx` (`describe('direct link loading state', ...)`), que fallaron **5/5** (`Tests 5 failed | 12 passed (17)`) antes de editar `App.tsx` al montar `HomePage` (`"Estamos preparando la oferta..."`) en lugar de `"Cargando preinscripción..."`. Tras revisión (`reviewer`), se agregaron 3 casos adicionales (incluyendo `enlace A -> enlace B (pendiente) -> enlace A`), reproduciendo en RED (`1 failed | 19 passed (20)`) que sin `setResolvedPath(null)` al iniciar la rama directa se volvía a montar `HomePage` al regresar a `A` mientras `B` seguía pendiente.
+- **Qué se hizo (GREEN).**
+  - `apps/web/src/App.tsx`:
+    - Helper `isDirectRoutePath(path)` (`!isAdminPath(path) && path !== HOME_PATH`).
+    - Estado `resolvedPath` (`string | null`) y bandera derivada `isResolvingRoute = isDirectRoutePath(path) && resolvedPath !== path`.
+    - En `useEffect([path])`: reseteo `setResolvedPath(null)` en `/admin`, en `HOME_PATH` y al iniciar la rama de enlace directo (junto con `setSelectedTargetId(null)`, `setClosedNotice(null)` y `setRouteError(null)`), y actualización de `setResolvedPath(path)` en el mismo lote de estado que `selectedTargetId` / `closedNotice` / `routeError` tanto en `.then(...)` como en `.catch(...)` (protegido por `if (!active) return;` / `if (active)`).
+    - En `handleGoHome`: reseteo `setResolvedPath(null)`.
+    - En `<main>`: nueva rama `isResolvingRoute` inmediatamente después de `isAdminPath(path)` y antes de `selectedTargetId`, reutilizando `.loading-screen`, `.loading-card` y `.loading-spinner` (`role="status"`, `aria-live="polite"`, texto `"Cargando preinscripción..."`).
+  - `apps/web/src/App.test.tsx`: **8** tests en `describe('direct link loading state', ...)` cubriendo enlace directo válido pendiente, enlace inexistente `/ruta-inexistente/` + retorno a `/`, error de red + retorno a `/`, re-selección del mismo enlace tras volver a `/`, cancelación al volver a `/` durante resolución pendiente, transición `enlace A -> enlace B`, retorno `enlace A -> enlace B (pendiente) -> enlace A` (`popstate`), y verificación de estado pendiente propio de `HomePage` en `/`.
+- **Verificaciones tras la última edición.**
+  - `pnpm --filter web test -- src/App.test.tsx`: **1/1** archivo, **20/20** tests en verde (sin warnings de `act(...)`).
+  - `pnpm --filter web typecheck`: **0** errores (`tsc --noEmit`).
+  - `pnpm --filter web test`: **39/39** archivos, **220/220** tests en verde.
+- **Pendiente / no verificado.** Revisión (`reviewer`), `QA` (`qa-verifier`), chequeo de higiene/build y ejecución de `pnpm e2e` en navegador real antes de abrir el PR.
 
 ### 2026-12-08 13:12 -03:00 — E7a / Punto 2: Mostrar `FormErrorSummary` en errores del servidor y borrar cada error al corregirlo
 - **Quién y alcance.** Antigravity (`scoped-implementer`) en rama `fix/e7a-2-server-errors-summary-clear` sobre `eb42669` (PR #47). Alcance acotado a `apps/web/src/components/PreinscriptionWizard.tsx`, `apps/web/src/components/PreinscriptionWizard.test.tsx`, `docs/plans/bitacora.md` y `docs/plans/plan-maestro.md` (sin modificar `apps/api/` ni agregar dependencias).

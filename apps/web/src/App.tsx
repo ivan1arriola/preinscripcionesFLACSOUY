@@ -25,12 +25,17 @@ const ADMIN_CALLBACK_PATH = '/accounts/google/login/callback/';
 const isAdminPath = (path: string): boolean =>
   path.startsWith('/admin') || path === ADMIN_CALLBACK_PATH;
 
+const isDirectRoutePath = (path: string): boolean =>
+  !isAdminPath(path) && path !== HOME_PATH;
+
 export function App() {
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [closedNotice, setClosedNotice] = useState<{ isConflict: boolean; title?: string } | null>(null);
   const [location, setLocation] = useLocation();
   const path = normalizePath(location);
   const [routeError, setRouteError] = useState<string | null>(null);
+  const [resolvedPath, setResolvedPath] = useState<string | null>(null);
+  const isResolvingRoute = isDirectRoutePath(path) && resolvedPath !== path;
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [isAdminChecking, setIsAdminChecking] = useState(() => isAdminPath(path) && path !== ADMIN_CALLBACK_PATH);
 
@@ -71,6 +76,7 @@ export function App() {
       setSelectedTargetId(null);
       setClosedNotice(null);
       setRouteError(null);
+      setResolvedPath(null);
       return;
     }
 
@@ -78,6 +84,7 @@ export function App() {
       setSelectedTargetId(null);
       setClosedNotice(null);
       setRouteError(null);
+      setResolvedPath(null);
       return;
     }
 
@@ -85,6 +92,7 @@ export function App() {
     setSelectedTargetId(null);
     setClosedNotice(null);
     setRouteError(null);
+    setResolvedPath(null);
 
     apiClient.listTargets()
       .then((targets) => {
@@ -99,10 +107,12 @@ export function App() {
         } else {
           setRouteError('No encontramos una preinscripción para este enlace.');
         }
+        setResolvedPath(path);
       })
       .catch(() => {
         if (active) {
           setRouteError('No pudimos verificar este enlace. Intente nuevamente más tarde.');
+          setResolvedPath(path);
         }
       });
 
@@ -116,6 +126,7 @@ export function App() {
     setSelectedTargetId(null);
     setClosedNotice(null);
     setRouteError(null);
+    setResolvedPath(null);
   };
 
   const handleSelectTarget = (target: DiagnosticTarget) => {
@@ -198,6 +209,13 @@ export function App() {
               />
             )}
           </Suspense>
+        ) : isResolvingRoute ? (
+          <div className="loading-screen" role="status" aria-live="polite">
+            <div className="loading-card">
+              <div className="loading-spinner" aria-hidden="true" />
+              <p>Cargando preinscripción...</p>
+            </div>
+          </div>
         ) : selectedTargetId ? (
           <TargetPage targetId={selectedTargetId} onBack={handleGoHome} />
         ) : closedNotice ? (
