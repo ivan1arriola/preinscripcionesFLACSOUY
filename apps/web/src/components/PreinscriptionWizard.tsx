@@ -13,6 +13,7 @@ import { withoutExpiredFiles } from '../api/file-errors.js';
 import { useUploadKeepAlive } from './useUploadKeepAlive.js';
 
 const NO_EXPIRED_FIELDS: string[] = [];
+const NO_SERVER_ERRORS: Record<string, string[]> = {};
 
 interface PreinscriptionWizardProps {
   form: FormDefinition;
@@ -30,7 +31,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   form,
   onSubmit,
   isSubmitting = false,
-  serverErrors = {},
+  serverErrors = NO_SERVER_ERRORS,
   expiredFields = NO_EXPIRED_FIELDS,
   onKeepAlive = () => apiClient.keepAlive(),
   onUpload = (fieldKey, file, onProgress) => apiClient.upload(form.targetId, fieldKey, file, onProgress),
@@ -45,6 +46,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   // El recuadro con la lista de errores aparece solo al intentar avanzar; al salir de un campo
   // se avisa junto al campo, sin mover el resto del formulario.
   const [summaryVisible, setSummaryVisible] = useState(false);
+  const [dismissedServerErrors, setDismissedServerErrors] = useState<Set<string>>(() => new Set());
   const [activeUploads, setActiveUploads] = useState(0);
   const activeUploadsRef = React.useRef(0);
 
@@ -87,20 +89,35 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   // Si el servidor rechaza campos al confirmar desde la pantalla de resumen, esa pantalla no los muestra:
   // se vuelve al primer paso con error para que la persona vea qué corregir.
   React.useEffect(() => {
-    const fieldKeys = Object.keys(serverErrors).filter((key) => key !== '_form');
-    if (!isReviewing || fieldKeys.length === 0) return;
+    setDismissedServerErrors((prev) => (prev.size === 0 ? prev : new Set()));
+    const fieldKeys = Object.keys(serverErrors).filter((key) => key !== '_form' && (serverErrors[key]?.length ?? 0) > 0);
+    if (fieldKeys.length === 0) return;
 
-    const stepIdOf = (key: string) =>
-      form.inputs.find((input) => input.key === key)?.stepId
-      ?? (form.documents ?? []).find((document) => document.key === key)?.stepId;
-    const stepIndexes = fieldKeys
-      .map((key) => steps.findIndex((step) => step.id === stepIdOf(key)))
-      .filter((index) => index >= 0);
+    setSummaryVisible(true);
+    if (isReviewing) {
+      const stepIdOf = (key: string) =>
+        form.inputs.find((input) => input.key === key)?.stepId
+        ?? (form.documents ?? []).find((document) => document.key === key)?.stepId;
+      const stepIndexes = fieldKeys
+        .map((key) => steps.findIndex((step) => step.id === stepIdOf(key)))
+        .filter((index) => index >= 0);
 
-    setIsReviewing(false);
-    setCurrentStepIndex(stepIndexes.length > 0 ? Math.min(...stepIndexes) : 0);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+      setIsReviewing(false);
+      setCurrentStepIndex(stepIndexes.length > 0 ? Math.min(...stepIndexes) : 0);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, [serverErrors]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clearServerError = (...keys: string[]) => {
+    const relevant = keys.filter((key) => Boolean(serverErrors[key]?.length));
+    if (relevant.length === 0) return;
+    setDismissedServerErrors((prev) => {
+      if (relevant.every((key) => prev.has(key))) return prev;
+      const next = new Set(prev);
+      for (const key of relevant) next.add(key);
+      return next;
+    });
+  };
 
   const handleInputChange = (key: string, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -109,6 +126,15 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
       delete next[key];
       return next;
     });
+    clearServerError(key);
+    if (key === 'sinTituloActual' && (value === 'Si' || value === 'true')) {
+      clearServerError('titulo', 'tituloDenominacion');
+    }
+    for (const doc of form.documents ?? []) {
+      if (doc.alternative?.kind === 'defer' && doc.alternative.valueKey === key && value === 'Si') {
+        clearServerError(doc.key);
+      }
+    }
   };
 
   const handleFileToken = (token: SubmissionFileToken) => {
@@ -118,6 +144,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
       delete next[token.fieldKey];
       return next;
     });
+    clearServerError(token.fieldKey);
   };
 
   const handleRemoveToken = (token: SubmissionFileToken) => {
@@ -341,10 +368,17 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     await onSubmit(values, files);
   };
 
+  const activeServerErrors: Record<string, string[]> = {};
+  for (const [key, msgs] of Object.entries(serverErrors)) {
+    if (!dismissedServerErrors.has(key) && msgs.length > 0) {
+      activeServerErrors[key] = msgs;
+    }
+  }
+
   // Combine errors
   const errors: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(clientErrors)) errors[k] = v;
-  for (const [k, v] of Object.entries(serverErrors)) errors[k] = v.join(', ');
+  for (const [k, v] of Object.entries(activeServerErrors)) errors[k] = v.join(', ');
 
   // Inputs and documents for current step
   const currentStepInputs = form.inputs.filter((i) => {
@@ -370,6 +404,15 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     if (d.stepId) return d.stepId === currentStep.id;
     return currentStep.id === 'documentos';
   });
+
+  const currentStepOrderedKeys = [
+    ...new Set([
+      ...currentStepInputs.map((input) => input.key),
+      ...currentStepDocs.map((document) => document.key),
+      ...(currentStepDocs.some((doc) => doc.key === 'titulo') ? ['tituloDenominacion'] : []),
+    ]),
+  ];
+  const currentStepHasServerErrors = currentStepOrderedKeys.some((key) => Boolean(activeServerErrors[key]));
 
   const isFinalStep = currentStepIndex === steps.length - 1;
   const uploadNotice = hasActiveUploads ? (
@@ -423,21 +466,17 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
             disabled={isSubmitting || !form.registrationOpen || hasActiveUploads}
           />
           {uploadNotice}
-          {serverErrors._form && (
+          {activeServerErrors._form && (
             <div className="form-alert" style={{ marginTop: '1rem', marginBottom: 0 }} role="alert">
-              {serverErrors._form.join(', ')}
+              {activeServerErrors._form.join(', ')}
             </div>
           )}
         </div>
       ) : (
         <form onSubmit={isFinalStep ? handleReview : (e) => { e.preventDefault(); handleNext(); }}>
           <FormErrorSummary
-            errors={summaryVisible ? errors : {}}
-            orderedKeys={[...new Set([
-              ...currentStepInputs.map((input) => input.key),
-              ...currentStepDocs.map((document) => document.key),
-              'tituloDenominacion',
-            ])]}
+            errors={summaryVisible || currentStepHasServerErrors ? errors : {}}
+            orderedKeys={currentStepOrderedKeys}
             onSelectField={(key) => {
               const element = document.getElementById(`input-${key}`) ?? document.getElementById(`file-${key}`);
               element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -466,9 +505,9 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
             />
           </div>
 
-          {serverErrors._form && (
+          {activeServerErrors._form && (
             <div className="form-alert" style={{ marginTop: '1rem' }} role="alert">
-              {serverErrors._form.join(', ')}
+              {activeServerErrors._form.join(', ')}
             </div>
           )}
 
