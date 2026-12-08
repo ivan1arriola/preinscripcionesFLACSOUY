@@ -27,6 +27,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
 | **E11** Rendimiento (quick wins) | En curso (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). En E4 Incremento 1 (`wouter` + `React.lazy` admin), `index-*.js` baja de `770.53 kB` (`200.79 kB` gzip) a `674.09 kB` (`181.89 kB` gzip). |
+| **Requisitos de ingreso** *(plan externo)* | **R1 implementada** (pendiente revisión/QA); restan R2–R6 | `feat/req-1-ayudas-y-siguientes-pasos` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento (legalización de título solo en maestría), 5 siguientes pasos y aviso de lenguas en portada, éxito (`TargetPage.tsx`) y correo de confirmación. Pendiente externo: confirmación de coordinación sobre presentación diferida de la copia legalizada. |
 
 ---
 
@@ -42,6 +43,38 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 17:46 -03:00: Requisitos de ingreso / R1 (Ayudas por documento y siguientes pasos de maestría)
+- **Quién y alcance.** Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) en rama `feat/req-1-ayudas-y-siguientes-pasos` sobre `38c65f8` (PR #52). Un implementador previo dejó avanzados los cambios iniciales de R1 (con falla controlada en `r1-red.txt`: 4 archivos / 5 tests fallando en `apps/web`); en esta sesión se auditaron todos los archivos contra las secciones 1 y 4 del plan externo, se corrigieron defectos detectados, se ampliaron las pruebas y se completó la verificación GREEN y esta bitácora (sin tocar `docs/plans/plan-maestro.md`).
+- **Decisiones tomadas.**
+  - **Fuente única compartida en `@flacso/contracts`:** se creó `packages/contracts/src/admission-copy.ts` con `MAESTRIA_NEXT_STEPS` (los 5 pasos exactos de admisión de maestría), exportado desde `packages/contracts/src/index.ts` y reexportado en `apps/web/src/content/form-copy.ts` junto con `LANGUAGE_NOTICE` (`"Se requiere comprender textos en inglés u otra lengua extranjera."`). Esto evita duplicar los pasos entre la web (portada y éxito) y la API (correo de confirmación).
+  - **Sin cambio de versión de esquema ni migración en R1:** `CANONICAL_SCHEMA_VERSION` se mantiene en `'canonical-v2'` hasta R2 y ningún `label` de documento fue alterado. `offerType` se agregó como campo opcional en `SubmissionNotificationSnapshot` (`apps/api/src/application/notification-snapshot.ts`) y se propaga desde `input.form.offerType` en `create-preinscription-notifications.ts`; los snapshots anteriores sin `offerType` se tratan como no maestría.
+  - **Override sin mutación:** `MAESTRIA_TITLE_HELP` se aplica únicamente al componer `getCanonicalFormDefinition` cuando `offerType === 'maestria'`, sin mutar `CANONICAL_CORE_DOCUMENTS` (diploma, diplomado, especialización y seminario no muestran `helpText` en `titulo`).
+- **Archivos tocados (24 en total: 23 modificados + 1 nuevo).**
+  - `packages/contracts/src/catalog.ts`: `helpText?: string` en `DocumentDefinition`.
+  - `packages/contracts/src/admission-copy.ts` *(nuevo)* y `packages/contracts/src/index.ts`: constante `MAESTRIA_NEXT_STEPS` y su exportación.
+  - `packages/contracts/src/canonical-forms.ts`: textos `helpText` de `identidad`, `cv`, `cartaMotivacion`, `cartaRecomendacion1`, `cartaRecomendacion2` y `MAESTRIA_TITLE_HELP` condicional para `maestria`.
+  - `apps/api/src/application/notification-snapshot.ts`: `offerType?: string` en `SubmissionNotificationSnapshot` y `BuildSnapshotParams` con respaldo `formDefinition?.offerType || target.offer?.type || target.offerType || undefined`.
+  - `apps/api/src/application/create-preinscription-notifications.ts`: propagación de `offerType: input.form.offerType`.
+  - `apps/api/src/infrastructure/email/notification-templates.ts`: helpers `isMaestria`, `nextStepsText` y `nextStepsHtml` (usando `escapeHtml` y `MAESTRIA_NEXT_STEPS` para maestría; corrección de interpolación `${nextStepsHtml(snapshot)}` en plantilla HTML).
+  - `apps/web/src/content/form-copy.ts`: reexportación de `MAESTRIA_NEXT_STEPS` y definición de `LANGUAGE_NOTICE`.
+  - `apps/web/src/components/DocumentUploadCard.tsx`: render de `document.helpText` (`.field-hint`) vinculado con `aria-describedby` y `useId()`.
+  - `apps/web/src/components/TitleDocumentFields.tsx`: render de `document.helpText` (`.field-hint`) vinculado con `aria-describedby` en `#toggle-sin-titulo` y `#titulo-denominacion`.
+  - `apps/web/src/components/PreinscriptionStartCard.tsx`: render de `helpText` en la lista de documentos con `aria-describedby` usando `${idBase}-help-${index}` (corregido desde `-help-${index}`), más bloque condicional `nextSteps` y `languageNotice`.
+  - `apps/web/src/components/PreinscriptionWizard.tsx`: pase de `helpText` en `documentSummary`, y `nextSteps` / `languageNotice` solo cuando `form.offerType === 'maestria'`.
+  - `apps/web/src/pages/TargetPage.tsx`: lista `.success-next` con los 5 pasos de `MAESTRIA_NEXT_STEPS` solo para `form?.offerType === 'maestria'`, manteniendo la línea genérica para el resto.
+  - `apps/web/src/form.css`: estilos `.start-card__doc-text` (con `flex: 1 1 0%; min-width: 0; overflow-wrap: break-word` para evitar desborde móvil), alineación superior en `.start-card__doc`, y `.start-card__steps` sin `display: grid` para conservar la numeración `<ol>` con separación `.start-card__steps li + li`.
+  - Pruebas actualizadas: `apps/api/src/domain/canonical-forms.test.ts` (14 tests), `apps/api/src/application/notification-snapshot.test.ts` (5 tests), `apps/api/src/application/create-preinscription-notifications.test.ts` (6 tests), `apps/api/src/infrastructure/email/notification-templates.test.ts` (20 tests), `apps/web/src/components/DocumentUploadCard.test.tsx` (8 tests), `apps/web/src/components/TitleDocumentFields.test.tsx` (6 tests), `apps/web/src/components/PreinscriptionStartCard.test.tsx` (4 tests), `apps/web/src/components/PreinscriptionWizard.test.tsx` (28 tests) y `apps/web/src/pages/TargetPage.test.tsx` (5 tests).
+  - `docs/plans/bitacora.md`: actualización de estado y esta entrada.
+- **Verificaciones tras la última edición de código (`r1-green.txt`).**
+  - `pnpm --filter @flacso/contracts build`: **EXIT_CODE 0**.
+  - `pnpm typecheck`: **EXIT_CODE 0**.
+  - `pnpm --filter web test`: **39/39** archivos, **240/240** tests en verde (`56.94s`).
+  - `pnpm --filter api test`: **94** archivos en verde y **13** archivos omitidos (`107` en total), **793** tests en verde y **74** omitidos (`867` en total, `67.63s`; los omitidos son pruebas de integración PostgreSQL que requieren `TEST_DATABASE_URL`).
+  - `git diff --check`: sin errores de formato ni espacios finales.
+- **Pendientes y no verificados.**
+  - **Pendiente externo:** la coordinación académica debe confirmar explícitamente que la copia legalizada del título de maestría puede presentarse con posterioridad al envío de la preinscripción.
+  - **Pendiente de flujo:** revisión independiente (`reviewer`), verificación QA (`qa-verifier`), `pnpm build` / `pnpm e2e` en navegador real antes de abrir el PR (restan R2–R6 del plan externo).
 
 ### 2026-12-08 15:19 -03:00 — E7a / Punto 5: Aviso y bloqueo por oferta cerrada en el asistente (`PreinscriptionWizard.tsx`)
 - **Quién y alcance.** Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) en rama `fix/e7a-5-wizard-closed-offer-notice` sobre `3ee2f655` (PR #51). Alcance acotado a `apps/web/src/components/PreinscriptionWizard.tsx`, `apps/web/src/components/PreinscriptionWizard.test.tsx`, `apps/web/src/form.css`, `docs/plans/plan-maestro.md` y `docs/plans/bitacora.md`.

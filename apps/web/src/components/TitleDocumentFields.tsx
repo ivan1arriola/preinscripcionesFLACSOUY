@@ -28,6 +28,8 @@ export const TitleDocumentFields: React.FC<TitleDocumentFieldsProps> = ({
   onFileToken,
   onRemoveToken,
 }) => {
+  const helpId = React.useId();
+  const describedBy = document.helpText ? helpId : undefined;
   const isAbsent = values.sinTituloActual === 'Si';
   const denomination = values.tituloDenominacion ?? '';
   const uploadedFiles = files.filter((f) => f.fieldKey === document.key);
@@ -81,6 +83,7 @@ export const TitleDocumentFields: React.FC<TitleDocumentFieldsProps> = ({
         <p className="document-upload-card__formats">
           Ingrese la denominación de su título y adjunte el archivo correspondiente, o declare no poseer título actualmente.
         </p>
+        {document.helpText && <p id={helpId} className="field-hint">{document.helpText}</p>}
       </div>
 
       {/* Decision card for title possession */}
@@ -93,6 +96,7 @@ export const TitleDocumentFields: React.FC<TitleDocumentFieldsProps> = ({
             id="toggle-sin-titulo"
             type="checkbox"
             checked={isAbsent}
+            aria-describedby={describedBy}
             disabled={disabled || removingFiles}
             onChange={handleToggleAbsence}
           />
@@ -124,6 +128,7 @@ export const TitleDocumentFields: React.FC<TitleDocumentFieldsProps> = ({
               placeholder="Ej. Licenciatura en Sociología"
               onChange={(e) => onChange('tituloDenominacion', e.target.value)}
               aria-invalid={denominationError ? true : undefined}
+              aria-describedby={describedBy}
             />
             {denominationError && (
               <p className="field-error">{denominationError}</p>

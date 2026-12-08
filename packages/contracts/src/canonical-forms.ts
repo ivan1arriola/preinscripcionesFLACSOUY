@@ -64,6 +64,7 @@ export const CANONICAL_CORE_DOCUMENTS: DocumentDefinition[] = [
   {
     key: 'identidad',
     label: 'Documento de identidad',
+    helpText: 'Documento de identidad vigente.',
     required: true,
     canDefer: false,
     maxFiles: 2,
@@ -75,6 +76,7 @@ export const CANONICAL_CORE_DOCUMENTS: DocumentDefinition[] = [
   {
     key: 'cv',
     label: 'Curriculum Vitae',
+    helpText: 'Currículum Vitae actualizado.',
     required: true,
     canDefer: false,
     maxFiles: 2,
@@ -106,6 +108,7 @@ export const CANONICAL_CORE_DOCUMENTS: DocumentDefinition[] = [
 export const MOTIVATION_DOCUMENT: DocumentDefinition = {
   key: 'cartaMotivacion',
   label: 'Carta de motivación',
+  helpText: 'Contá qué esperás de cursar este posgrado.',
   required: true,
   canDefer: false,
   maxFiles: 2,
@@ -120,10 +123,18 @@ export const CANONICAL_BASE_DOCUMENTS: DocumentDefinition[] = [
   MOTIVATION_DOCUMENT,
 ];
 
+const RECOMMENDATION_HELP =
+  'De una persona que conozca tu trayectoria académica o laboral y pueda dar cuenta de tus capacidades para estudios de posgrado. Preferentemente una carta académica y otra profesional. Debe estar firmada e incluir nombre, cargo, institución y datos de contacto de quien la expide.';
+
+/** Ayuda del título solo para maestría; se aplica al componer, sin mutar la constante compartida. */
+export const MAESTRIA_TITLE_HELP =
+  'Título universitario o terciario no universitario de 4 años o más de duración. Subí la copia legalizada por la oficina competente. Si todavía no la tenés, subí tu título y presentá la copia legalizada después.';
+
 export const MAESTRIA_EXTRA_DOCUMENTS: DocumentDefinition[] = [
   {
     key: 'cartaRecomendacion1',
     label: 'Primera carta de recomendación',
+    helpText: RECOMMENDATION_HELP,
     required: true,
     canDefer: false,
     maxFiles: 2,
@@ -135,6 +146,7 @@ export const MAESTRIA_EXTRA_DOCUMENTS: DocumentDefinition[] = [
   {
     key: 'cartaRecomendacion2',
     label: 'Segunda carta de recomendación',
+    helpText: RECOMMENDATION_HELP,
     required: true,
     canDefer: false,
     maxFiles: 2,
@@ -227,6 +239,7 @@ export function getCanonicalFormDefinition(
 
   const documents: DocumentDefinition[] = rawDocuments.map((doc, idx) => ({
     ...doc,
+    ...(isMaestria && doc.key === 'titulo' ? { helpText: MAESTRIA_TITLE_HELP } : {}),
     position: idx + 1,
   }));
   const steps = CANONICAL_STEPS.filter(

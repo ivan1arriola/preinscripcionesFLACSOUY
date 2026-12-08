@@ -154,3 +154,22 @@ describe('DocumentUploadCard', () => {
     await waitFor(() => expect(screen.getAllByRole('progressbar').some((bar) => bar.getAttribute('aria-valuenow') === '60')).toBe(true));
   });
 });
+
+describe('DocumentUploadCard helpText (R1)', () => {
+  const props = { files: [], disabled: false, onUpload: vi.fn(), onFileToken: vi.fn(), onRemove: vi.fn() };
+
+  it('muestra el texto de ayuda y lo enlaza con aria-describedby', () => {
+    render(<DocumentUploadCard {...props} document={{ ...document, helpText: 'Currículum Vitae actualizado.' }} />);
+    const hint = screen.getByText('Currículum Vitae actualizado.');
+    expect(hint).toHaveClass('field-hint');
+    const card = hint.closest('article');
+    expect(card).toHaveAttribute('aria-describedby', hint.id);
+    expect(hint.id).not.toBe('');
+  });
+
+  it('no muestra ayuda ni aria-describedby si no hay helpText', () => {
+    const { container } = render(<DocumentUploadCard {...props} document={document} />);
+    expect(container.querySelector('.field-hint')).toBeNull();
+    expect(container.querySelector('article')).not.toHaveAttribute('aria-describedby');
+  });
+});

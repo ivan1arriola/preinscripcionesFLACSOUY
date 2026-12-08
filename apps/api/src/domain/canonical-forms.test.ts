@@ -4,6 +4,7 @@ import {
   getCanonicalFormDefinition,
   CANONICAL_SCHEMA_VERSION,
   CANONICAL_STEPS,
+  CANONICAL_CORE_DOCUMENTS,
 } from './canonical-forms.js';
 
 describe('Canonical Forms Specification', () => {
@@ -174,5 +175,75 @@ describe('Canonical Forms Specification', () => {
     if (!result.ok) {
       expect(result.error.code).toBe('UNSUPPORTED_OFFER_TYPE');
     }
+  });
+});
+
+describe('Textos de ayuda por documento (R1)', () => {
+  const target = (offerType: string): AcademicTarget => ({
+    id: `t-${offerType}`,
+    kind: offerType === 'seminar' ? 'seminar' : 'academic_offer',
+    title: `Oferta ${offerType}`,
+    offerType,
+    registrationOpen: true,
+    configRevision: 'rev-1',
+    orientations: [],
+    mentions: [],
+  });
+  const helpOf = (offerType: string) => {
+    const result = getCanonicalFormDefinition(target(offerType));
+    if (!result.ok) throw new Error('composición inesperadamente fallida');
+    return Object.fromEntries(result.value.documents.map((d) => [d.key, d.helpText]));
+  };
+  const RECOMENDACION =
+    'De una persona que conozca tu trayectoria académica o laboral y pueda dar cuenta de tus capacidades para estudios de posgrado. Preferentemente una carta académica y otra profesional. Debe estar firmada e incluir nombre, cargo, institución y datos de contacto de quien la expide.';
+  const TITULO_MAESTRIA =
+    'Título universitario o terciario no universitario de 4 años o más de duración. Subí la copia legalizada por la oficina competente. Si todavía no la tenés, subí tu título y presentá la copia legalizada después.';
+
+  it('maestría: todos los documentos tienen su texto exacto', () => {
+    expect(helpOf('maestria')).toEqual({
+      identidad: 'Documento de identidad vigente.',
+      cv: 'Currículum Vitae actualizado.',
+      titulo: TITULO_MAESTRIA,
+      cartaMotivacion: 'Contá qué esperás de cursar este posgrado.',
+      cartaRecomendacion1: RECOMENDACION,
+      cartaRecomendacion2: RECOMENDACION,
+    });
+  });
+
+  it.each(['diploma', 'diplomado', 'especializacion'])('%s: título sin texto de legalización', (offerType) => {
+    const help = helpOf(offerType);
+    expect(help.titulo).toBeUndefined();
+    expect(help.identidad).toBe('Documento de identidad vigente.');
+    expect(help.cartaMotivacion).toBe('Contá qué esperás de cursar este posgrado.');
+    expect(Object.values(help).join(' ')).not.toMatch(/legaliz/i);
+  });
+
+  it('seminario: título sin texto de legalización', () => {
+    const help = helpOf('seminar');
+    expect(help.titulo).toBeUndefined();
+    expect(Object.values(help).join(' ')).not.toMatch(/legaliz/i);
+  });
+
+  it('no muta las constantes compartidas al componer maestría', () => {
+    helpOf('maestria');
+    const titulo = CANONICAL_CORE_DOCUMENTS.find((d) => d.key === 'titulo');
+    expect(titulo?.helpText).toBeUndefined();
+    expect(JSON.stringify(CANONICAL_CORE_DOCUMENTS)).not.toMatch(/legaliz/i);
+    helpOf('diploma');
+    expect(helpOf('maestria').titulo).toBe(TITULO_MAESTRIA);
+  });
+
+  it('no cambia los labels de los documentos ni la versión del esquema', () => {
+    const result = getCanonicalFormDefinition(target('maestria'));
+    if (!result.ok) throw new Error('fallo');
+    expect(result.value.documents.map((d) => d.label)).toEqual([
+      'Documento de identidad',
+      'Curriculum Vitae',
+      'Título de grado o terciario',
+      'Carta de motivación',
+      'Primera carta de recomendación',
+      'Segunda carta de recomendación',
+    ]);
+    expect(CANONICAL_SCHEMA_VERSION).toBe('canonical-v2');
   });
 });

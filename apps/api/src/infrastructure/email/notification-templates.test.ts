@@ -4,6 +4,7 @@ import {
   renderOperationalNotification,
   renderAllNotifications,
 } from './notification-templates.js';
+import { MAESTRIA_NEXT_STEPS } from '@flacso/contracts';
 import type { SubmissionNotificationSnapshot } from '../../application/notification-snapshot.js';
 
 describe('Notification Templates', () => {
@@ -274,3 +275,48 @@ describe('Notification Templates', () => {
   });
 });
 
+
+describe('Qué sigue en el correo de confirmación (R1)', () => {
+  const snapshot: SubmissionNotificationSnapshot = {
+    submissionId: 'sub_1',
+    targetId: 'maestria-x',
+    targetTitle: 'Maestría X',
+    targetKind: 'academic_offer',
+    applicantEmail: 'postulante@example.com',
+    applicantName: 'Ana Silva',
+    orderedFieldKeys: ['email'],
+    values: { email: { key: 'email', label: 'Correo', value: 'postulante@example.com' } },
+    spreadsheetRowUrl: 'https://docs.google.com/spreadsheets/d/x/edit',
+    documentsFolderUrl: 'https://drive.google.com/drive/folders/x',
+    templateVersion: 'preinscription-notification-v1',
+  };
+  const GENERICO = 'Nos pondremos en contacto a la brevedad';
+
+  it('maestría: lista los 5 pasos en texto y HTML, sin el texto genérico', () => {
+    const message = renderApplicantNotification({ ...snapshot, offerType: 'maestria' });
+    for (const step of MAESTRIA_NEXT_STEPS) {
+      expect(message.text).toContain(step);
+      expect(message.html).toContain(escapeForAssert(step));
+    }
+    expect(message.text).toContain('1. Entrevista de admisión con la Coordinación Académica.');
+    expect(message.html).toContain('<ol');
+    expect(message.text).not.toContain(GENERICO);
+    expect(message.html).not.toContain(GENERICO);
+    expect(message.text).not.toContain('—');
+  });
+
+  it.each([undefined, 'diploma', 'seminar', 'diplomado', 'especializacion'])(
+    'sin maestría (%s): conserva el texto genérico',
+    (offerType) => {
+      const message = renderApplicantNotification(offerType ? { ...snapshot, offerType } : snapshot);
+      expect(message.text).toContain(GENERICO);
+      expect(message.html).toContain(GENERICO);
+      expect(message.text).not.toContain('Entrevista de admisión');
+      expect(message.html).not.toContain('Entrevista de admisión');
+    },
+  );
+});
+
+function escapeForAssert(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}

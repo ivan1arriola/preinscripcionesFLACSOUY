@@ -13,6 +13,8 @@ export interface SubmissionNotificationSnapshot {
   targetId: string;
   targetTitle: string;
   targetKind: 'academic_offer' | 'seminar';
+  /** Opcional: los snapshots anteriores no lo tienen y se tratan como no maestría. */
+  offerType?: string;
   applicantEmail: string;
   applicantName?: string;
   /** Optional: snapshots persisted before multi-recipient support do not include it. */
@@ -61,6 +63,7 @@ export interface BuildSnapshotParams {
   target: AcademicTarget;
   fields?: FormFieldInfo[];
   formDefinition?: FormDefinition;
+  offerType?: string;
   payload: Record<string, unknown>;
   /** Field keys confirmed stored in Drive; authoritative for document status. */
   storedDocumentKeys?: string[];
@@ -203,6 +206,7 @@ export function buildSubmissionNotificationSnapshot(params: BuildSnapshotParams)
     targetId: target.id,
     targetTitle: target.title,
     targetKind: target.kind,
+    offerType: params.offerType || formDefinition?.offerType || target.offer?.type || target.offerType || undefined,
     applicantEmail,
     applicantName,
     notificationEmails,

@@ -97,3 +97,38 @@ describe('createPreinscriptionNotifications & buildNotificationRecipients', () =
     });
   });
 });
+
+describe('createPreinscriptionNotifications offerType (R1)', () => {
+  it('guarda el offerType del formulario en el snapshot', async () => {
+    const repository = new InMemoryEmailNotificationRepository();
+    const target: AcademicTarget = {
+      id: 'maestria-x',
+      kind: 'academic_offer',
+      title: 'Maestría X',
+      registrationOpen: true,
+      configRevision: 'v1',
+      orientations: [],
+      mentions: [],
+    };
+    const form = {
+      targetId: 'maestria-x',
+      kind: 'academic_offer',
+      title: 'Maestría X',
+      offerType: 'maestria',
+      effectiveRevision: 'v1',
+      inputs: [{ key: 'email', label: 'Correo', type: 'email', required: true }],
+      documents: [],
+    } as unknown as FormDefinition;
+    const records = await createPreinscriptionNotifications(repository, {
+      submissionId: 'sub_offer',
+      target,
+      form,
+      values: { email: 'postulante@example.com' },
+      storedDocumentKeys: [],
+      spreadsheetRowUrl: '',
+      documentsFolderUrl: '',
+      masterRecipients: [],
+    });
+    expect(records[0]?.payload.offerType).toBe('maestria');
+  });
+});

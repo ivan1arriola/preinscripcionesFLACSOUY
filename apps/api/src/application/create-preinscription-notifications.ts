@@ -66,6 +66,7 @@ export async function createPreinscriptionNotifications(
   const snapshot = buildSubmissionNotificationSnapshot({
     submissionId: input.submissionId,
     target: input.target,
+    offerType: input.form.offerType,
     fields: [
       ...input.form.inputs.map((inp) => ({ key: inp.key, label: inp.label, type: inp.type, required: inp.required })),
       ...(input.form.documents ?? []).map((doc) => ({ key: doc.key, label: doc.label, type: 'file', required: doc.required })),

@@ -194,3 +194,33 @@ describe('TitleDocumentFields Component', () => {
   });
 
 });
+
+describe('TitleDocumentFields helpText (R1)', () => {
+  const doc: DocumentDefinition = {
+    key: 'titulo',
+    label: 'Título de grado o terciario',
+    required: true,
+    maxFiles: 1,
+    acceptedMimeTypes: ['application/pdf'],
+    companionInputKey: 'tituloDenominacion',
+    alternative: { kind: 'absence', valueKey: 'sinTituloActual', activeValue: 'Si', label: 'No poseo actualmente título' },
+  };
+  const renderIt = (document: DocumentDefinition) =>
+    render(
+      <TitleDocumentFields document={document} values={{}} errors={{}} files={[]} disabled={false}
+        onChange={vi.fn()} onUpload={vi.fn()} onFileToken={vi.fn()} onRemoveToken={vi.fn()} />,
+    );
+
+  it('muestra la ayuda y la enlaza al campo de denominación y a la casilla', () => {
+    renderIt({ ...doc, helpText: 'Subí la copia legalizada por la oficina competente.' });
+    const hint = screen.getByText('Subí la copia legalizada por la oficina competente.');
+    expect(hint).toHaveClass('field-hint');
+    expect(screen.getByLabelText(/Denominación del título/i)).toHaveAttribute('aria-describedby', expect.stringContaining(hint.id));
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-describedby', expect.stringContaining(hint.id));
+  });
+
+  it('sin helpText no menciona legalización', () => {
+    const { container } = renderIt(doc);
+    expect(container.textContent).not.toMatch(/legaliz/i);
+  });
+});

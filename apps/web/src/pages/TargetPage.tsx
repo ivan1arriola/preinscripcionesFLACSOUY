@@ -4,6 +4,7 @@ import type { FormDefinition, SubmissionFileToken } from '@flacso/contracts';
 import { apiClient, ApiError } from '../api/client.js';
 import { getRecaptchaToken } from '../api/recaptcha.js';
 import { EXPIRED_FILE_MESSAGE, expiredFileFields } from '../api/file-errors.js';
+import { MAESTRIA_NEXT_STEPS } from '../content/form-copy.js';
 import { DynamicForm } from '../components/DynamicForm.js';
 
 interface TargetPageProps {
@@ -135,7 +136,11 @@ export const TargetPage: React.FC<TargetPageProps> = ({ targetId, onBack }) => {
           </p>
         )}
         <ul className="success-next">
-          <li>El equipo de FLACSO revisará la información y se comunicará contigo si necesita algo más.</li>
+          {form?.offerType === 'maestria' ? (
+            MAESTRIA_NEXT_STEPS.map((step) => <li key={step}>{step}</li>)
+          ) : (
+            <li>El equipo de FLACSO revisará la información y se comunicará contigo si necesita algo más.</li>
+          )}
         </ul>
         <button
           type="button"
