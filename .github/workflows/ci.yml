@@ -207,7 +207,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Instalar Chromium de Playwright
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install chromium
 
       - name: Construir imágenes Docker
         run: |
