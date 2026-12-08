@@ -63,6 +63,7 @@ test.describe('Document Flow End-to-End', () => {
     // Step 3: Trayectoria académica
     await page.locator('#input-estudios').fill('Licenciatura');
     await page.locator('input[name="posgradoFlacso"][value="No"]').check();
+    await page.getByRole('checkbox', { name: 'Inglés' }).check();
     await page.locator('#titulo-denominacion').fill('Licenciada en Educación');
     await page.locator('#file-titulo').setInputFiles(dummyPdf);
     await expect(page.getByText('1 de 2 archivos cargados', { exact: true })).toHaveCount(1);
@@ -126,6 +127,7 @@ test.describe('Document Flow End-to-End', () => {
     // Step 3
     await page.locator('#input-estudios').fill('Universitario Completo');
     await page.locator('input[name="posgradoFlacso"][value="No"]').check();
+    await page.getByRole('checkbox', { name: 'Inglés' }).check();
     await page.locator('#titulo-denominacion').fill('Licenciatura en Sociología');
     await page.locator('#file-titulo').setInputFiles(dummyPdf);
     await expect(page.getByText('1 de 2 archivos cargados', { exact: true })).toHaveCount(1);
@@ -185,6 +187,7 @@ test.describe('Document Flow End-to-End', () => {
     // Step 3
     await page.locator('#input-estudios').fill('Universitario Completo');
     await page.locator('input[name="posgradoFlacso"][value="No"]').check();
+    await page.getByRole('checkbox', { name: 'Inglés' }).check();
     await page.locator('#titulo-denominacion').fill('Licenciatura en Psicología');
     await page.locator('#file-titulo').setInputFiles(dummyPdf);
     await expect(page.getByText('1 de 2 archivos cargados', { exact: true })).toHaveCount(1);
@@ -247,6 +250,7 @@ test.describe('Document Flow End-to-End', () => {
     // Step 3
     await page.locator('#input-estudios').fill('Terciario');
     await page.locator('input[name="posgradoFlacso"][value="No"]').check();
+    await page.getByRole('checkbox', { name: 'Ninguna' }).check();
     await page.locator('#toggle-sin-titulo').check();
     await page.getByRole('button', { name: /Siguiente/i }).click();
 

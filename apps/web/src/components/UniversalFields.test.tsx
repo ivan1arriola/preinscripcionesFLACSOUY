@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { InputDefinition } from '@flacso/contracts';
 import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
@@ -232,6 +233,140 @@ describe('International phone regression matrix', () => {
     fireEvent.blur(screen.getByLabelText(/^Celular/));
     expect(screen.getByText(expected)).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalledWith('celular', expect.stringMatching(/^\\+/));
+  });
+});
+
+describe('UniversalFields lenguas y canal (R2)', () => {
+  const r2Inputs: InputDefinition[] = [
+    { key: 'lenguas', label: '¿En qué lenguas extranjeras podés leer textos?', type: 'checkbox_group', required: true, stepId: 'academico', position: 1 },
+    { key: 'fuente', label: '¿Cuál fue el principal medio por el que conociste esta propuesta?', type: 'select', required: true, stepId: 'declaracion', position: 2 },
+    { key: 'fuenteDetalle', label: 'Detalle del canal', type: 'text', required: false, stepId: 'declaracion', position: 3 },
+    { key: 'fuenteOtros', label: '¿Dónde más viste información? (opcional)', type: 'checkbox_group', required: false, stepId: 'declaracion', position: 4 },
+  ];
+
+  it('renderiza lenguas como grupo de casillas accesible con Otra inline y Ninguna excluyente', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <UniversalFields inputs={r2Inputs} values={{}} errors={{}} disabled={false} onChange={onChange} />,
+    );
+
+    const lenguasGroup = screen.getByRole('group', { name: /¿En qué lenguas extranjeras podés leer textos\?/i });
+    expect(lenguasGroup).toBeInTheDocument();
+
+    const ingles = screen.getByRole('checkbox', { name: 'Inglés' });
+    const otra = screen.getByRole('checkbox', { name: 'Otra' });
+    const ninguna = screen.getByRole('checkbox', { name: 'Ninguna' });
+    expect(ingles).toHaveAttribute('id', 'input-lenguas');
+
+    fireEvent.click(ingles);
+    expect(onChange).toHaveBeenLastCalledWith('lenguas', 'Inglés');
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ lenguas: 'Inglés' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    fireEvent.click(otra);
+    expect(onChange).toHaveBeenLastCalledWith('lenguas', 'Inglés, Otra');
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ lenguas: 'Inglés, Otra' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    const cualInput = screen.getByLabelText(/¿Cuál\?/i);
+    fireEvent.change(cualInput, { target: { value: 'alemán' } });
+    expect(onChange).toHaveBeenLastCalledWith('lenguas', 'Inglés, Otra: alemán');
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ lenguas: 'Inglés, Otra: alemán' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    fireEvent.click(ninguna);
+    expect(onChange).toHaveBeenLastCalledWith('lenguas', 'Ninguna');
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ lenguas: 'Ninguna' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    expect(screen.queryByLabelText(/¿Cuál\?/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Portugués' }));
+    expect(onChange).toHaveBeenLastCalledWith('lenguas', 'Portugués');
+  });
+
+  it('oculta Twitter en fuente, adapta fuenteDetalle según el canal y renderiza fuenteOtros sin Otro', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <UniversalFields inputs={r2Inputs} values={{ fuente: 'Web' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+
+    const fuenteSelect = screen.getByLabelText(/¿Cuál fue el principal medio por el que conociste esta propuesta\?/i);
+    expect(screen.queryByRole('option', { name: /Twitter/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Correo de FLACSO Uruguay' })).toHaveValue('Mailing');
+    expect(screen.getByRole('option', { name: 'Sitio web de FLACSO Uruguay' })).toHaveValue('Web');
+    expect(screen.getByRole('option', { name: 'Recomendación de una persona' })).toHaveValue('Recomendacion');
+    expect(fuenteSelect).toHaveValue('Web');
+    expect(document.getElementById('input-fuenteDetalle')).not.toBeInTheDocument();
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ fuente: 'Otro' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    expect(screen.getByLabelText(/¿Cuál\?/i)).toHaveAttribute('id', 'input-fuenteDetalle');
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ fuente: 'Evento' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    expect(screen.getByLabelText(/¿Qué evento o charla\?/i)).toBeInTheDocument();
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ fuente: 'Mailing' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    expect(screen.getByLabelText(/¿Qué boletín o envío recordás\?/i)).toBeInTheDocument();
+
+    rerender(
+      <UniversalFields inputs={r2Inputs} values={{ fuente: 'Recomendacion' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+    const recSelect = screen.getByLabelText(/¿Quién te la recomendó\?/i);
+    expect(recSelect.tagName.toLowerCase()).toBe('select');
+    expect(screen.getByRole('option', { name: 'Persona egresada' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Colega o jefatura' })).toBeInTheDocument();
+
+    const otrosGroup = screen.getByRole('group', { name: /¿Dónde más viste información\?/i });
+    expect(otrosGroup).toBeInTheDocument();
+    const otrosCheckboxes = Array.from(otrosGroup.querySelectorAll('input[type="checkbox"]'));
+    expect(otrosCheckboxes).toHaveLength(11);
+    expect(otrosCheckboxes.some((el) => (el as HTMLInputElement).value === 'Otro')).toBe(false);
+  });
+
+  it('conserva espacios y comas mientras se escribe en "¿Cuál?" y no marca casillas fijas con "Otra: alemán, Inglés"', () => {
+    const ControlledHarness = () => {
+      const [values, setValues] = useState<Record<string, string>>({ lenguas: 'Otra' });
+      return (
+        <UniversalFields
+          inputs={r2Inputs}
+          values={values}
+          errors={{}}
+          disabled={false}
+          onChange={(key, value) => setValues((prev) => ({ ...prev, [key]: value }))}
+        />
+      );
+    };
+
+    render(<ControlledHarness />);
+
+    const cualInput = screen.getByLabelText(/¿Cuál\?/i, { selector: '#input-lenguas-otra' }) as HTMLInputElement;
+    fireEvent.change(cualInput, { target: { value: 'alemán ' } });
+    expect(cualInput.value).toBe('alemán ');
+
+    fireEvent.change(cualInput, { target: { value: 'alemán antiguo' } });
+    expect(cualInput.value).toBe('alemán antiguo');
+
+    fireEvent.change(cualInput, { target: { value: 'alemán, ' } });
+    expect(cualInput.value).toBe('alemán, ');
+
+    fireEvent.change(cualInput, { target: { value: 'alemán, Inglés' } });
+    expect(cualInput.value).toBe('alemán, Inglés');
+    expect(screen.getByRole('checkbox', { name: 'Inglés' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Otra' })).toBeChecked();
+
+    fireEvent.change(cualInput, { target: { value: 'alemán, italiano  ' } });
+    fireEvent.blur(cualInput);
+    expect(cualInput.value).toBe('alemán, italiano');
   });
 });
 

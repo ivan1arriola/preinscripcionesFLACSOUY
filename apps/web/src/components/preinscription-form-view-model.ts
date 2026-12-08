@@ -47,7 +47,7 @@ const fallbackGroups: Array<{
     description: 'Contanos sobre tus estudios y antecedentes académicos.',
     category: 'academic-history',
     stepIds: ['academico'],
-    keys: ['estudios', 'posgradoFlacso', 'posgradoCual', 'tituloDenominacion', 'sinTituloActual'],
+    keys: ['estudios', 'posgradoFlacso', 'posgradoCual', 'lenguas', 'tituloDenominacion', 'sinTituloActual'],
   },
   {
     id: 'opciones-preinscripcion',
@@ -63,7 +63,7 @@ const fallbackGroups: Array<{
     description: 'Completá las declaraciones finales de tu solicitud.',
     category: 'declarations',
     stepIds: ['declaracion'],
-    keys: ['tieneConvenio', 'convenioWordpressId', 'fuente', 'aceptaDifusion', 'aceptaComunicaciones'],
+    keys: ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'aceptaDifusion', 'aceptaComunicaciones'],
   },
 ];
 

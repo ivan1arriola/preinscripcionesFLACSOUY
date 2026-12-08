@@ -1,5 +1,10 @@
 import React from 'react';
 import { UploadedFileChip } from './UploadedFileChip.js';
+import {
+  formatChannelListLabels,
+  getChannelDetailConfig,
+  getChannelLabel,
+} from '@flacso/contracts';
 import type {
   FormDefinition,
   InputDefinition,
@@ -64,6 +69,8 @@ export function formatFieldValue(
     const found = agreements.find((a) => String(a.id) === val);
     return found ? found.label : val;
   }
+  if (key === 'fuente') return getChannelLabel(val);
+  if (key === 'fuenteOtros') return formatChannelListLabels(val);
   if (val === 'Si') return 'Sí';
   if (val === 'No') return 'No';
   return DISPLAY_LABELS[key]?.[val] ?? val;
@@ -76,6 +83,7 @@ export function isInputVisible(input: InputDefinition, values: Record<string, st
   if (input.key === 'posgradoCual') return values.posgradoFlacso === 'Si';
   if (input.key === 'paisEmisorDocumento') return !isUruguayanCedula;
   if (input.key === 'tituloDenominacion') return values.sinTituloActual !== 'true' && values.sinTituloActual !== 'Si';
+  if (input.key === 'fuenteDetalle') return Boolean(getChannelDetailConfig(values.fuente));
   return true;
 }
 
@@ -130,12 +138,21 @@ export function buildSummarySections(
               'estudios',
               'posgradoFlacso',
               'posgradoCual',
+              'lenguas',
               'tituloDenominacion',
               'sinTituloActual',
             ].includes(i.key);
           }
           if (step.id === 'declaracion') {
-            return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
+            return [
+              'tieneConvenio',
+              'convenioWordpressId',
+              'fuente',
+              'fuenteDetalle',
+              'fuenteOtros',
+              'aceptaDifusion',
+              'aceptaComunicaciones',
+            ].includes(i.key);
           }
           return stepIndex === 0;
         })

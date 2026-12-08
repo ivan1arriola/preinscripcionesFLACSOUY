@@ -159,6 +159,7 @@ describe('PreinscriptionWizard Component', () => {
     expect(screen.getByLabelText(/Estudios cursados/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
     fireEvent.click(screen.getByRole('radio', { name: 'No' })); // posgradoFlacso
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Inglés' }));
     fireEvent.change(screen.getByLabelText(/Denominación del título/i), { target: { value: 'Licenciada' } });
     const dummyFile = new File(['dummy content'], 'doc.pdf', { type: 'application/pdf' });
     fireEvent.change(screen.getByLabelText(/Archivo del título/i), { target: { files: [dummyFile] } });
@@ -193,7 +194,7 @@ describe('PreinscriptionWizard Component', () => {
     // tieneConvenio = No
     fireEvent.click(noRadios[0]!);
     // fuente
-    fireEvent.change(screen.getByLabelText(/¿Cómo conociste esta propuesta\?/i), { target: { value: 'Web' } });
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio por el que conociste esta propuesta\?/i), { target: { value: 'Web' } });
     // aceptaDifusion = Sí
     const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
     fireEvent.click(yesRadios[1]!);
@@ -307,6 +308,7 @@ describe('PreinscriptionWizard Component', () => {
     // Step 3: Académico
     fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
     fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Inglés' }));
     fireEvent.change(screen.getByLabelText(/Denominación del título/i), { target: { value: 'Licenciada en Sociología' } });
     const academicTitleFile = new File(['dummy content'], 'title.pdf', { type: 'application/pdf' });
     fireEvent.change(screen.getByLabelText(/Archivo del título/i), { target: { files: [academicTitleFile] } });
@@ -381,6 +383,7 @@ describe('PreinscriptionWizard Component', () => {
     // Step 3: Académico
     fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Terciario' } });
     fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ninguna' }));
     const noTituloCheckbox = screen.getByLabelText(/No poseo actualmente título/i);
     fireEvent.click(noTituloCheckbox);
     expect(screen.queryByLabelText(/Denominación del título/i)).not.toBeInTheDocument();
@@ -458,6 +461,7 @@ describe('PreinscriptionWizard Component', () => {
     expect(screen.getAllByText(/Debe especificar qué posgrado cursó en FLACSO/i).length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByLabelText(/¿Cuál posgrado\?/i), { target: { value: 'Diploma en Género' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Inglés' }));
     fireEvent.change(screen.getByLabelText(/Denominación del título/i), { target: { value: 'Licenciatura' } });
     const academicFile = new File(['dummy content'], 'title.pdf', { type: 'application/pdf' });
     fireEvent.change(screen.getByLabelText(/Archivo del título/i), { target: { files: [academicFile] } });
@@ -483,7 +487,7 @@ describe('PreinscriptionWizard Component', () => {
     expect(screen.getByRole('heading', { name: 'Convenios y declaraciones' })).toBeInTheDocument();
     const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
     fireEvent.click(yesRadios[0]!); // tieneConvenio = Si
-    fireEvent.change(screen.getByLabelText(/¿Cómo conociste esta propuesta\?/i), { target: { value: 'Web' } });
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio por el que conociste esta propuesta\?/i), { target: { value: 'Web' } });
     fireEvent.click(yesRadios[1]!); // aceptaDifusion = Si
 
     // Click submit without selecting agreement
@@ -604,6 +608,7 @@ describe('PreinscriptionWizard Component', () => {
     // Step 3: Académico (skip titulo to reach documentos quickly)
     fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
     fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ninguna' }));
     fireEvent.click(screen.getByLabelText(/No poseo actualmente título/i));
     fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
   };
@@ -925,7 +930,7 @@ describe('PreinscriptionWizard Component', () => {
     expect(screen.getByRole('heading', { name: 'Convenios y declaraciones' })).toBeInTheDocument();
     const noRadios = screen.getAllByRole('radio', { name: 'No' });
     fireEvent.click(noRadios[0]!);
-    fireEvent.change(screen.getByLabelText(/¿Cómo conociste esta propuesta\?/i), { target: { value: 'Web' } });
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio por el que conociste esta propuesta\?/i), { target: { value: 'Web' } });
     const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
     fireEvent.click(yesRadios[1]!);
     fireEvent.click(yesRadios[2]!);
@@ -1198,6 +1203,7 @@ describe('PreinscriptionWizard Component', () => {
     // Advance to Step 4: Documentos and test deferring recommendation letter
     fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
     fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Inglés' }));
     fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
 
     rerender(
@@ -1366,5 +1372,109 @@ describe('PreinscriptionWizard Component', () => {
     expect(screen.queryByText(/legalizada/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Entrevista de admisión/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/lengua extranjera/i)).not.toBeInTheDocument();
+  });
+
+  it('R2: exige lenguas (y especificación de Otra), limpia fuenteDetalle al cambiar fuente y muestra etiquetas en el resumen', async () => {
+    const handleSubmit = vi.fn().mockResolvedValue(undefined);
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    render(<PreinscriptionWizard form={seminarForm} onSubmit={handleSubmit} onUpload={mockUpload} />);
+    startWizard();
+
+    // Paso 1
+    fireEvent.change(screen.getByLabelText(/Primer nombre/i), { target: { value: 'Sofía' } });
+    fireEvent.change(screen.getByLabelText(/Primer apellido/i), { target: { value: 'Ríos' } });
+    fireEvent.change(screen.getByLabelText(/Fecha de nacimiento/i), { target: { value: '1993-06-15' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de documento/i), { target: { value: 'cedula_uruguaya' } });
+    fireEvent.change(screen.getByLabelText(/Cédula de identidad uruguaya/i), { target: { value: '34567894' } });
+    fireEvent.change(screen.getByLabelText(/Identidad de género/i), { target: { value: 'Mujer' } });
+    fireEvent.change(screen.getByLabelText(/Raza \/ etnia/i), { target: { value: 'Blanca' } });
+    fireEvent.change(screen.getByLabelText(/País de nacimiento/i), { target: { value: 'Uruguay' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 2
+    fireEvent.change(screen.getByLabelText(/País de residencia/i), { target: { value: 'Uruguay' } });
+    fireEvent.change(screen.getByLabelText(/Ciudad de residencia/i), { target: { value: 'Montevideo' } });
+    fireEvent.change(screen.getByLabelText(/^Celular/), { target: { value: '099 123 456' } });
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), { target: { value: 'sofia@example.test' } });
+    fireEvent.change(screen.getByLabelText(/Ocupación actual/i), { target: { value: 'Docente' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 3: intenta avanzar sin lenguas
+    fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByLabelText(/No poseo actualmente título/i));
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    expect(screen.getAllByText(/¿En qué lenguas extranjeras podés leer textos\? es obligatorio/i).length).toBeGreaterThan(0);
+
+    // Marca Otra sin texto y verifica bloqueo
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Otra' }));
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    expect(screen.getAllByText(/Indicá cuál otra lengua/i).length).toBeGreaterThan(0);
+
+    // Completa Inglés + Otra: alemán y avanza
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Inglés' }));
+    fireEvent.change(screen.getByLabelText(/¿Cuál\?/i, { selector: '#input-lenguas-otra' }), { target: { value: 'alemán' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 4: Documentos
+    const dummyPdf = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), { target: { files: [dummyPdf] } });
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), { target: { files: [dummyPdf] } });
+    await waitFor(() => {
+      expect(screen.getByText('identidad.pdf')).toBeInTheDocument();
+      expect(screen.getByText('cv.pdf')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 5: Declaración
+    const noRadios = screen.getAllByRole('radio', { name: 'No' });
+    fireEvent.click(noRadios[0]!);
+    const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
+    fireEvent.click(yesRadios[1]!);
+    fireEvent.click(yesRadios[2]!);
+
+    const fuenteSelect = screen.getByLabelText(/¿Cuál fue el principal medio por el que conociste esta propuesta\?/i);
+    fireEvent.change(fuenteSelect, { target: { value: 'Otro' } });
+    fireEvent.click(screen.getByRole('button', { name: /Revisar datos/i }));
+    expect(screen.getAllByText(/Indicá cuál fue el medio/i).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText(/¿Cuál\?/i, { selector: '#input-fuenteDetalle' }), { target: { value: 'Feria educativa' } });
+    // Cambiar a Evento limpia el detalle previo
+    fireEvent.change(fuenteSelect, { target: { value: 'Evento' } });
+    expect(screen.getByLabelText(/¿Qué evento o charla\?/i)).toHaveValue('');
+
+    // Cambiar a Mailing y seleccionar otros canales
+    fireEvent.change(fuenteSelect, { target: { value: 'Mailing' } });
+    fireEvent.change(screen.getByLabelText(/¿Qué boletín o envío recordás\?/i), { target: { value: 'Boletín de junio' } });
+    const otrosGroup = screen.getByRole('group', { name: /¿Dónde más viste información\?/i });
+    fireEvent.click(otrosGroup.querySelector('input[value="Web"]')!);
+    fireEvent.click(otrosGroup.querySelector('input[value="Recomendacion"]')!);
+
+    fireEvent.click(screen.getByRole('button', { name: /Revisar datos/i }));
+    expect(screen.getByRole('heading', { name: /Revisión de datos antes de enviar/i })).toBeInTheDocument();
+    expect(screen.getByText('Inglés, Otra: alemán')).toBeInTheDocument();
+    expect(screen.getByText('Correo de FLACSO Uruguay')).toBeInTheDocument();
+    expect(screen.getByText('Boletín de junio')).toBeInTheDocument();
+    expect(screen.getByText('Sitio web de FLACSO Uruguay, Recomendación de una persona')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i }));
+    await waitFor(() => {
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+    const [submittedValues] = handleSubmit.mock.calls[0] as [Record<string, string>, unknown[]];
+    expect(submittedValues.lenguas).toBe('Inglés, Otra: alemán');
+    expect(submittedValues.fuente).toBe('Mailing');
+    expect(submittedValues.fuenteDetalle).toBe('Boletín de junio');
+    expect(submittedValues.fuenteOtros).toBe('Web, Recomendacion');
   });
 });

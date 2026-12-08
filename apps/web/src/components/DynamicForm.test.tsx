@@ -82,4 +82,61 @@ describe('DynamicForm Component', () => {
     expect(submitBtn).toBeDisabled();
     expect(screen.getByText(/Preinscripción cerrada/i)).toBeInTheDocument();
   });
+
+  it('valida lenguas y fuenteDetalle cuando fuente es Otro, y limpia fuenteDetalle al cambiar de canal', () => {
+    const channelForm: FormDefinition = {
+      ...openForm,
+      inputs: [
+        { key: 'lenguas', label: '¿En qué lenguas extranjeras podés leer textos?', type: 'checkbox_group', required: true, position: 1 },
+        { key: 'fuente', label: '¿Cuál fue el principal medio por el que conociste esta propuesta?', type: 'select', required: true, position: 2 },
+        { key: 'fuenteDetalle', label: 'Detalle del canal', type: 'text', required: false, position: 3 },
+      ],
+      orientations: [],
+      mentions: [],
+    };
+    const onSubmit = vi.fn();
+    render(<DynamicForm form={channelForm} onSubmit={onSubmit} />);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Otra' }));
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio/i), { target: { value: 'Otro' } });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar preinscripción/i }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText(/Indicá cuál otra lengua/i)).toBeInTheDocument();
+    expect(screen.getByText(/Indicá cuál fue el medio/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/¿Cuál\?/i, { selector: '#input-lenguas-otra' }), { target: { value: 'alemán' } });
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio/i), { target: { value: 'Web' } });
+    expect(document.getElementById('input-fuenteDetalle')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio/i), { target: { value: 'Evento' } });
+    expect(screen.getByLabelText(/¿Qué evento o charla\?/i)).toHaveValue('');
+  });
+
+  it('rechaza valores fuera de RECOMMENDATION_DETAIL_OPTIONS cuando fuente es Recomendacion', () => {
+    const recForm: FormDefinition = {
+      ...openForm,
+      inputs: [
+        { key: 'fuente', label: '¿Cuál fue el principal medio por el que conociste esta propuesta?', type: 'select', required: true, position: 1 },
+        { key: 'fuenteDetalle', label: 'Detalle del canal', type: 'text', required: false, position: 2 },
+      ],
+      orientations: [],
+      mentions: [],
+    };
+    const onSubmit = vi.fn();
+    render(<DynamicForm form={recForm} onSubmit={onSubmit} />);
+
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio/i), { target: { value: 'Recomendacion' } });
+    const detailSelect = screen.getByLabelText(/¿Quién te la recomendó\?/i) as HTMLSelectElement;
+    // Simula un valor ajeno a las opciones permitidas inyectado en el DOM
+    const badOption = document.createElement('option');
+    badOption.value = 'Juan Pérez';
+    badOption.text = 'Juan Pérez';
+    detailSelect.appendChild(badOption);
+    fireEvent.change(detailSelect, { target: { value: 'Juan Pérez' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Enviar preinscripción/i }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText(/La opción de recomendación seleccionada no es válida/i)).toBeInTheDocument();
+  });
 });

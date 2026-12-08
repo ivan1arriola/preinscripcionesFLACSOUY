@@ -27,7 +27,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
 | **E11** Rendimiento (quick wins) | En curso (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). En E4 Incremento 1 (`wouter` + `React.lazy` admin), `index-*.js` baja de `770.53 kB` (`200.79 kB` gzip) a `674.09 kB` (`181.89 kB` gzip). |
-| **Requisitos de ingreso** *(plan externo)* | **R1 implementada** (pendiente revisión/QA); restan R2–R6 | `feat/req-1-ayudas-y-siguientes-pasos` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento (legalización de título solo en maestría), 5 siguientes pasos y aviso de lenguas en portada, éxito (`TargetPage.tsx`) y correo de confirmación. Pendiente externo: confirmación de coordinación sobre presentación diferida de la copia legalizada. |
+| **Requisitos de ingreso** *(plan externo)* | **R1 implementada**; **R2 implementada** (pendiente revisión/QA/E2E); restan R3–R6 | `feat/req-2-lenguas-y-canal` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento, 5 siguientes pasos y aviso de lenguas. R2: `canonical-v3`, `lenguas` (casillas con `Otra` y `Ninguna` excluyente), `fuente` (12 opciones sin `Twitter`), `fuenteDetalle` condicional, `fuenteOtros` (11 casillas), `requiredColumns` aditivas en planillas y textos visibles en resumen/correo. Pendiente externo: confirmación de coordinación sobre presentación diferida de copia legalizada. |
 
 ---
 
@@ -43,6 +43,33 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 18:29 -03:00: Requisitos de ingreso / R2 (Lenguas y canal de conocimiento)
+- **Quién y alcance.** Antigravity (`scoped-implementer`, perfil `inherit` heredado de la sesión principal de Antigravity) en rama `feat/req-2-lenguas-y-canal`. Alcance estricto sobre secciones 2, 5 (salvo «Reporte cruzado», diferido a R4) y 6 del plan externo, sin tocar `AdminProfilesPage.tsx`, `docs/ARQUITECTURA.md` ni `docs/plans/plan-maestro.md`.
+- **Fase RED (`r2-red.txt`).** Se agregaron y ajustaron las pruebas unitarias y de componentes de R2 antes de implementar:
+  - API: **4** archivos fallando (`canonical-forms.test.ts`, `form-validation.test.ts`, `spreadsheet-schema.test.ts`, `notification-templates.test.ts`), **18 failed | 63 passed (81)**.
+  - Web: **5** archivos fallando (`DynamicForm.test.tsx`, `preinscription-form-view-model.test.ts`, `PreinscriptionSummary.test.tsx`, `PreinscriptionWizard.test.tsx`, `UniversalFields.test.tsx`), **22 failed | 50 passed (72)**.
+- **Decisiones tomadas.**
+  - **Fuente única en `@flacso/contracts`:** se agregó `InputType` `'checkbox_group'` en `catalog.ts`, se creó `packages/contracts/src/channel-options.ts` con las constantes y helpers compartidos (`LANGUAGE_OPTIONS`, `parseLenguasValue`, `serializeLenguasValue`, `CHANNEL_OPTIONS`, `OTHER_CHANNEL_OPTIONS`, `RECOMMENDATION_DETAIL_OPTIONS`, `getChannelDetailConfig`, `getChannelLabel`, `formatChannelListLabels`) y se subió `CANONICAL_SCHEMA_VERSION` a `'canonical-v3'` en `canonical-forms.ts`.
+  - **Comparabilidad histórica vs. presentación:** en BD y planillas se conservan los valores clave de `fuente` (`Web`, `Mailing`, `Linkedin`, `Recomendacion`, etc.) y `fuenteOtros` separados por coma, mientras que `PreinscriptionSummary.tsx` y `notification-templates.ts` traducen esas claves a su texto visible actual.
+  - **Columnas aditivas garantizadas en planillas existentes:** `buildSpreadsheetSchema` incluye `Detalle del canal` y `Otros canales` en `requiredColumns` aunque sean opcionales (junto a `Lenguas que lee` obligatorio), asegurando que `resolveAdditiveHeaders` / `appendByHeaders` las agreguen sin perder columnas existentes o manuales.
+  - **Limpieza automática al cambiar de canal:** tanto `PreinscriptionWizard.tsx` como `DynamicForm.tsx` limpian `fuenteDetalle` y sus errores cliente/servidor al cambiar `fuente`, validan `Recomendacion` contra `RECOMMENDATION_DETAIL_OPTIONS`, y `CheckboxGroupField.tsx` mantiene un borrador local `otherDraft` para conservar espacios y comas al escribir en `"¿Cuál?"` mientras dispara `onBlur` solo al salir del `<fieldset>` completo; además `parseLenguasValue` trata todo el resto de la cadena tras `Otra:` como texto libre para evitar secuestro de tokens.
+- **Archivos tocados (37 en total: 35 modificados + 2 nuevos).**
+  - `packages/contracts/src/catalog.ts`, `packages/contracts/src/channel-options.ts` *(nuevo)*, `packages/contracts/src/canonical-forms.ts`, `packages/contracts/src/index.ts`.
+  - `apps/api/src/domain/form-validation.ts`, `apps/api/src/domain/spreadsheet-schema.ts`, `apps/api/src/infrastructure/email/notification-templates.ts`.
+  - `apps/web/src/components/CheckboxGroupField.tsx` *(nuevo)*, `apps/web/src/components/UniversalFields.tsx`, `apps/web/src/components/PreinscriptionWizard.tsx`, `apps/web/src/components/DynamicForm.tsx`, `apps/web/src/components/PreinscriptionSummary.tsx`, `apps/web/src/components/preinscription-form-view-model.ts`, `apps/web/src/form.css`.
+  - Pruebas API: `apps/api/src/domain/canonical-forms.test.ts`, `apps/api/src/domain/form-validation.test.ts`, `apps/api/src/domain/spreadsheet-schema.test.ts`, `apps/api/src/infrastructure/email/notification-templates.test.ts`, `apps/api/src/domain/document-rules.test.ts`, `apps/api/src/application/catalog.test.ts`, `apps/api/src/application/get-target-form.test.ts`, `apps/api/src/application/submit-preinscription.test.ts`, `apps/api/src/presentation/http/document-flow.integration.test.ts`, `apps/api/src/presentation/http/submission-file-validation.test.ts`, `apps/api/src/presentation/http/submission-files.test.ts`, `apps/api/src/presentation/http/submission-lease.test.ts`, `apps/api/src/presentation/http/submission-pinning.test.ts`, `apps/api/src/presentation/http/submission-routes.test.ts`, `apps/api/src/presentation/http/submission-sheets-attempts.test.ts`.
+  - Pruebas Web y E2E: `apps/web/src/components/UniversalFields.test.tsx`, `apps/web/src/components/PreinscriptionSummary.test.tsx`, `apps/web/src/components/preinscription-form-view-model.test.ts`, `apps/web/src/components/DynamicForm.test.tsx`, `apps/web/src/components/PreinscriptionWizard.test.tsx`, `tests/e2e/preinscriptions.spec.ts`, `tests/e2e/document-flow.spec.ts`.
+  - `docs/plans/bitacora.md`: esta entrada y actualización de estado.
+- **Verificaciones tras la última edición (`r2-green.txt`).**
+  - `pnpm --filter @flacso/contracts build`: **EXIT_CODE 0**.
+  - `pnpm typecheck`: **EXIT_CODE 0**.
+  - `pnpm --filter web test`: **39/39** archivos, **249/249** tests en verde.
+  - `pnpm --filter api test`: **94** archivos en verde y **13** archivos omitidos (`107` en total), **817** tests en verde y **74** omitidos (`891` en total; los omitidos son pruebas de integración PostgreSQL que requieren `TEST_DATABASE_URL`).
+  - `node scripts/ci/check-hygiene.mjs --all`: **OK** (`462` archivos revisados).
+- **Pendientes y no verificados.**
+  - No se ejecutaron `pnpm build` ni `pnpm e2e` en navegador real (la verificación visual a `360px` y los flujos E2E quedan para QA/CI).
+  - R4 actualizará el texto fijo de `AdminProfilesPage.tsx` (`canonical-v2` -> `canonical-v3`), `docs/ARQUITECTURA.md` y el reporte cruzado CSV.
 
 ### 2026-12-08 17:46 -03:00: Requisitos de ingreso / R1 (Ayudas por documento y siguientes pasos de maestría)
 - **Quién y alcance.** Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) en rama `feat/req-1-ayudas-y-siguientes-pasos` sobre `38c65f8` (PR #52). Un implementador previo dejó avanzados los cambios iniciales de R1 (con falla controlada en `r1-red.txt`: 4 archivos / 5 tests fallando en `apps/web`); en esta sesión se auditaron todos los archivos contra las secciones 1 y 4 del plan externo, se corrigieron defectos detectados, se ampliaron las pruebas y se completó la verificación GREEN y esta bitácora (sin tocar `docs/plans/plan-maestro.md`).

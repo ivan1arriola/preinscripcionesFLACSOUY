@@ -47,6 +47,7 @@ describe('submitPreinscription Use Case', () => {
     estudios: 'Licenciatura',
     posgradoFlacso: 'No',
     posgradoCual: '',
+    lenguas: 'Inglés',
     orientacion: 'Educación',
     mencion: 'Tecnología Educativa',
     sinTituloActual: 'No',
@@ -79,7 +80,7 @@ describe('submitPreinscription Use Case', () => {
     expect(repo.submissions).toHaveLength(1);
     expect(repo.submissions[0]?.targetId).toBe('davia-c11');
     expect(repo.submissions[0]?.configRevision).toBe(rev);
-    expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v2');
+    expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v3');
     expect(repo.submissions[0]?.profileSnapshot).toBeDefined();
     expect(repo.submissions[0]?.values.nombre1).toBe('Valeria');
     expect(repo.submissions[0]?.values.documento).toBe('3.456.789-4');
@@ -298,12 +299,12 @@ describe('submitPreinscription Use Case', () => {
       files: baseFiles,
     });
     expect(firstResult.ok).toBe(true);
-    expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v2');
+    expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v3');
 
     // Second submission using outdated revision must be rejected
     const secondResult = await submitPreinscription(catalog, repo, {
       targetId: 'davia-c11',
-      configRevision: 'outdated-wp-rev:canonical-v2',
+      configRevision: 'outdated-wp-rev:canonical-v3',
       values: validValues,
       files: baseFiles,
     });
@@ -313,7 +314,7 @@ describe('submitPreinscription Use Case', () => {
 
     // Prior submission remains intact with its original snapshot
     expect(repo.submissions).toHaveLength(1);
-    expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v2');
+    expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v3');
   });
 
   it('rejects a closed target and does not persist', async () => {
@@ -589,7 +590,7 @@ describe('submitPreinscription Use Case', () => {
 
       expect(result.ok).toBe(true);
       expect(repo.submissions).toHaveLength(1);
-      expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v2');
+      expect(repo.submissions[0]?.profileVersionId).toBe('canonical-v3');
     });
   });
 });

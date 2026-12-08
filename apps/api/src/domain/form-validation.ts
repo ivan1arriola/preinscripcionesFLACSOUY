@@ -1,6 +1,16 @@
 import type { FormDefinition, SubmissionFileToken, ValidationResult } from '@flacso/contracts';
+import {
+  LANGUAGE_NONE_OPTION,
+  RECOMMENDATION_DETAIL_OPTIONS,
+  VALID_CHANNEL_VALUES,
+  VALID_OTHER_CHANNEL_VALUES,
+  getChannelDetailConfig,
+  parseLenguasValue,
+} from '@flacso/contracts';
 import { isValidUruguayanCedula, normalizePhoneToE164 } from './identity-validation.js';
 import { isValidEmail } from './email-validation.js';
+
+const RECOMMENDATION_DETAIL_SET = new Set<string>(RECOMMENDATION_DETAIL_OPTIONS);
 
 const DOCUMENT_TYPES = new Set(['cedula_uruguaya', 'pasaporte', 'documento_extranjero']);
 const GENDER_VALUES = new Set([
@@ -156,6 +166,43 @@ export function validateSubmission(
   }
   if (posgradoFlacso === 'Si' && !values.posgradoCual?.trim()) {
     addError('posgradoCual', 'Indicá cuál posgrado cursaste en FLACSO.');
+  }
+
+  const lenguas = values.lenguas?.trim() ?? '';
+  if (lenguas) {
+    const parsedLenguas = parseLenguasValue(lenguas);
+    if (parsedLenguas.invalidTokens.length > 0) {
+      addError('lenguas', 'Seleccioná opciones válidas de lengua.');
+    } else if (parsedLenguas.selected.includes(LANGUAGE_NONE_OPTION) && (parsedLenguas.selected.length > 1 || parsedLenguas.hasOther)) {
+      addError('lenguas', 'No podés combinar «Ninguna» con otras lenguas.');
+    } else if (parsedLenguas.hasOther && !parsedLenguas.otherText) {
+      addError('lenguas', 'Indicá cuál otra lengua podés leer.');
+    } else if (!parsedLenguas.hasOther && parsedLenguas.selected.length === 0) {
+      addError('lenguas', 'Seleccioná al menos una opción de lengua.');
+    }
+  }
+
+  const fuente = values.fuente?.trim() ?? '';
+  if (fuente && !VALID_CHANNEL_VALUES.has(fuente)) {
+    addError('fuente', 'El canal seleccionado no es válido.');
+  }
+
+  const fuenteDetalle = values.fuenteDetalle?.trim() ?? '';
+  const channelDetail = getChannelDetailConfig(fuente);
+  if (channelDetail?.required && !fuenteDetalle) {
+    addError('fuenteDetalle', 'Indicá cuál fue el medio por el que conociste esta propuesta.');
+  } else if (fuente === 'Recomendacion' && fuenteDetalle && !RECOMMENDATION_DETAIL_SET.has(fuenteDetalle)) {
+    addError('fuenteDetalle', 'La opción de recomendación seleccionada no es válida.');
+  } else if (fuente && !channelDetail && fuenteDetalle) {
+    addError('fuenteDetalle', 'El detalle del canal no aplica al medio seleccionado.');
+  }
+
+  const fuenteOtros = values.fuenteOtros?.trim() ?? '';
+  if (fuenteOtros) {
+    const selectedOtherChannels = fuenteOtros.split(',').map((item) => item.trim());
+    if (selectedOtherChannels.some((item) => !item || !VALID_OTHER_CHANNEL_VALUES.has(item))) {
+      addError('fuenteOtros', 'Alguno de los otros canales seleccionados no es válido.');
+    }
   }
 
   const sinTituloActual = values.sinTituloActual?.trim();

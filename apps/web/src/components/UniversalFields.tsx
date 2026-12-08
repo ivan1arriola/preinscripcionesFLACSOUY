@@ -2,6 +2,17 @@ import React, { useEffect, useState } from 'react';
 import * as Flags from 'country-flag-icons/react/3x2';
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import type { AgreementOption, InputDefinition } from '@flacso/contracts';
+import {
+  CHANNEL_OPTIONS,
+  LANGUAGE_NONE_OPTION,
+  LANGUAGE_OPTIONS,
+  LANGUAGE_OTHER_OPTION,
+  OTHER_CHANNEL_OPTIONS,
+  getChannelDetailConfig,
+  parseLenguasValue,
+  serializeLenguasValue,
+} from '@flacso/contracts';
+import { CheckboxGroupField } from './CheckboxGroupField.js';
 import { CountrySelect } from './CountrySelect.js';
 import { COUNTRY_KEYS } from '../domain/countries.js';
 
@@ -23,7 +34,7 @@ const choices: Record<string, Array<[string, string]>> = {
   aceptaDifusion: [['No', 'No'], ['Si', 'Sí']],
   aceptaComunicaciones: [['No', 'No'], ['Si', 'Sí']],
   posgradoFlacso: [['No', 'No'], ['Si', 'Sí']],
-  fuente: [['Facebook', 'Facebook'], ['Twitter', 'Twitter'], ['Instagram', 'Instagram'], ['Linkedin', 'LinkedIn'], ['Web', 'Web'], ['Recomendacion', 'Recomendación'], ['Mailing', 'Mailing'], ['Otro', 'Otro']],
+  fuente: CHANNEL_OPTIONS.map((option) => [option.value, option.label]),
 };
 
 const formatCedula = (value: string) => {
@@ -50,7 +61,7 @@ const phonePlaceholders: Partial<Record<CountryCode, string>> = {
 const phonePlaceholderFor = (country: CountryCode) => phonePlaceholders[country] ?? 'Número local';
 const yesNoKeys = new Set(['tieneConvenio', 'aceptaDifusion', 'aceptaComunicaciones', 'posgradoFlacso']);
 // Campos que ocupan todo el ancho de la grilla; el resto se acomoda de a dos (nombres con apellidos, por ejemplo).
-const wideKeys = new Set(['celular', 'domicilio', 'estudios', 'generoOtra', 'posgradoCual', 'convenioWordpressId', 'fuente', 'tituloDenominacion', ...yesNoKeys]);
+const wideKeys = new Set(['celular', 'domicilio', 'estudios', 'generoOtra', 'posgradoCual', 'lenguas', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'tituloDenominacion', ...yesNoKeys]);
 
 // Atributos autocomplete para que el navegador (y sobre todo el celular) complete los datos conocidos.
 const autocompleteByKey: Record<string, string> = {
@@ -99,6 +110,7 @@ export const UniversalFields: React.FC<UniversalFieldsProps> = ({ inputs, values
     if (input.key === 'generoOtra') return values.genero === 'Otra';
     if (input.key === 'convenioWordpressId') return values.tieneConvenio === 'Si';
     if (input.key === 'posgradoCual') return values.posgradoFlacso === 'Si';
+    if (input.key === 'fuenteDetalle') return Boolean(getChannelDetailConfig(values.fuente));
     return true;
   };
 
@@ -138,19 +150,82 @@ export const UniversalFields: React.FC<UniversalFieldsProps> = ({ inputs, values
   return <div className="fields-grid">{inputs.filter(visible).map((input) => {
     const issuerLocked = input.key === 'paisEmisorDocumento' && isUruguayanCedula;
     const value = issuerLocked ? 'Uruguay' : values[input.key] || ''; const error = errors[input.key]; const options = choices[input.key];
-    const label = input.key === 'documento' && isUruguayanCedula ? 'Cédula de identidad uruguaya' : input.label;
+    const detailConfig = input.key === 'fuenteDetalle' ? getChannelDetailConfig(values.fuente) : null;
+    const isCheckboxGroup = input.type === 'checkbox_group' || input.key === 'lenguas' || input.key === 'fuenteOtros';
+    const label = input.key === 'documento' && isUruguayanCedula
+      ? 'Cédula de identidad uruguaya'
+      : detailConfig
+      ? detailConfig.label
+      : input.label;
+    const isRequired = input.required || Boolean(detailConfig?.required);
     const phoneInputValue = input.key === 'celular' ? phoneDraft : value;
     const errorId = `error-${input.key}`;
     const describedBy = (...ids: Array<string | false | undefined>) => ids.filter(Boolean).join(' ') || undefined;
     const invalid = error ? true : undefined;
-    const isWide = wideKeys.has(input.key) || input.type === 'textarea';
+    const isWide = wideKeys.has(input.key) || input.type === 'textarea' || isCheckboxGroup;
     const blur = () => onBlurField?.(input.key);
     const autoComplete = autocompleteByKey[input.key];
     const isCountry = COUNTRY_KEYS.has(input.key);
     const cedulaOk = isValidCedula(value);
+    const parsedLenguas = input.key === 'lenguas' ? parseLenguasValue(value) : null;
+    const selectedLenguas = parsedLenguas
+      ? [...parsedLenguas.selected, ...(parsedLenguas.hasOther ? [LANGUAGE_OTHER_OPTION] : [])]
+      : [];
+    const selectedOtros = input.key === 'fuenteOtros'
+      ? value.split(',').map((item) => item.trim()).filter(Boolean)
+      : [];
     return <div key={input.key} className={`field-group${isWide ? ' field-group--wide' : ''}${error ? ' has-error' : ''}`}>
-      <label htmlFor={`input-${input.key}`} className="field-label">{label} {input.required && <span className="field-required">*</span>}</label>
-      {input.key === 'celular' ? <>
+      {!isCheckboxGroup && (
+        <label htmlFor={`input-${input.key}`} className="field-label">{label} {isRequired && <span className="field-required">*</span>}</label>
+      )}
+      {input.key === 'lenguas' ? (
+        <CheckboxGroupField
+          inputKey={input.key}
+          label={label}
+          required={isRequired}
+          options={LANGUAGE_OPTIONS.map((option) => ({ value: option, label: option }))}
+          selectedValues={selectedLenguas}
+          disabled={disabled}
+          error={error}
+          exclusiveValue={LANGUAGE_NONE_OPTION}
+          otherValue={LANGUAGE_OTHER_OPTION}
+          otherText={parsedLenguas?.otherText ?? ''}
+          otherPlaceholder="Indicá la lengua (ej. alemán, italiano)"
+          onSelectionChange={(nextSelected, nextOtherText) => handleChange('lenguas', serializeLenguasValue(nextSelected, nextOtherText))}
+          onBlur={blur}
+        />
+      ) : input.key === 'fuenteOtros' ? (
+        <CheckboxGroupField
+          inputKey={input.key}
+          label={label}
+          required={isRequired}
+          options={OTHER_CHANNEL_OPTIONS}
+          selectedValues={selectedOtros}
+          disabled={disabled}
+          error={error}
+          onSelectionChange={(nextSelected) => {
+            const ordered = OTHER_CHANNEL_OPTIONS.map((opt) => opt.value).filter((opt) => nextSelected.includes(opt));
+            handleChange('fuenteOtros', ordered.join(', '));
+          }}
+          onBlur={blur}
+        />
+      ) : detailConfig?.kind === 'select' ? (
+        <select
+          id={`input-${input.key}`}
+          name={input.key}
+          value={value}
+          onChange={(event) => handleChange(input.key, event.target.value)}
+          onBlur={blur}
+          disabled={disabled}
+          aria-invalid={invalid}
+          aria-describedby={describedBy(error && errorId)}
+        >
+          <option value="">Seleccioná una opción</option>
+          {detailConfig.options.map((optionLabel) => (
+            <option key={optionLabel} value={optionLabel}>{optionLabel}</option>
+          ))}
+        </select>
+      ) : input.key === 'celular' ? <>
         <label htmlFor="phone-country" className="sr-only">País del teléfono</label>
         <div className="phone-input">
           <div className="phone-country-control">

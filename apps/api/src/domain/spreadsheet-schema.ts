@@ -1,4 +1,5 @@
 import type { AgreementOption, FormDefinition } from '@flacso/contracts';
+import { getChannelDetailConfig } from '@flacso/contracts';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 
 export const SPREADSHEET_TRACKING_COLUMN = 'ID de seguimiento';
@@ -9,6 +10,8 @@ export const SPREADSHEET_PHONE_COUNTRY_COLUMN = 'País del celular';
 export const SPREADSHEET_DOCUMENTS_FOLDER_COLUMN = 'Carpeta de documentos';
 
 const COLLAPSED_INPUT_KEYS = new Set(['posgradoCual', 'convenioWordpressId', 'generoOtra', 'sinTituloActual']);
+// Campos opcionales cuyas columnas deben garantizarse igual en planillas ya existentes.
+const ALWAYS_REQUIRED_SPREADSHEET_INPUT_KEYS = new Set(['fuenteDetalle', 'fuenteOtros']);
 
 export interface SpreadsheetSchema {
   headers: string[];
@@ -49,7 +52,9 @@ export function buildSpreadsheetSchema(form: FormDefinition): SpreadsheetSchema 
     if (COLLAPSED_INPUT_KEYS.has(input.key)) continue;
     const column = spreadsheetColumnForInput(input.key, input.spreadsheetColumn ?? input.label);
     if (!headers.includes(column)) headers.push(column);
-    if (input.required && !requiredColumns.includes(column)) requiredColumns.push(column);
+    if ((input.required || ALWAYS_REQUIRED_SPREADSHEET_INPUT_KEYS.has(input.key)) && !requiredColumns.includes(column)) {
+      requiredColumns.push(column);
+    }
 
     if (input.key === 'celular') {
       if (!headers.includes(SPREADSHEET_PHONE_COUNTRY_COLUMN)) {
@@ -119,6 +124,10 @@ export function buildSpreadsheetValues(
     if (input.key === 'celular') {
       values[column] = normalizedValues.celular ?? '';
       values[SPREADSHEET_PHONE_COUNTRY_COLUMN] = extractPhoneCountryCode(normalizedValues.celular ?? '');
+      continue;
+    }
+    if (input.key === 'fuenteDetalle') {
+      values[column] = getChannelDetailConfig(normalizedValues.fuente) ? (normalizedValues.fuenteDetalle ?? '') : '';
       continue;
     }
     values[column] = normalizedValues[input.key] ?? '';

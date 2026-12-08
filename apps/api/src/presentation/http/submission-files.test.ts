@@ -56,6 +56,7 @@ const values = {
   aceptaComunicaciones: 'Si',
   estudios: 'Licenciatura',
   posgradoFlacso: 'No',
+  lenguas: 'Inglés',
   tituloDenominacion: 'Licenciatura',
   sinTituloActual: 'No',
   institucion: 'UdelaR',
@@ -69,7 +70,7 @@ const testFiles = [
 ];
 
 async function setup(drive: GoogleDriveRepositoryPort, spreadsheet?: SpreadsheetRepository) {
-  const effectiveRevision = `${target.configRevision}:canonical-v2`;
+  const effectiveRevision = `${target.configRevision}:canonical-v3`;
 
   const catalog: AcademicCatalog = {
     getTarget: async () => target,

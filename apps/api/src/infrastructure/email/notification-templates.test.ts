@@ -320,3 +320,66 @@ describe('Qué sigue en el correo de confirmación (R1)', () => {
 function escapeForAssert(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 }
+
+describe('Lenguas y canal visible en correos (R2)', () => {
+  const baseSnapshot: SubmissionNotificationSnapshot = {
+    submissionId: 'sub_r2',
+    targetId: 'diploma-x',
+    targetTitle: 'Diploma X',
+    targetKind: 'academic_offer',
+    applicantEmail: 'postulante@example.com',
+    applicantName: 'Ana Silva',
+    orderedFieldKeys: [
+      'email',
+      'lenguas',
+      'fuente',
+      'fuenteDetalle',
+      'fuenteOtros',
+    ],
+    values: {
+      email: { key: 'email', label: 'Correo electrónico', value: 'postulante@example.com' },
+      lenguas: { key: 'lenguas', label: '¿En qué lenguas extranjeras podés leer textos?', value: 'Inglés, Otra: alemán' },
+      fuente: { key: 'fuente', label: '¿Cuál fue el principal medio por el que conociste esta propuesta?', value: 'Mailing' },
+      fuenteDetalle: { key: 'fuenteDetalle', label: 'Detalle del canal', value: 'Boletín de abril' },
+      fuenteOtros: { key: 'fuenteOtros', label: '¿Dónde más viste información? (opcional)', value: 'Web, Linkedin, Recomendacion' },
+    },
+    spreadsheetRowUrl: 'https://docs.google.com/spreadsheets/d/x/edit',
+    documentsFolderUrl: 'https://drive.google.com/drive/folders/x',
+    templateVersion: 'preinscription-notification-v1',
+  };
+
+  it('muestra lenguas en Formación y traduce los valores de fuente y fuenteOtros a su texto visible', () => {
+    for (const message of [
+      renderApplicantNotification(baseSnapshot),
+      renderOperationalNotification(baseSnapshot, 'target', 'coord@example.test'),
+    ]) {
+      expect(message.text).toContain('FORMACIÓN');
+      expect(message.text).toContain('¿En qué lenguas extranjeras podés leer textos?: Inglés, Otra: alemán');
+      expect(message.text).toContain('Correo de FLACSO Uruguay');
+      expect(message.text).toContain('Detalle del canal: Boletín de abril');
+      expect(message.text).toContain('Sitio web de FLACSO Uruguay, LinkedIn, Recomendación de una persona');
+
+      expect(message.html).toContain('Inglés, Otra: alemán');
+      expect(message.html).toContain('Correo de FLACSO Uruguay');
+      expect(message.html).toContain('Sitio web de FLACSO Uruguay, LinkedIn, Recomendación de una persona');
+      expect(message.html).not.toContain('>Mailing<');
+      expect(message.html).not.toContain('>Recomendacion<');
+    }
+  });
+
+  it('no marca fuenteDetalle ni fuenteOtros como faltantes cuando están vacíos', () => {
+    const emptyExtras: SubmissionNotificationSnapshot = {
+      ...baseSnapshot,
+      values: {
+        ...baseSnapshot.values,
+        fuente: { key: 'fuente', label: '¿Cuál fue el principal medio por el que conociste esta propuesta?', value: 'Web' },
+        fuenteDetalle: { key: 'fuenteDetalle', label: 'Detalle del canal', value: '-' },
+        fuenteOtros: { key: 'fuenteOtros', label: '¿Dónde más viste información? (opcional)', value: '-' },
+      },
+    };
+    const message = renderApplicantNotification(emptyExtras);
+    expect(message.text).toContain('Sitio web de FLACSO Uruguay');
+    expect(message.text).not.toContain('No completados:');
+    expect(message.html).not.toContain('No completados:');
+  });
+});

@@ -1,5 +1,11 @@
 import React, { useState } from 'react';
 import type { FormDefinition, FormStepDefinition, SubmissionFileToken } from '@flacso/contracts';
+import {
+  LANGUAGE_NONE_OPTION,
+  RECOMMENDATION_DETAIL_OPTIONS,
+  getChannelDetailConfig,
+  parseLenguasValue,
+} from '@flacso/contracts';
 import { WizardProgress } from './WizardProgress.js';
 import { FormStep } from './FormStep.js';
 import { PreinscriptionSummary } from './PreinscriptionSummary.js';
@@ -121,13 +127,20 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   };
 
   const handleInputChange = (key: string, value: string) => {
-    setValues((prev) => ({ ...prev, [key]: value }));
+    const channelChanged = key === 'fuente' && value !== (values.fuente ?? '');
+    setValues((prev) => ({
+      ...prev,
+      [key]: value,
+      ...(key === 'fuente' && value !== (prev.fuente ?? '') ? { fuenteDetalle: '' } : {}),
+    }));
     setClientErrors((prev) => {
       const next = { ...prev };
       delete next[key];
+      if (channelChanged) delete next.fuenteDetalle;
       return next;
     });
     clearServerError(key);
+    if (channelChanged) clearServerError('fuenteDetalle');
     if (key === 'sinTituloActual' && (value === 'Si' || value === 'true')) {
       clearServerError('titulo', 'tituloDenominacion');
     }
@@ -157,6 +170,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     if (key === 'convenioWordpressId') return values.tieneConvenio === 'Si';
     if (key === 'posgradoCual') return values.posgradoFlacso === 'Si';
     if (key === 'paisEmisorDocumento') return values.tipoDocumento !== 'cedula_uruguaya';
+    if (key === 'fuenteDetalle') return Boolean(getChannelDetailConfig(values.fuente));
     return true;
   };
 
@@ -176,10 +190,10 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
         return ['paisResidencia', 'ciudadResidencia', 'domicilio', 'celular', 'telefono', 'email', 'emailConfirmacion', 'ocupacion'].includes(i.key);
       }
       if (stepToValidate.id === 'academico') {
-        return ['estudios', 'posgradoFlacso', 'posgradoCual', 'orientacion', 'mencion', 'tituloDenominacion', 'sinTituloActual'].includes(i.key);
+        return ['estudios', 'posgradoFlacso', 'posgradoCual', 'lenguas', 'orientacion', 'mencion', 'tituloDenominacion', 'sinTituloActual'].includes(i.key);
       }
       if (stepToValidate.id === 'declaracion') {
-        return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
+        return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
       }
       return steps.findIndex((s) => s.id === stepToValidate.id) === 0;
     });
@@ -206,6 +220,19 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
       if (values.posgradoFlacso === 'Si' && !(values.posgradoCual || '').trim()) {
         errors.posgradoCual = 'Debe especificar qué posgrado cursó en FLACSO.';
       }
+      const lenguasRaw = (values.lenguas || '').trim();
+      if (lenguasRaw) {
+        const parsedLenguas = parseLenguasValue(lenguasRaw);
+        if (parsedLenguas.invalidTokens.length > 0) {
+          errors.lenguas = 'Seleccioná opciones válidas de lengua.';
+        } else if (parsedLenguas.selected.includes(LANGUAGE_NONE_OPTION) && (parsedLenguas.selected.length > 1 || parsedLenguas.hasOther)) {
+          errors.lenguas = 'No podés combinar «Ninguna» con otras lenguas.';
+        } else if (parsedLenguas.hasOther && !parsedLenguas.otherText) {
+          errors.lenguas = 'Indicá cuál otra lengua podés leer.';
+        } else if (!parsedLenguas.hasOther && parsedLenguas.selected.length === 0) {
+          errors.lenguas = 'Seleccioná al menos una opción de lengua.';
+        }
+      }
     }
 
     if (stepToValidate.id === 'orientacion') {
@@ -228,6 +255,17 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     if (stepToValidate.id === 'declaracion') {
       if (values.tieneConvenio === 'Si' && !(values.convenioWordpressId || '').trim()) {
         errors.convenioWordpressId = 'Debe seleccionar el convenio correspondiente.';
+      }
+      const detailConfig = getChannelDetailConfig(values.fuente);
+      const fuenteDetalle = (values.fuenteDetalle || '').trim();
+      if (detailConfig?.required && !fuenteDetalle) {
+        errors.fuenteDetalle = 'Indicá cuál fue el medio por el que conociste esta propuesta.';
+      } else if (
+        values.fuente === 'Recomendacion' &&
+        fuenteDetalle &&
+        !(RECOMMENDATION_DETAIL_OPTIONS as readonly string[]).includes(fuenteDetalle)
+      ) {
+        errors.fuenteDetalle = 'La opción de recomendación seleccionada no es válida.';
       }
     }
 
@@ -395,10 +433,10 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
       return ['paisResidencia', 'ciudadResidencia', 'domicilio', 'celular', 'telefono', 'email', 'emailConfirmacion', 'ocupacion'].includes(i.key);
     }
     if (currentStep.id === 'academico') {
-      return ['estudios', 'posgradoFlacso', 'posgradoCual', 'orientacion', 'mencion', 'tituloDenominacion', 'sinTituloActual'].includes(i.key);
+      return ['estudios', 'posgradoFlacso', 'posgradoCual', 'lenguas', 'orientacion', 'mencion', 'tituloDenominacion', 'sinTituloActual'].includes(i.key);
     }
     if (currentStep.id === 'declaracion') {
-      return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
+      return ['tieneConvenio', 'convenioWordpressId', 'fuente', 'fuenteDetalle', 'fuenteOtros', 'aceptaDifusion', 'aceptaComunicaciones'].includes(i.key);
     }
     return currentStepIndex === 0;
   });
