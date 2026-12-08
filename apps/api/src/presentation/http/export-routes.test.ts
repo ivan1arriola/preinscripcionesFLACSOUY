@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from './app.js';
 import { FixtureAcademicCatalog } from '../../infrastructure/fixtures/fixture-academic-catalog.js';
-import type { PreinscriptionExportRow } from '../../domain/preinscription-export.js';
+import { EXPORT_VALUE_KEYS, toExportItem, type PreinscriptionExportRow } from '../../domain/preinscription-export.js';
 
 const TOKEN = 't'.repeat(32);
 const PII_TOKEN = 'p'.repeat(32);
@@ -196,5 +196,28 @@ describe('GET /api/export/preinscripciones', () => {
     } finally {
       process.off('unhandledRejection', onRejection);
     }
+  });
+
+  it('excluye apoyosAccesibilidad de EXPORT_VALUE_KEYS y de la exportación aunque exista en row.values (R3)', async () => {
+    expect(EXPORT_VALUE_KEYS as readonly string[]).not.toContain('apoyosAccesibilidad');
+
+    const rowWithHealthData = {
+      ...row,
+      values: {
+        ...row.values,
+        apoyosAccesibilidad: 'Dato sensible de accesibilidad',
+      },
+    } as unknown as PreinscriptionExportRow;
+
+    const exportedItem = toExportItem(rowWithHealthData, undefined, HASH_KEY, true);
+    expect(JSON.stringify(exportedItem)).not.toContain('Dato sensible de accesibilidad');
+    expect(JSON.stringify(exportedItem)).not.toContain('apoyosAccesibilidad');
+
+    listForExport.mockResolvedValueOnce({ rows: [rowWithHealthData], total: 1 });
+    const response = await get('', PII_TOKEN);
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).not.toContain('Dato sensible de accesibilidad');
+    expect(body).not.toContain('apoyosAccesibilidad');
   });
 });

@@ -150,6 +150,7 @@ export function buildSummarySections(
               'fuente',
               'fuenteDetalle',
               'fuenteOtros',
+              'apoyosAccesibilidad',
               'aceptaDifusion',
               'aceptaComunicaciones',
             ].includes(i.key);

@@ -4,6 +4,7 @@ import {
   type SubmissionNotificationSnapshot,
   type FormFieldInfo,
 } from './notification-snapshot.js';
+import { getCanonicalFormDefinition } from '../domain/canonical-forms.js';
 import type { AcademicTarget } from '@flacso/contracts';
 
 describe('SubmissionNotificationSnapshot', () => {
@@ -151,5 +152,75 @@ describe('offerType del snapshot (R1)', () => {
   it('deja offerType indefinido cuando no hay dato', () => {
     const { offerType: _omit, ...sinTipo } = target;
     expect(buildSubmissionNotificationSnapshot({ ...base, target: sinTipo }).offerType).toBeUndefined();
+  });
+});
+
+describe('Exclusión de apoyosAccesibilidad en snapshot (R3)', () => {
+  const target: AcademicTarget = {
+    id: 'diploma-r3',
+    kind: 'academic_offer',
+    title: 'Diploma R3',
+    offerType: 'diploma',
+    registrationOpen: true,
+    configRevision: 'rev-r3',
+    orientations: [],
+    mentions: [],
+  };
+
+  it('excluye apoyosAccesibilidad de values y orderedFieldKeys aunque venga en formDefinition y payload', () => {
+    const composed = getCanonicalFormDefinition(target);
+    expect(composed.ok).toBe(true);
+    if (!composed.ok) return;
+
+    const snapshot = buildSubmissionNotificationSnapshot({
+      submissionId: 'sub_r3_snap',
+      target,
+      formDefinition: composed.value,
+      payload: {
+        nombre1: 'Lucía',
+        email: 'lucia@example.com',
+        apoyosAccesibilidad: 'Necesito subtítulos en vivo',
+      },
+      spreadsheetRowUrl: 'https://docs.google.com/spreadsheets/d/x/edit',
+      documentsFolderUrl: 'https://drive.google.com/drive/folders/x',
+    });
+
+    expect(snapshot.values.apoyosAccesibilidad).toBeUndefined();
+    expect(snapshot.orderedFieldKeys).not.toContain('apoyosAccesibilidad');
+  });
+
+  it('excluye apoyosAccesibilidad aunque venga en fields explícitos o solo como campo extra en payload', () => {
+    const snapshot = buildSubmissionNotificationSnapshot({
+      submissionId: 'sub_r3_extra',
+      target,
+      fields: [
+        { key: 'email', label: 'Correo', type: 'email', required: true },
+        { key: 'apoyosAccesibilidad', label: 'Apoyos de accesibilidad', type: 'textarea', required: false },
+      ],
+      payload: {
+        email: 'lucia@example.com',
+        apoyosAccesibilidad: 'Texto sensible de salud',
+      },
+      spreadsheetRowUrl: '',
+      documentsFolderUrl: '',
+    });
+
+    expect(snapshot.values.apoyosAccesibilidad).toBeUndefined();
+    expect(snapshot.orderedFieldKeys).not.toContain('apoyosAccesibilidad');
+
+    const extraOnly = buildSubmissionNotificationSnapshot({
+      submissionId: 'sub_r3_extra_only',
+      target,
+      fields: [{ key: 'email', label: 'Correo', type: 'email', required: true }],
+      payload: {
+        email: 'lucia@example.com',
+        apoyosAccesibilidad: 'Texto sensible extra',
+      },
+      spreadsheetRowUrl: '',
+      documentsFolderUrl: '',
+    });
+
+    expect(extraOnly.values.apoyosAccesibilidad).toBeUndefined();
+    expect(extraOnly.orderedFieldKeys).not.toContain('apoyosAccesibilidad');
   });
 });

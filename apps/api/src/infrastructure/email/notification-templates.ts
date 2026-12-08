@@ -152,7 +152,7 @@ function buildModel(snapshot: SubmissionNotificationSnapshot): NotificationModel
   const missing: string[] = [];
 
   for (const key of orderedKeys) {
-    if (key === 'orientacion') continue;
+    if (key === 'orientacion' || key === 'apoyosAccesibilidad') continue;
     const item = snapshot.values[key];
     if (!item) continue;
 

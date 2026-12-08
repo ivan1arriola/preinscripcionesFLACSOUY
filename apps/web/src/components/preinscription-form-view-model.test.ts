@@ -86,4 +86,19 @@ describe('mobile preinscription form view model', () => {
       'fuenteOtros',
     ]);
   });
+
+  it('incluye apoyosAccesibilidad en declaracion aun sin stepId (R3)', () => {
+    const sections = getMobileFormSections(
+      form({
+        inputs: [
+          { key: 'fuente', label: 'Fuente', type: 'select', required: true, position: 1 },
+          { key: 'apoyosAccesibilidad', label: 'Apoyos de accesibilidad', type: 'textarea', required: false, position: 2 },
+        ],
+        orientations: [],
+        mentions: [],
+      }),
+    );
+
+    expect(sections.find((s) => s.category === 'declarations')?.inputKeys).toContain('apoyosAccesibilidad');
+  });
 });

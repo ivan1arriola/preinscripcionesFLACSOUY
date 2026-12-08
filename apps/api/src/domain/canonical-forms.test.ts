@@ -341,3 +341,45 @@ describe('Lenguas y canal de conocimiento (R2)', () => {
     expect(serializeLenguasValue(['Inglés', 'Otra'], 'alemán, italiano ')).toBe('Inglés, Otra: alemán, italiano');
   });
 });
+
+describe('Apoyos de accesibilidad (R3)', () => {
+  const target = (offerType: string): AcademicTarget => ({
+    id: `t-r3-${offerType}`,
+    kind: offerType === 'seminar' ? 'seminar' : 'academic_offer',
+    title: `Oferta ${offerType}`,
+    offerType,
+    registrationOpen: true,
+    configRevision: 'rev-r3',
+    orientations: [],
+    mentions: [],
+  });
+
+  it.each(['maestria', 'diploma', 'diplomado', 'especializacion', 'seminar'])(
+    '%s: incluye apoyosAccesibilidad opcional en declaracion como textarea y conserva canonical-v3',
+    (offerType) => {
+      const result = getCanonicalFormDefinition(target(offerType));
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+
+      expect(result.value.profileVersionId).toBe('canonical-v3');
+      expect(CANONICAL_SCHEMA_VERSION).toBe('canonical-v3');
+
+      const inputs = result.value.inputs;
+      const accesibilidad = inputs.find((i) => i.key === 'apoyosAccesibilidad');
+      expect(accesibilidad).toMatchObject({
+        key: 'apoyosAccesibilidad',
+        label: '¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada? (opcional)',
+        type: 'textarea',
+        required: false,
+        stepId: 'declaracion',
+        spreadsheetColumn: 'Apoyos de accesibilidad',
+      });
+
+      const idxOtros = inputs.findIndex((i) => i.key === 'fuenteOtros');
+      const idxAcc = inputs.findIndex((i) => i.key === 'apoyosAccesibilidad');
+      const idxDifusion = inputs.findIndex((i) => i.key === 'aceptaDifusion');
+      expect(idxAcc).toBeGreaterThan(idxOtros);
+      expect(idxAcc).toBeLessThan(idxDifusion);
+    },
+  );
+});

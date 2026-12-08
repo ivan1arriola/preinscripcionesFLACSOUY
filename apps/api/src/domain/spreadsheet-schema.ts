@@ -11,7 +11,7 @@ export const SPREADSHEET_DOCUMENTS_FOLDER_COLUMN = 'Carpeta de documentos';
 
 const COLLAPSED_INPUT_KEYS = new Set(['posgradoCual', 'convenioWordpressId', 'generoOtra', 'sinTituloActual']);
 // Campos opcionales cuyas columnas deben garantizarse igual en planillas ya existentes.
-const ALWAYS_REQUIRED_SPREADSHEET_INPUT_KEYS = new Set(['fuenteDetalle', 'fuenteOtros']);
+const ALWAYS_REQUIRED_SPREADSHEET_INPUT_KEYS = new Set(['fuenteDetalle', 'fuenteOtros', 'apoyosAccesibilidad']);
 
 export interface SpreadsheetSchema {
   headers: string[];

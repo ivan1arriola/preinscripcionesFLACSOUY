@@ -132,3 +132,52 @@ describe('createPreinscriptionNotifications offerType (R1)', () => {
     expect(records[0]?.payload.offerType).toBe('maestria');
   });
 });
+
+describe('createPreinscriptionNotifications exclusión de accesibilidad (R3)', () => {
+  it('excluye apoyosAccesibilidad del snapshot encolado aunque esté en form.inputs y values', async () => {
+    const repository = new InMemoryEmailNotificationRepository();
+    const target: AcademicTarget = {
+      id: 'diploma-r3',
+      kind: 'academic_offer',
+      title: 'Diploma R3',
+      offerType: 'diploma',
+      registrationOpen: true,
+      notificationEmails: ['coord@example.test'],
+      configRevision: 'v1',
+      orientations: [],
+      mentions: [],
+    };
+    const form = {
+      targetId: 'diploma-r3',
+      kind: 'academic_offer',
+      title: 'Diploma R3',
+      offerType: 'diploma',
+      effectiveRevision: 'v1',
+      inputs: [
+        { key: 'email', label: 'Correo', type: 'email', required: true },
+        { key: 'apoyosAccesibilidad', label: '¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada? (opcional)', type: 'textarea', required: false },
+      ],
+      documents: [],
+    } as unknown as FormDefinition;
+
+    const records = await createPreinscriptionNotifications(repository, {
+      submissionId: 'sub_r3_notif',
+      target,
+      form,
+      values: {
+        email: 'postulante@example.com',
+        apoyosAccesibilidad: 'Material en formato accesible',
+      },
+      storedDocumentKeys: [],
+      spreadsheetRowUrl: '',
+      documentsFolderUrl: '',
+      masterRecipients: [TEST_ADMIN_EMAIL],
+    });
+
+    expect(records.length).toBeGreaterThan(0);
+    for (const record of records) {
+      expect(record.payload.values.apoyosAccesibilidad).toBeUndefined();
+      expect(record.payload.orderedFieldKeys).not.toContain('apoyosAccesibilidad');
+    }
+  });
+});

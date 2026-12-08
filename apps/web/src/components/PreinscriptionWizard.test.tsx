@@ -1477,4 +1477,96 @@ describe('PreinscriptionWizard Component', () => {
     expect(submittedValues.fuenteDetalle).toBe('Boletín de junio');
     expect(submittedValues.fuenteOtros).toBe('Web, Recomendacion');
   });
+
+  it('R3: renderiza apoyosAccesibilidad como textarea ancho completo en declaracion, opcional, visible en resumen', async () => {
+    const handleSubmit = vi.fn().mockResolvedValue(undefined);
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      }),
+    );
+
+    const { container } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={handleSubmit} onUpload={mockUpload} />,
+    );
+    startWizard();
+
+    // Paso 1
+    fireEvent.change(screen.getByLabelText(/Primer nombre/i), { target: { value: 'Sofía' } });
+    fireEvent.change(screen.getByLabelText(/Primer apellido/i), { target: { value: 'Ríos' } });
+    fireEvent.change(screen.getByLabelText(/Fecha de nacimiento/i), { target: { value: '1993-06-15' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de documento/i), { target: { value: 'cedula_uruguaya' } });
+    fireEvent.change(screen.getByLabelText(/Cédula de identidad uruguaya/i), { target: { value: '34567894' } });
+    fireEvent.change(screen.getByLabelText(/Identidad de género/i), { target: { value: 'Mujer' } });
+    fireEvent.change(screen.getByLabelText(/Raza \/ etnia/i), { target: { value: 'Blanca' } });
+    fireEvent.change(screen.getByLabelText(/País de nacimiento/i), { target: { value: 'Uruguay' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 2
+    fireEvent.change(screen.getByLabelText(/País de residencia/i), { target: { value: 'Uruguay' } });
+    fireEvent.change(screen.getByLabelText(/Ciudad de residencia/i), { target: { value: 'Montevideo' } });
+    fireEvent.change(screen.getByLabelText(/^Celular/), { target: { value: '099 123 456' } });
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), { target: { value: 'sofia@example.test' } });
+    fireEvent.change(screen.getByLabelText(/Ocupación actual/i), { target: { value: 'Docente' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 3
+    fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ninguna' }));
+    fireEvent.click(screen.getByLabelText(/No poseo actualmente título/i));
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 4: Documentos
+    const dummyPdf = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), { target: { files: [dummyPdf] } });
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), { target: { files: [dummyPdf] } });
+    await waitFor(() => {
+      expect(screen.getByText('identidad.pdf')).toBeInTheDocument();
+      expect(screen.getByText('cv.pdf')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 5: Declaración (apoyosAccesibilidad es textarea ancho completo y opcional)
+    const accTextarea = screen.getByLabelText(
+      /¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada\? \(opcional\)/i,
+    );
+    expect(accTextarea.tagName.toLowerCase()).toBe('textarea');
+    expect(accTextarea.closest('.field-group')).toHaveClass('field-group--wide');
+    expect(container.querySelector('#input-apoyosAccesibilidad')).toBe(accTextarea);
+
+    const noRadios = screen.getAllByRole('radio', { name: 'No' });
+    fireEvent.click(noRadios[0]!);
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio por el que conociste esta propuesta\?/i), {
+      target: { value: 'Web' },
+    });
+    const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
+    fireEvent.click(yesRadios[1]!);
+    fireEvent.click(yesRadios[2]!);
+
+    // Vacío no bloquea enviar
+    fireEvent.click(screen.getByRole('button', { name: /Revisar datos/i }));
+    expect(screen.getByRole('heading', { name: /Revisión de datos antes de enviar/i })).toBeInTheDocument();
+
+    // Volver al paso de declaración, completar apoyosAccesibilidad y verificar resumen y envío
+    const modifyButtons = screen.getAllByRole('button', { name: 'Modificar' });
+    fireEvent.click(modifyButtons[modifyButtons.length - 1]!);
+    fireEvent.change(
+      screen.getByLabelText(/¿Necesitás algún apoyo de accesibilidad para la entrevista o la cursada\? \(opcional\)/i),
+      { target: { value: 'Subtítulos en vivo durante la entrevista' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Revisar datos/i }));
+    expect(screen.getByText('Subtítulos en vivo durante la entrevista')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i }));
+    await waitFor(() => {
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+    const [submittedValues] = handleSubmit.mock.calls[0] as [Record<string, string>, unknown[]];
+    expect(submittedValues.apoyosAccesibilidad).toBe('Subtítulos en vivo durante la entrevista');
+  });
 });
