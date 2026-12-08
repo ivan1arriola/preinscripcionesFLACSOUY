@@ -222,4 +222,130 @@ describe('HomePage Component', () => {
     expect(screen.queryByText('Maestría en Género Cohorte 10')).not.toBeInTheDocument();
     expect(screen.getByLabelText('1 propuesta disponible')).toBeInTheDocument();
   });
+
+  it('filters academic offers ignoring accents when searching without tildes', async () => {
+    vi.mocked(apiClient.listTargets).mockResolvedValue(mockTargets);
+
+    render(<HomePage onSelectTarget={vi.fn()} />);
+
+    const searchbox = await screen.findByRole('searchbox', { name: /Buscar propuesta/i });
+
+    fireEvent.change(searchbox, { target: { value: 'genero' } });
+    expect(screen.getByText('Maestría en Género Cohorte 8')).toBeInTheDocument();
+    expect(screen.getByTestId('offer-group-maestria')).toBeInTheDocument();
+    expect(screen.queryByTestId('offer-group-diploma')).not.toBeInTheDocument();
+
+    fireEvent.change(searchbox, { target: { value: 'maestria' } });
+    expect(screen.getByText('Maestría en Género Cohorte 8')).toBeInTheDocument();
+    expect(screen.getByTestId('offer-group-maestria')).toBeInTheDocument();
+    expect(screen.queryByTestId('offer-group-diploma')).not.toBeInTheDocument();
+  });
+
+  it('matches bidirectionally across uppercase, dieresis and enye', async () => {
+    const accentFixtures: DiagnosticTarget[] = [
+      {
+        id: 'mg-c8',
+        kind: 'academic_offer',
+        title: 'Maestría en Género Cohorte 8',
+        registrationOpen: false,
+        offerType: 'maestria',
+        configRevision: 'rev-1',
+        status: 'closed',
+        issues: [],
+      },
+      {
+        id: 'dip-bilingue',
+        kind: 'academic_offer',
+        title: 'Diploma en Educación Bilingüe',
+        registrationOpen: true,
+        offerType: 'diploma',
+        configRevision: 'rev-2',
+        status: 'operational',
+        issues: [],
+      },
+      {
+        id: 'esp-ninez',
+        kind: 'academic_offer',
+        title: 'Especialización en Niñez y Adolescencia',
+        registrationOpen: true,
+        offerType: 'especializacion',
+        configRevision: 'rev-3',
+        status: 'operational',
+        issues: [],
+      },
+      {
+        id: 'dipl-gp',
+        kind: 'academic_offer',
+        title: 'Diplomado en Gestion Publica',
+        registrationOpen: true,
+        offerType: 'diplomado',
+        configRevision: 'rev-4',
+        status: 'operational',
+        issues: [],
+      },
+    ];
+
+    vi.mocked(apiClient.listTargets).mockResolvedValue(accentFixtures);
+
+    render(<HomePage onSelectTarget={vi.fn()} />);
+
+    const searchbox = await screen.findByRole('searchbox', { name: /Buscar propuesta/i });
+
+    const cases: Array<{ query: string; expected: string }> = [
+      { query: 'GÉNERO', expected: 'Maestría en Género Cohorte 8' },
+      { query: 'bilingue', expected: 'Diploma en Educación Bilingüe' },
+      { query: 'ninez', expected: 'Especialización en Niñez y Adolescencia' },
+      { query: 'gestión pública', expected: 'Diplomado en Gestion Publica' },
+    ];
+
+    for (const { query, expected } of cases) {
+      fireEvent.change(searchbox, { target: { value: query } });
+      await waitFor(() => {
+        expect(screen.getByText(expected)).toBeInTheDocument();
+        for (const other of accentFixtures) {
+          if (other.title !== expected) {
+            expect(screen.queryByText(other.title)).not.toBeInTheDocument();
+          }
+        }
+      });
+    }
+  });
+
+  it('filters seminars without accents and shows empty state when no results match', async () => {
+    vi.mocked(apiClient.listTargets).mockResolvedValue(mockTargets);
+
+    render(<HomePage onSelectTarget={vi.fn()} />);
+
+    const seminarsTab = await screen.findByRole('tab', { name: /Seminarios/i });
+    fireEvent.click(seminarsTab);
+
+    const searchbox = screen.getByRole('searchbox', { name: /Buscar propuesta/i });
+
+    fireEvent.change(searchbox, { target: { value: 'investigacion' } });
+    expect(screen.getByText('Seminario de Investigación Cualitativa')).toBeInTheDocument();
+    expect(screen.queryByText('No encontramos propuestas para esa búsqueda.')).not.toBeInTheDocument();
+
+    fireEvent.change(searchbox, { target: { value: 'inexistente' } });
+    expect(screen.queryByText('Seminario de Investigación Cualitativa')).not.toBeInTheDocument();
+    expect(screen.getByText('No encontramos propuestas para esa búsqueda.')).toBeInTheDocument();
+  });
+
+  it('trims surrounding whitespace and shows all academic offers on whitespace-only query', async () => {
+    vi.mocked(apiClient.listTargets).mockResolvedValue(mockTargets);
+
+    render(<HomePage onSelectTarget={vi.fn()} />);
+
+    const searchbox = await screen.findByRole('searchbox', { name: /Buscar propuesta/i });
+
+    fireEvent.change(searchbox, { target: { value: '  genero  ' } });
+    expect(screen.getByText('Maestría en Género Cohorte 8')).toBeInTheDocument();
+    expect(screen.getByTestId('offer-group-maestria')).toBeInTheDocument();
+    expect(screen.queryByTestId('offer-group-diploma')).not.toBeInTheDocument();
+
+    fireEvent.change(searchbox, { target: { value: '   ' } });
+    expect(screen.getByText('DAVIA Cohorte 11')).toBeInTheDocument();
+    expect(screen.getByText('Maestría en Género Cohorte 8')).toBeInTheDocument();
+    expect(screen.getByText('Oferta Incompatible')).toBeInTheDocument();
+    expect(screen.getByText('3 propuestas')).toBeInTheDocument();
+  });
 });

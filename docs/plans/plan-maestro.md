@@ -105,8 +105,8 @@ Definida en detalle en [`AGENTS.md`](../../AGENTS.md) para trabajar por incremen
 Un PR por punto; cada uno empieza con un test que reproduce el error (hoy están leídos en el código, no reproducidos en el navegador).
 1. **Envío con subidas en curso:** *(Cerrado en PR #47 (`eb42669c`) y desplegado)* `handleNext` y `handleFinalConfirm` de `PreinscriptionWizard.tsx` no saben que hay un archivo subiendo (segundo archivo o documento opcional). Bloquear «Siguiente», «Atrás», los pasos y la confirmación. Contar envolviendo `onUpload` en el asistente: cubre los tres usos de `ResumableFileUploader` y no se pierde al cambiar de paso.
 2. **Errores del servidor:** *(Cerrado en PR #48 (`409ffe84`) y desplegado)* mostrar el resumen (`setSummaryVisible(true)` y `currentStepHasServerErrors`) y borrar cada error al corregirlo (`dismissedServerErrors` + `clearServerError`).
-3. **Enlace directo:** *(implementado en `fix/e7a-3-direct-link-loading-state`; resta revisión/QA/E2E y PR)* no mostrar la portada mientras se resuelve la ruta (`App.tsx`).
-4. **Buscador:** no distinguir tildes (`HomePage.tsx`).
+3. **Enlace directo:** *(Cerrado en PR #50 (`69979156`) y desplegado)* no mostrar la portada mientras se resuelve la ruta (`App.tsx`).
+4. **Buscador:** *(implementado en `fix/e7a-4-search-accent-insensitive`; resta revisión/QA/E2E y PR)* no distinguir tildes (`HomePage.tsx`).
 5. **Oferta cerrada:** mensaje en el asistente (`PreinscriptionWizard.tsx`).
 - **Hecho cuando:** cada punto tiene su test y `pnpm e2e` pasa.
 
