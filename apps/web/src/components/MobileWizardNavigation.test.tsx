@@ -41,6 +41,27 @@ describe('MobileWizardNavigation', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Atrás' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Atrás' })).toHaveClass('is-first-step');
     expect(screen.getByRole('button', { name: /Revisar datos/ })).toBeDisabled();
+  });
+
+  it('mantiene visible Atrás (sin is-first-step) cuando hay paso previo aunque esté deshabilitado', () => {
+    render(
+      <MobileWizardNavigation
+        canGoBack={false}
+        hasPreviousStep
+        canContinue={false}
+        isFinalStep={false}
+        isSubmitting={false}
+        onBack={vi.fn()}
+        onContinue={vi.fn()}
+        continueLabel="Siguiente"
+      />
+    );
+
+    const backBtn = screen.getByRole('button', { name: 'Atrás' });
+    expect(backBtn).toBeDisabled();
+    expect(backBtn).not.toHaveClass('is-first-step');
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
   });
 });

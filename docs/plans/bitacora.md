@@ -22,7 +22,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E4** Panel: navegación y base de UI | En pausa tras el incremento 1 (PR #45); sigue después de E7a | `main` (`3c9205f`) | Antigravity con equipo de agentes; Iván Arriola (decisiones) | Antes de construir secciones, Iván aprueba wireframe, diseño visual y prototipo. Sin TanStack Query. |
 | **E5** Administradores por UI | Cerrada funcionalmente (PRs #41–#44); resta E5.4 | `main` | Antigravity | E5.4 ya no espera ventana de rollback (nadie lee `admin_users`). |
 | **E6** Configuración en UI | Pendiente | — | Por asignar | Meta, GA4 y retención; carga manual; WordPress queda en el entorno. |
-| **E7** Portal y wizard | **E7a es lo siguiente**; E7b pendiente | — | Por asignar | E7a: subidas en curso, errores del servidor, enlace directo, tildes y oferta cerrada. |
+| **E7** Portal y wizard | **E7a punto 1 implementado** (pendiente E2E/revisión/QA); restan E7a.2–5 y E7b | `fix/e7a-1-block-submit-while-uploading` | Antigravity (`scoped-implementer`) | E7a.1: bloqueo de navegación, pasos y confirmación mientras hay subidas en curso (`PreinscriptionWizard.tsx`, `WizardProgress.tsx`, `form.css`). Restan E7a.2–5 y E7b. |
 | **E8** Analítica mínima | Eliminada (2026-12-03) | — | — | Quedan el CSV y la API de exportación. |
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
@@ -42,6 +42,19 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 12:46 -03:00 — E7a / Punto 1: Bloquear navegación y envío mientras haya subidas en curso
+- **Quién y alcance.** Antigravity (`scoped-implementer`) en rama `fix/e7a-1-block-submit-while-uploading` sobre `e7d2024` (PR #46 Plan v4). Alcance acotado a `apps/web/src/components/WizardProgress.tsx`, `apps/web/src/components/PreinscriptionWizard.tsx`, `apps/web/src/components/MobileWizardNavigation.tsx`, `apps/web/src/components/FormStep.tsx`, `apps/web/src/form.css`, `apps/web/src/components/PreinscriptionWizard.test.tsx`, `apps/web/src/components/WizardProgress.test.tsx`, `apps/web/src/components/MobileWizardNavigation.test.tsx`, `docs/plans/bitacora.md` y `docs/plans/plan-maestro.md` (sin tocar `apps/api/` ni agregar dependencias).
+- **Fase RED (reproducción previa al fix).** Se agregó en `PreinscriptionWizard.test.tsx` el test `blocks navigation and step jumping while a second file upload is in progress and unlocks once it finishes`. Al correr `pnpm --filter web exec vitest run src/components/PreinscriptionWizard.test.tsx` antes de modificar código de producción, falló (`1 failed | 11 passed (12)`): `expect(nextButton).toBeDisabled()` recibió `<button class="wizard-primary-action btn btn-primary btn-next" type="button" />` sin atributo `disabled`.
+- **Qué se hizo (GREEN + ajustes de revisión).**
+  - `apps/web/src/components/WizardProgress.tsx`: prop opcional `disabled?: boolean` (default `false`); `isClickable = !disabled && idx <= highestStepReached && idx !== currentStepIndex`; clase `stepper--locked` en `<ol>` cuando `disabled` es `true`.
+  - `apps/web/src/components/MobileWizardNavigation.tsx`: prop opcional `hasPreviousStep?: boolean` (`showBackButton = hasPreviousStep ?? canGoBack`) y clase `is-first-step` en `.btn-back` solo cuando `!showBackButton`, evitando ocultar «Atrás» en pasos posteriores al primero durante subidas en curso.
+  - `apps/web/src/components/FormStep.tsx`: alineada la firma de `onUpload` para incluir `remainingSeconds?: number`.
+  - `apps/web/src/components/PreinscriptionWizard.tsx`: estado `activeUploads` + `activeUploadsRef`, wrapper `trackedUpload` con `try/finally` sobre `onUpload` (pasado a `FormStep`), guardas `if (activeUploadsRef.current > 0) return;` en `handleNext`, `handleBack`, `handleStepClick`, `handleReview`, `handleEditStep` y `handleFinalConfirm`, deshabilitación de `WizardProgress`, `MobileWizardNavigation` (`canGoBack`, `hasPreviousStep={currentStepIndex > 0}`, `canContinue`) y `PreinscriptionSummary`, y aviso accesible `role="status" aria-live="polite"` (`.wizard-upload-notice`).
+  - `apps/web/src/form.css`: `.wizard-upload-notice` con paleta institucional FLACSO (`--flacso-blue-soft`, `--flacso-blue-line`, `--ink`); `.wizard-navigation .btn-back.is-first-step { visibility: hidden; }` en lugar de `:disabled`; y `.stepper--locked .stepper__button:disabled { opacity: 0.6; cursor: not-allowed; }`.
+  - Tests ampliados: concurrencia (2 subidas simultáneas), error/rechazo de subida (recuperación sin atrapar al postulante), visibilidad de «Atrás» en paso > 0 durante subida (`!is-first-step`) vs paso 0 (`is-first-step`), bloqueo de `fireEvent.submit` en paso intermedio y paso final en `PreinscriptionWizard.test.tsx`; `disabled={true}` + `.stepper--locked` en `WizardProgress.test.tsx`; y `hasPreviousStep` en `MobileWizardNavigation.test.tsx`.
+- **Verificaciones.** `node scripts/ci/check-migrations.mjs`, `node scripts/ci/check-hygiene.mjs --all` (`459` archivos), `pnpm typecheck`, `pnpm --filter web test:coverage` (`39` archivos, `206` tests en verde), `pnpm build` y `git diff --check`.
+- **Pendiente / no verificado.** Ejecución de `pnpm e2e` en navegador real y segunda pasada de revisión/QA tras los ajustes antes del PR.
 
 ### 2026-12-03 18:00 -03:00 — Plan maestro, versión 4 (solo documentación)
 - **Quién.** Claude (Opus y Sonnet en Claude Code) revisó el plan contra el código a pedido de Iván Arriola, que tomó las decisiones. Rama `docs/plan-maestro-v4` desde `main` (`3c9205f`).

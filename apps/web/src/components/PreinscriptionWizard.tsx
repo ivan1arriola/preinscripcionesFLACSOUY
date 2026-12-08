@@ -23,7 +23,7 @@ interface PreinscriptionWizardProps {
   expiredFields?: string[];
   /** Renueva el vencimiento de los archivos subidos mientras el formulario está abierto. */
   onKeepAlive?: () => Promise<unknown>;
-  onUpload?: (fieldKey: string, file: File, onProgress?: (percent: number) => void) => Promise<SubmissionFileToken>;
+  onUpload?: (fieldKey: string, file: File, onProgress?: (percent: number, remainingSeconds?: number) => void) => Promise<SubmissionFileToken>;
 }
 
 export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
@@ -45,6 +45,25 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   // El recuadro con la lista de errores aparece solo al intentar avanzar; al salir de un campo
   // se avisa junto al campo, sin mover el resto del formulario.
   const [summaryVisible, setSummaryVisible] = useState(false);
+  const [activeUploads, setActiveUploads] = useState(0);
+  const activeUploadsRef = React.useRef(0);
+
+  const trackedUpload = async (
+    fieldKey: string,
+    file: File,
+    onProgress?: (percent: number, remainingSeconds?: number) => void,
+  ): Promise<SubmissionFileToken> => {
+    activeUploadsRef.current += 1;
+    setActiveUploads((count) => count + 1);
+    try {
+      return await onUpload(fieldKey, file, onProgress);
+    } finally {
+      activeUploadsRef.current = Math.max(0, activeUploadsRef.current - 1);
+      setActiveUploads((count) => Math.max(0, count - 1));
+    }
+  };
+
+  const hasActiveUploads = activeUploads > 0;
 
   // Los archivos subidos vencen a los 30 minutos sin actividad: mientras el formulario siga abierto se renuevan.
   useUploadKeepAlive(files.length > 0, onKeepAlive);
@@ -270,6 +289,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   };
 
   const handleNext = () => {
+    if (activeUploadsRef.current > 0) return;
     if (!validateCurrentStep()) return;
     const nextIdx = currentStepIndex + 1;
     if (nextIdx < steps.length) {
@@ -281,6 +301,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   };
 
   const handleBack = () => {
+    if (activeUploadsRef.current > 0) return;
     if (currentStepIndex > 0) {
       setSummaryVisible(false);
       setCurrentStepIndex(currentStepIndex - 1);
@@ -289,6 +310,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   };
 
   const handleStepClick = (index: number) => {
+    if (activeUploadsRef.current > 0) return;
     if (index <= highestStepReached) {
       setSummaryVisible(false);
       setIsReviewing(false);
@@ -299,18 +321,21 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
   const handleReview = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (activeUploadsRef.current > 0) return;
     if (!validateCurrentStep()) return;
     setIsReviewing(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleEditStep = (stepIndex: number) => {
+    if (activeUploadsRef.current > 0) return;
     setIsReviewing(false);
     setCurrentStepIndex(stepIndex);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleFinalConfirm = async () => {
+    if (activeUploadsRef.current > 0) return;
     if (!validateAllSteps()) return;
     if (!form.registrationOpen) return;
     await onSubmit(values, files);
@@ -347,6 +372,13 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   });
 
   const isFinalStep = currentStepIndex === steps.length - 1;
+  const uploadNotice = hasActiveUploads ? (
+    <div className="wizard-upload-notice" role="status" aria-live="polite">
+      {activeUploads === 1
+        ? 'Subiendo 1 archivo. Esperá a que termine antes de continuar.'
+        : `Subiendo ${activeUploads} archivos. Esperá a que terminen antes de continuar.`}
+    </div>
+  ) : null;
 
   if (isSubmitting) {
     return <PreinscriptionLoadingOverlay />;
@@ -377,6 +409,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
         currentStepIndex={currentStepIndex}
         highestStepReached={highestStepReached}
         onStepClick={handleStepClick}
+        disabled={isSubmitting || hasActiveUploads}
       />
 
       {isReviewing ? (
@@ -387,8 +420,9 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
             files={files}
             onEditStep={handleEditStep}
             onConfirm={handleFinalConfirm}
-            disabled={isSubmitting || !form.registrationOpen}
+            disabled={isSubmitting || !form.registrationOpen || hasActiveUploads}
           />
+          {uploadNotice}
           {serverErrors._form && (
             <div className="form-alert" style={{ marginTop: '1rem', marginBottom: 0 }} role="alert">
               {serverErrors._form.join(', ')}
@@ -423,7 +457,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
               onChange={handleInputChange}
               onBlurField={handleBlurField}
               files={files}
-              onUpload={onUpload}
+              onUpload={trackedUpload}
               onFileToken={handleFileToken}
               onRemoveToken={handleRemoveToken}
               orientations={form.orientations ?? []}
@@ -438,9 +472,12 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
             </div>
           )}
 
+          {uploadNotice}
+
           <MobileWizardNavigation
-            canGoBack={currentStepIndex > 0}
-            canContinue={form.registrationOpen}
+            canGoBack={currentStepIndex > 0 && !hasActiveUploads}
+            hasPreviousStep={currentStepIndex > 0}
+            canContinue={form.registrationOpen && !hasActiveUploads}
             isFinalStep={isFinalStep}
             isSubmitting={isSubmitting}
             onBack={handleBack}
