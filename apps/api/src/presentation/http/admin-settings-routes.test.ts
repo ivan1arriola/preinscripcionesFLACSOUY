@@ -155,9 +155,13 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
   });
 
   describe('GET /campaign-tracking.csv', () => {
-    const tracking = (correo: string, nombre = 'Ana') => ({
+    const tracking = (
+      correo: string,
+      nombre = 'Ana',
+      utmSource: string | null = 'ig',
+    ) => ({
       nombre, apellido: 'Pérez', correo, oferta: 'Maestría X', ofertaTipo: 'academic_offer', edicion: 'Cohorte 1', pais: null,
-      utm: { utm_source: 'ig', utm_medium: null, utm_campaign: null, utm_term: null, utm_content: null, utm_id: null, fbclid: null },
+      utm: { utm_source: utmSource, utm_medium: null, utm_campaign: null, utm_term: null, utm_content: null, utm_id: null, fbclid: null },
     });
     let csvUrl: string;
     let csvServer: Server;
@@ -168,8 +172,30 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
       const base = { targetId: 't', configRevision: 'v', targetTitle: 'T', targetKind: 'academic_offer', values: {} };
       await csvRepository.saveOrGet({ ...base, campaignTracking: tracking('a@x.com', '=cmd') });
       await csvRepository.saveOrGet({ ...base, campaignTracking: tracking('b@x.com') });
+      await csvRepository.saveOrGet({
+        ...base,
+        values: {
+          fuente: 'Otro',
+          fuenteDetalle: 'Feria educativa',
+          fuenteOtros: 'Instagram, WhatsApp',
+          apoyosAccesibilidad: 'Necesita subtitulado en vivo',
+        },
+        campaignTracking: tracking('c@x.com', 'Luis', 'meta'),
+      });
+      await csvRepository.saveOrGet({
+        ...base,
+        values: {
+          fuente: 'Recomendacion',
+          fuenteDetalle: 'Persona egresada',
+          fuenteOtros: 'Web',
+          apoyosAccesibilidad: 'Intérprete LSA confidencial',
+        },
+        campaignTracking: tracking('d@x.com', 'Sofía', null),
+      });
       csvRepository.submissions[0]!.submittedAt = new Date('2026-03-10T12:00:00Z');
       csvRepository.submissions[1]!.submittedAt = new Date('2026-03-12T01:30:00Z'); // 11/03 22:30 en Montevideo
+      csvRepository.submissions[2]!.submittedAt = new Date('2026-03-12T12:00:00Z');
+      csvRepository.submissions[3]!.submittedAt = new Date('2026-03-12T15:00:00Z');
       csvServer = createApp({
         catalog: new FixtureAcademicCatalog(),
         repository: csvRepository,
@@ -189,17 +215,27 @@ describe('Admin Settings Routes (/api/admin/settings)', () => {
       expect((await fetch(csvUrl)).status).toBe(401);
     });
 
-    it('descarga el CSV con cabeceras, BOM y fecha en hora de Montevideo', async () => {
+    it('descarga el CSV con cabeceras, BOM, fecha en hora de Montevideo y columnas de canal sin accesibilidad', async () => {
       const res = await fetch(csvUrl, { headers: { Cookie: validCookie } });
       expect(res.status).toBe(200);
       expect(res.headers.get('content-type')).toBe('text/csv; charset=utf-8');
       expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="seguimiento-campanias-\d{4}-\d{2}-\d{2}\.csv"$/);
       expect(res.headers.get('cache-control')).toBe('no-store');
       const text = Buffer.from(await res.arrayBuffer()).toString('utf8'); // res.text() descartaría el BOM
-      expect(text.startsWith('﻿fecha_hora,nombre,apellido,correo,oferta,tipo,edicion,pais,utm_source,utm_medium,utm_campaign,utm_term,utm_content,utm_id,fbclid\r\n')).toBe(true);
+      expect(text.startsWith('﻿fecha_hora,nombre,apellido,correo,oferta,tipo,edicion,pais,utm_source,utm_medium,utm_campaign,utm_term,utm_content,utm_id,fbclid,canal,canal_detalle,otros_canales\r\n')).toBe(true);
       const lines = text.trim().split('\r\n');
-      expect(lines[1]).toBe('2026-03-11 22:30:00,Ana,Pérez,b@x.com,Maestría X,academic_offer,Cohorte 1,,ig,,,,,,');
-      expect(lines[2]).toContain("'=cmd");
+      expect(lines).toHaveLength(5);
+      // Sin UTM pero con canal y detalle
+      expect(lines[1]).toBe('2026-03-12 12:00:00,Sofía,Pérez,d@x.com,Maestría X,academic_offer,Cohorte 1,,,,,,,,,Recomendacion,Persona egresada,Web');
+      // Con UTM y canales múltiples entrecomillados por coma
+      expect(lines[2]).toBe('2026-03-12 09:00:00,Luis,Pérez,c@x.com,Maestría X,academic_offer,Cohorte 1,,meta,,,,,,,Otro,Feria educativa,"Instagram, WhatsApp"');
+      // Fila legada sin canal ni detalle
+      expect(lines[3]).toBe('2026-03-11 22:30:00,Ana,Pérez,b@x.com,Maestría X,academic_offer,Cohorte 1,,ig,,,,,,,,,');
+      expect(lines[4]).toContain("'=cmd");
+      // Nunca incluye apoyosAccesibilidad
+      expect(text).not.toContain('apoyosAccesibilidad');
+      expect(text).not.toContain('subtitulado en vivo');
+      expect(text).not.toContain('Intérprete LSA');
     });
 
     it('filtra por fechas, con "hasta" inclusivo', async () => {

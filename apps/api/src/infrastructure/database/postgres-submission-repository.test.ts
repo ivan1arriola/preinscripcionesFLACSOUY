@@ -1,8 +1,138 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { sql } from 'kysely';
+import {
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+  sql,
+  type CompiledQuery,
+  type DatabaseConnection,
+  type Driver,
+  type QueryResult,
+} from 'kysely';
 import { createKyselyDb, type KyselyDb } from './kysely.js';
+import type { DatabaseSchema } from './schema.js';
 import { PostgresSubmissionRepository } from './postgres-submission-repository.js';
 import { runMigrations } from './migrate.js';
+
+describe('PostgresSubmissionRepository.listCampaignTracking (unit)', () => {
+  function createMockDb(rows: Array<Record<string, unknown>>) {
+    const executed: CompiledQuery[] = [];
+    const connection: DatabaseConnection = {
+      async executeQuery<R>(compiledQuery: CompiledQuery): Promise<QueryResult<R>> {
+        executed.push(compiledQuery);
+        return { rows: rows as R[] };
+      },
+      async *streamQuery() {
+        throw new Error('streamQuery not implemented');
+      },
+    };
+    const driver: Driver = {
+      async init() {},
+      async acquireConnection() {
+        return connection;
+      },
+      async beginTransaction() {},
+      async commitTransaction() {},
+      async rollbackTransaction() {},
+      async releaseConnection() {},
+      async destroy() {},
+    };
+    const db = new Kysely<DatabaseSchema>({
+      dialect: {
+        createAdapter: () => new PostgresAdapter(),
+        createDriver: () => driver,
+        createIntrospector: (instance) => new PostgresIntrospector(instance),
+        createQueryCompiler: () => new PostgresQueryCompiler(),
+      },
+    });
+    return { db, executed };
+  }
+
+  it('hace LEFT JOIN de fuente, fuenteDetalle y fuenteOtros sin apoyosAccesibilidad y soporta filas sin UTM o legadas', async () => {
+    const createdAt = new Date('2026-04-01T15:00:00Z');
+    const { db, executed } = createMockDb([
+      {
+        id: 'ct_1',
+        submission_id: 'sub_1',
+        nombre: 'Sofía',
+        apellido: 'Pérez',
+        correo: 'sofia@example.test',
+        oferta: 'Maestría X',
+        oferta_tipo: 'academic_offer',
+        edicion: 'Cohorte 1',
+        pais: 'Uruguay',
+        utm_source: null,
+        utm_medium: null,
+        utm_campaign: null,
+        utm_term: null,
+        utm_content: null,
+        utm_id: null,
+        fbclid: null,
+        created_at: createdAt,
+        canal: 'Otro',
+        canal_detalle: 'Feria',
+        otros_canales: 'Instagram, Web',
+      },
+      {
+        id: 'ct_2',
+        submission_id: 'sub_2',
+        nombre: 'Ana',
+        apellido: 'Gómez',
+        correo: 'ana@example.test',
+        oferta: 'Maestría X',
+        oferta_tipo: 'academic_offer',
+        edicion: 'Cohorte 1',
+        pais: null,
+        utm_source: 'ig',
+        utm_medium: null,
+        utm_campaign: null,
+        utm_term: null,
+        utm_content: null,
+        utm_id: null,
+        fbclid: null,
+        created_at: createdAt,
+        canal: null,
+        canal_detalle: null,
+        otros_canales: null,
+      },
+    ]);
+
+    const repo = new PostgresSubmissionRepository(db);
+    const from = new Date('2026-04-01T03:00:00Z');
+    const to = new Date('2026-04-02T03:00:00Z');
+    const rows = await repo.listCampaignTracking({ from, to });
+
+    expect(executed).toHaveLength(1);
+    const query = executed[0]!;
+    expect(query.sql).toContain('left join "submission_values" as "sv_canal"');
+    expect(query.sql).toContain('left join "submission_values" as "sv_detalle"');
+    expect(query.sql).toContain('left join "submission_values" as "sv_otros"');
+    expect(query.sql).toContain('"ct"."created_at" >=');
+    expect(query.sql).toContain('"ct"."created_at" <');
+    expect(query.sql).toContain('order by "ct"."created_at" desc');
+    expect(query.sql).not.toContain('apoyosAccesibilidad');
+    expect(query.parameters).toContain('fuente');
+    expect(query.parameters).toContain('fuenteDetalle');
+    expect(query.parameters).toContain('fuenteOtros');
+    expect(query.parameters).not.toContain('apoyosAccesibilidad');
+
+    expect(rows[0]).toMatchObject({
+      submissionId: 'sub_1',
+      canal: 'Otro',
+      canalDetalle: 'Feria',
+      otrosCanales: 'Instagram, Web',
+      utm: { utm_source: null },
+    });
+    expect(rows[1]).toMatchObject({
+      submissionId: 'sub_2',
+      canal: null,
+      canalDetalle: null,
+      otrosCanales: null,
+      utm: { utm_source: 'ig' },
+    });
+  });
+});
 
 const dbUrl = process.env.PREINSCRIPTIONS_TEST_DATABASE_URL;
 const integrationDescribe = dbUrl ? describe : describe.skip;
@@ -21,14 +151,51 @@ integrationDescribe('PostgresSubmissionRepository (Integration with PostgreSQL)'
     await db?.destroy();
   });
 
-  it('guarda el seguimiento de campaña junto con la preinscripción y lo lista por fecha', async () => {
+  it('guarda el seguimiento de campaña junto con la preinscripción y lo lista por fecha incluyendo canales y filas sin UTM', async () => {
     const campaignTracking = {
       nombre: 'Ana', apellido: 'Pérez', correo: 'ana@example.com', oferta: 'Maestría X', ofertaTipo: 'academic_offer', edicion: 'Cohorte 1', pais: 'Uruguay',
       utm: { utm_source: 'ig', utm_medium: null, utm_campaign: 'c1', utm_term: null, utm_content: null, utm_id: '120200000000', fbclid: 'IwAR-test' },
     };
-    const saved = await repository.save({ clientSubmissionId: `ct-${Date.now()}`, targetId: 'davia-c11', configRevision: 'v1', targetTitle: 'DAVIA', targetKind: 'academic_offer', values: {}, campaignTracking });
+    const saved = await repository.save({
+      clientSubmissionId: `ct-${Date.now()}`,
+      targetId: 'davia-c11',
+      configRevision: 'v1',
+      targetTitle: 'DAVIA',
+      targetKind: 'academic_offer',
+      values: {
+        fuente: 'Otro',
+        fuenteDetalle: 'Feria educativa',
+        fuenteOtros: 'Instagram, WhatsApp',
+        apoyosAccesibilidad: 'Dato sensible no reportable',
+      },
+      campaignTracking,
+    });
+    const withoutUtm = {
+      nombre: 'Sofía', apellido: 'López', correo: 'sofia@example.com', oferta: 'Maestría X', ofertaTipo: 'academic_offer', edicion: 'Cohorte 1', pais: 'Uruguay',
+      utm: { utm_source: null, utm_medium: null, utm_campaign: null, utm_term: null, utm_content: null, utm_id: null, fbclid: null },
+    };
+    const savedNoUtm = await repository.save({
+      clientSubmissionId: `ct-noutm-${Date.now()}`,
+      targetId: 'davia-c11',
+      configRevision: 'v1',
+      targetTitle: 'DAVIA',
+      targetKind: 'academic_offer',
+      values: { fuente: 'Web' },
+      campaignTracking: withoutUtm,
+    });
     const rows = await repository.listCampaignTracking({ from: new Date(Date.now() - 60_000) });
-    expect(rows.find((row) => row.submissionId === saved.id)).toMatchObject(campaignTracking);
+    expect(rows.find((row) => row.submissionId === saved.id)).toMatchObject({
+      ...campaignTracking,
+      canal: 'Otro',
+      canalDetalle: 'Feria educativa',
+      otrosCanales: 'Instagram, WhatsApp',
+    });
+    expect(rows.find((row) => row.submissionId === savedNoUtm.id)).toMatchObject({
+      ...withoutUtm,
+      canal: 'Web',
+      canalDetalle: null,
+      otrosCanales: null,
+    });
     expect(await repository.listCampaignTracking({ to: new Date('2000-01-01T00:00:00-03:00') })).toEqual([]);
   });
 

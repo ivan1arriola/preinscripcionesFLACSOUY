@@ -176,8 +176,12 @@ describe('AdminProfilesPage Component', () => {
       expect(screen.getByText('Administración de Preinscripciones')).toBeInTheDocument();
       expect(screen.getByText('admin@example.test')).toBeInTheDocument();
       expect(screen.getByText(/Formularios Canónicos Activos/i)).toBeInTheDocument();
-      expect(screen.getByText(/canonical-v2/i)).toBeInTheDocument();
+      expect(screen.getByText(/canonical-v3/i)).toBeInTheDocument();
       expect(screen.getByText(/5 pasos/i)).toBeInTheDocument();
+      expect(screen.getByText(/Trayectoria académica \(incluye lenguas extranjeras\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Convenios, canales de difusión, apoyos de accesibilidad y declaraciones/i)).toBeInTheDocument();
+      expect(screen.getByText(/textos de ayuda por documento/i)).toBeInTheDocument();
+      expect(screen.getByText(/copia legalizada/i)).toBeInTheDocument();
     });
   });
 

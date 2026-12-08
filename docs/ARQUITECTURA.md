@@ -530,18 +530,18 @@ Un proceso periódico dentro de la API consultará PostgreSQL y eliminará las s
 
 ## 9.5. Matriz canónica de documentos
 
-La plataforma implementa una matriz documental canónica según el tipo de destino:
+La plataforma implementa una matriz documental canónica según el tipo de destino (`packages/contracts/src/canonical-forms.ts`):
 
 | Documento | Clave | Tipos aplicables | Obligatoriedad | Alternativa / Regla |
 |---|---|---|---|---|
-| Documento de identidad | `identidad` | Todos | Obligatorio | Hasta 2 archivos (frente y dorso o PDF único). Máx 10 MB c/u. |
-| Curriculum Vitae | `cv` | Todos | Obligatorio | 1 archivo PDF. Máx 10 MB. |
-| Título | `titulo` | Todos | Condicional | Requiere denominación en texto (`tituloDenominacion`) y archivo adjunto (`titulo`), **o** declaración explícita de no poseer título actual (`sinTituloActual: "Si"`). Ambos estados son mutuamente excluyentes. |
-| Carta de motivación | `cartaMotivacion` | Ofertas académicas (`maestria`, `especializacion`, `diplomado`, `diploma`) | Obligatorio | No aplica en seminarios (`seminar`). |
-| Primera carta de recomendación | `cartaRecomendacion1` | Únicamente maestrías (`maestria`) | Reversible | Archivo adjunto ahora **o** marcada para entrega posterior (`cartaRecomendacion1Pendiente: "Si"`). |
-| Segunda carta de recomendación | `cartaRecomendacion2` | Únicamente maestrías (`maestria`) | Reversible | Archivo adjunto ahora **o** marcada para entrega posterior (`cartaRecomendacion2Pendiente: "Si"`). |
+| Documento de identidad | `identidad` | Todos | Obligatorio | Hasta 2 archivos (PDF o imagen JPG/PNG/WebP). Máx 10 MB c/u. Incluye `helpText` ("Documento de identidad vigente."). |
+| Curriculum Vitae | `cv` | Todos | Obligatorio | Hasta 2 archivos (PDF o imagen JPG/PNG/WebP). Máx 10 MB c/u. Incluye `helpText` ("Currículum Vitae actualizado."). |
+| Título de grado o terciario | `titulo` | Todos | Condicional | Requiere denominación en texto (`tituloDenominacion`) y hasta 2 archivos (`titulo`), **o** declaración explícita de no poseer título actual (`sinTituloActual: "Si"`). En maestrías (`maestria`) muestra además el `helpText` sobre título de 4 años o más y copia legalizada (o entrega posterior), sin alterar el nombre de columna. |
+| Carta de motivación | `cartaMotivacion` | Ofertas académicas (`maestria`, `especializacion`, `diplomado`, `diploma`) | Obligatorio | Hasta 2 archivos (PDF o imagen). Incluye `helpText` ("Contá qué esperás de cursar este posgrado."). No aplica en seminarios (`seminar`). |
+| Primera carta de recomendación | `cartaRecomendacion1` | Únicamente maestrías (`maestria`) | Obligatorio | Hasta 2 archivos (PDF o imagen). Incluye `helpText` con requisitos de firma y datos de contacto de quien expide. |
+| Segunda carta de recomendación | `cartaRecomendacion2` | Únicamente maestrías (`maestria`) | Obligatorio | Hasta 2 archivos (PDF o imagen). Comparte el mismo `helpText` que la primera carta. |
 
-> **Nota:** El campo y documento `escolaridad` ha sido eliminado definitivamente del modelo canónico. El sistema Django previo se conserva únicamente como referencia funcional histórica.
+> **Nota:** El campo y documento `escolaridad` ha sido eliminado definitivamente del modelo canónico. Los textos de ayuda (`helpText`) se muestran en la tarjeta inicial (`PreinscriptionStartCard`) y durante la carga (`DocumentUploadCard` / `TitleDocumentFields`), manteniendo estables los `label` usados como columnas en Google Sheets.
 
 ## 9.6. Flujo de envío, idempotencia y reintentos
 
@@ -555,9 +555,17 @@ El envío de preinscripciones sigue un orden estricto para garantizar consistenc
    Seminarios/<seminario>/<edición>/Preinscripciones/Documentación/
    ```
    Antes de subir cada archivo, se verifica si ya existe en Drive para evitar duplicados en reintentos.
-4. **Registro en Google Sheets:** Se agrega la fila correspondiente con columnas específicas para denominación del título, declaración de ausencia de título y estados pendientes de cartas de recomendación.
+4. **Registro en Google Sheets:** Se agrega la fila correspondiente con columnas específicas para denominación del título, declaración de ausencia de título y el resto de columnas requeridas de forma aditiva.
 5. **Confirmación y limpieza:** Tras confirmar Drive y Sheets con éxito, la preinscripción se marca como `success` y se eliminan los archivos temporales asociados a la sesión. Un fallo en la eliminación de temporales no invalida la respuesta exitosa (201 Created) devuelta al postulante.
 6. **Retención ante fallos:** Si Drive o Sheets falla, los archivos temporales se conservan en disco y en la tabla `temporary_uploads` para posibilitar el reintento idempotente o diagnóstico técnico. Un proceso periódico dentro de la API ejecuta limpieza por TTL (30 minutos) cada 15 minutos sin bloquear el ciclo de peticiones.
+
+## 9.7. Esquema canónico vigente (`canonical-v3`), notificaciones y seguimiento de campañas
+
+- **Versión vigente (`CANONICAL_SCHEMA_VERSION = 'canonical-v3'`):** Define 5 pasos base (6 cuando WordPress informa menciones en `orientacion`). En maestrías (`offerType === 'maestria'`), la portada, la pantalla de confirmación y el correo al postulante incluyen los 5 pasos del proceso de admisión (`MAESTRIA_NEXT_STEPS`), y la portada muestra además el aviso de comprensión lectora en inglés u otra lengua extranjera.
+- **Lenguas extranjeras (`lenguas`):** Campo obligatorio (`checkbox_group`) en el paso `academico` para todos los tipos de oferta (incluidos seminarios), mapeado a la columna `"Lenguas que lee"`. Permite seleccionar Inglés, Portugués, Francés, Otra (con detalle textual) o Ninguna (excluyente), se almacena como texto único y se incluye en la sección `"Formación"` de las notificaciones por correo.
+- **Canales de conocimiento (`fuente`, `fuenteDetalle`, `fuenteOtros`):** Ubicados en el paso `declaracion` para todos los formularios. `fuente` (obligatorio, columna `"Cómo conociste la propuesta"`) conserva las claves históricas (`Web`, `Mailing`, `Linkedin`, `Recomendacion`, etc.); `fuenteDetalle` (`"Detalle del canal"`) se solicita condicionalmente (obligatorio para `Otro`; opcional para `Evento`, `Mailing` y `Recomendacion`); `fuenteOtros` (`"Otros canales"`, `checkbox_group` opcional) guarda claves separadas por coma. En el resumen previo al envío y en los correos se muestran las etiquetas visibles, mientras que en PostgreSQL y Google Sheets se persisten las claves para mantener comparabilidad histórica. Las columnas `"Detalle del canal"` y `"Otros canales"` forman parte de `requiredColumns` para que la escritura aditiva las incorpore en planillas existentes sin perder columnas previas.
+- **Apoyos de accesibilidad (`apoyosAccesibilidad`):** Campo `textarea` opcional en el paso `declaracion` (columna `"Apoyos de accesibilidad"`, incluida en `requiredColumns`). Por poder revelar datos de salud, se almacena únicamente en PostgreSQL (`submission_values`) y en la planilla de Google Sheets correspondiente, quedando explícitamente excluido de los snapshots y plantillas de correo (`EXCLUDED_NOTIFICATION_KEYS`), de las exportaciones JSON (`EXPORT_VALUE_KEYS`) y del reporte CSV de campañas.
+- **Reporte cruzado de campañas (`GET /api/admin/settings/campaign-tracking.csv`):** `PostgresSubmissionRepository.listCampaignTracking` realiza `LEFT JOIN` directo desde `campaign_tracking` sobre `submission_values` para `fuente` (`canal`), `fuenteDetalle` (`canal_detalle`) y `fuenteOtros` (`otros_canales`), sin unir ni exponer `apoyosAccesibilidad` y respetando el límite de `100_000` filas. Incluye tanto envíos con UTM como envíos sin UTM (que igualmente registran fila en `campaign_tracking`); las preinscripciones anteriores a `canonical-v3` devuelven esas tres columnas vacías.
 
 ---
 

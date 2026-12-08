@@ -20,6 +20,9 @@ export interface CampaignTrackingRow extends CampaignTrackingRecord {
   id: string;
   submissionId: string;
   createdAt: Date;
+  canal?: string | null;
+  canalDetalle?: string | null;
+  otrosCanales?: string | null;
 }
 
 function nameOrNumber(value?: { name?: string; number?: number | string }): string | null {

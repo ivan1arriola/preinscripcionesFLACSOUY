@@ -29,9 +29,43 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
   }
 
   async listCampaignTracking(range: { from?: Date; to?: Date }): Promise<CampaignTrackingRow[]> {
-    let query = this.db.selectFrom('campaign_tracking').selectAll().orderBy('created_at', 'desc').limit(CAMPAIGN_TRACKING_MAX_ROWS);
-    if (range.from) query = query.where('created_at', '>=', range.from);
-    if (range.to) query = query.where('created_at', '<', nextMontevideoMidnight(range.to));
+    let query = this.db
+      .selectFrom('campaign_tracking as ct')
+      .leftJoin('submission_values as sv_canal', (join) =>
+        join.onRef('sv_canal.submission_id', '=', 'ct.submission_id').on('sv_canal.input_key', '=', (eb) => eb.val('fuente')),
+      )
+      .leftJoin('submission_values as sv_detalle', (join) =>
+        join.onRef('sv_detalle.submission_id', '=', 'ct.submission_id').on('sv_detalle.input_key', '=', (eb) => eb.val('fuenteDetalle')),
+      )
+      .leftJoin('submission_values as sv_otros', (join) =>
+        join.onRef('sv_otros.submission_id', '=', 'ct.submission_id').on('sv_otros.input_key', '=', (eb) => eb.val('fuenteOtros')),
+      )
+      .select([
+        'ct.id',
+        'ct.submission_id',
+        'ct.nombre',
+        'ct.apellido',
+        'ct.correo',
+        'ct.oferta',
+        'ct.oferta_tipo',
+        'ct.edicion',
+        'ct.pais',
+        'ct.utm_source',
+        'ct.utm_medium',
+        'ct.utm_campaign',
+        'ct.utm_term',
+        'ct.utm_content',
+        'ct.utm_id',
+        'ct.fbclid',
+        'ct.created_at',
+        'sv_canal.value as canal',
+        'sv_detalle.value as canal_detalle',
+        'sv_otros.value as otros_canales',
+      ])
+      .orderBy('ct.created_at', 'desc')
+      .limit(CAMPAIGN_TRACKING_MAX_ROWS);
+    if (range.from) query = query.where('ct.created_at', '>=', range.from);
+    if (range.to) query = query.where('ct.created_at', '<', nextMontevideoMidnight(range.to));
     const rows = await query.execute();
     return rows.map((row) => ({
       id: row.id,
@@ -43,6 +77,9 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
       ofertaTipo: row.oferta_tipo,
       edicion: row.edicion,
       pais: row.pais,
+      canal: row.canal?.trim() || null,
+      canalDetalle: row.canal_detalle?.trim() || null,
+      otrosCanales: row.otros_canales?.trim() || null,
       utm: {
         utm_source: row.utm_source,
         utm_medium: row.utm_medium,

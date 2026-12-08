@@ -51,7 +51,15 @@ export class InMemorySubmissionRepository implements SubmissionRepository {
       .filter((s) => s.campaignTracking && (!range.from || s.submittedAt >= range.from) && (!to || s.submittedAt < to))
       .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime())
       .slice(0, CAMPAIGN_TRACKING_MAX_ROWS)
-      .map((s) => ({ ...s.campaignTracking!, id: `ct_${s.id}`, submissionId: s.id, createdAt: s.submittedAt }));
+      .map((s) => ({
+        ...s.campaignTracking!,
+        id: `ct_${s.id}`,
+        submissionId: s.id,
+        createdAt: s.submittedAt,
+        canal: s.values.fuente?.trim() || null,
+        canalDetalle: s.values.fuenteDetalle?.trim() || null,
+        otrosCanales: s.values.fuenteOtros?.trim() || null,
+      }));
   }
 
   async markProcessing(id: string, status: 'pending' | 'success' | 'failed' | 'unknown', errorMessage?: string): Promise<void> {
