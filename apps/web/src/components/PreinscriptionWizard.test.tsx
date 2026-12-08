@@ -907,4 +907,359 @@ describe('PreinscriptionWizard Component', () => {
       expect(handleSubmit).toHaveBeenCalledTimes(1);
     });
   });
+
+  const advanceSeminarToReviewScreen = async () => {
+    advanceSeminarToDocumentsStep();
+
+    const dummyFile = new File(['dummy content'], 'doc.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), { target: { files: [dummyFile] } });
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), { target: { files: [dummyFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('identidad.pdf')).toBeInTheDocument();
+      expect(screen.getByText('cv.pdf')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    expect(screen.getByRole('heading', { name: 'Convenios y declaraciones' })).toBeInTheDocument();
+    const noRadios = screen.getAllByRole('radio', { name: 'No' });
+    fireEvent.click(noRadios[0]!);
+    fireEvent.change(screen.getByLabelText(/¿Cómo conociste esta propuesta\?/i), { target: { value: 'Web' } });
+    const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
+    fireEvent.click(yesRadios[1]!);
+    fireEvent.click(yesRadios[2]!);
+
+    fireEvent.click(screen.getByRole('button', { name: /Revisar datos/i }));
+    expect(screen.getByRole('heading', { name: /Revisión de datos antes de enviar/i })).toBeInTheDocument();
+  };
+
+  it('returns to the error step showing FormErrorSummary and clears field server error on edit', async () => {
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    const { rerender } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} serverErrors={{}} />
+    );
+    await advanceSeminarToReviewScreen();
+
+    rerender(
+      <PreinscriptionWizard
+        form={seminarForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{ email: ['El correo ya existe en el sistema.'] }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Residencia y contacto' })).toBeInTheDocument();
+    const summaryAlert = screen.getByRole('alert');
+    expect(summaryAlert).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'El correo ya existe en el sistema.' })).toBeInTheDocument();
+    expect(screen.getAllByText('El correo ya existe en el sistema.')).toHaveLength(2);
+
+    const emailInput = screen.getByLabelText(/Correo electrónico/i);
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+
+    fireEvent.change(emailInput, { target: { value: 'lucia.nueva@example.test' } });
+
+    expect(screen.queryByText('El correo ya existe en el sistema.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+    expect(emailInput).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('shows document server error in FormErrorSummary and clears it when re-uploading the file', async () => {
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string, file: File) =>
+      Promise.resolve({
+        token: `token-${fieldKey}-${file.name}`,
+        fieldKey,
+        originalName: file.name === 'doc.pdf' ? `${fieldKey}.pdf` : file.name,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    const { rerender } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} serverErrors={{}} />
+    );
+    await advanceSeminarToReviewScreen();
+
+    rerender(
+      <PreinscriptionWizard
+        form={seminarForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{ identidad: ['El documento venció, volvé a subirlo.'] }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Documentación requerida' })).toBeInTheDocument();
+    expect(screen.getByRole('alert', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'El documento venció, volvé a subirlo.' })).toBeInTheDocument();
+
+    const newIdentityFile = new File(['new id'], 'identidad-renovada.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), { target: { files: [newIdentityFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('identidad-renovada.pdf')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('El documento venció, volvé a subirlo.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+  });
+
+  it('shows per-step server errors across multiple steps and clears each one as corrected', async () => {
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string, file: File) =>
+      Promise.resolve({
+        token: `token-${fieldKey}-${file.name}`,
+        fieldKey,
+        originalName: file.name === 'doc.pdf' ? `${fieldKey}.pdf` : file.name,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    const { rerender } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} serverErrors={{}} />
+    );
+    await advanceSeminarToReviewScreen();
+
+    rerender(
+      <PreinscriptionWizard
+        form={seminarForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{
+          email: ['Correo inválido'],
+          identidad: ['Documento ilegible'],
+        }}
+      />
+    );
+
+    // Returns to earliest error step (Residencia y contacto) and shows only email in FormErrorSummary
+    expect(screen.getByRole('heading', { name: 'Residencia y contacto' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Correo inválido' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Documento ilegible' })).not.toBeInTheDocument();
+
+    // Fix email
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), { target: { value: 'lucia.corregido@example.test' } });
+    expect(screen.queryByText('Correo inválido')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+
+    // Advance to Trayectoria académica (no server error here)
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    expect(screen.getByRole('heading', { name: 'Trayectoria académica' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+
+    // Advance to Documentación requerida (shows identidad server error in FormErrorSummary)
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    expect(screen.getByRole('heading', { name: 'Documentación requerida' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Documento ilegible' })).toBeInTheDocument();
+
+    // Re-upload identidad to clear its server error
+    const updatedIdentity = new File(['updated'], 'identidad-legible.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), { target: { files: [updatedIdentity] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('identidad-legible.pdf')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText('Documento ilegible')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+  });
+
+  it('re-displays server error on the same field when a new serverErrors object arrives after clearing', async () => {
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    const { rerender } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} serverErrors={{}} />
+    );
+    await advanceSeminarToReviewScreen();
+
+    rerender(
+      <PreinscriptionWizard
+        form={seminarForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{ email: ['El correo ya existe en el sistema.'] }}
+      />
+    );
+
+    const emailInput = screen.getByLabelText(/Correo electrónico/i);
+    fireEvent.change(emailInput, { target: { value: 'lucia.v2@example.test' } });
+    expect(screen.queryByText('El correo ya existe en el sistema.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+
+    // New server rejection arrives for the same field
+    rerender(
+      <PreinscriptionWizard
+        form={seminarForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{ email: ['Otro rechazo del servidor.'] }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Otro rechazo del servidor.' })).toBeInTheDocument();
+    expect(screen.getAllByText('Otro rechazo del servidor.')).toHaveLength(2);
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('clears title and deferred document server errors when declaring deferment', async () => {
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    const deferForm: FormDefinition = {
+      ...maestriaForm,
+      documents: (maestriaForm.documents ?? []).map((doc) =>
+        doc.key === 'cartaRecomendacion1'
+          ? {
+              ...doc,
+              alternative: {
+                kind: 'defer',
+                valueKey: 'cartaRecomendacion1Pendiente',
+                activeValue: 'Si',
+                label: 'Adjuntar posteriormente',
+              },
+            }
+          : doc
+      ),
+    };
+
+    const { rerender } = render(
+      <PreinscriptionWizard form={deferForm} onSubmit={vi.fn()} onUpload={mockUpload} serverErrors={{}} />
+    );
+    startWizard();
+
+    // Step 1: Personal
+    fireEvent.change(screen.getByLabelText(/Primer nombre/i), { target: { value: 'Ana' } });
+    fireEvent.change(screen.getByLabelText(/Primer apellido/i), { target: { value: 'García' } });
+    fireEvent.change(screen.getByLabelText(/Fecha de nacimiento/i), { target: { value: '1992-03-20' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de documento/i), { target: { value: 'cedula_uruguaya' } });
+    fireEvent.change(screen.getByLabelText(/Cédula de identidad uruguaya/i), { target: { value: '34567894' } });
+    fireEvent.change(screen.getByLabelText(/Identidad de género/i), { target: { value: 'Mujer' } });
+    fireEvent.change(screen.getByLabelText(/Raza \/ etnia/i), { target: { value: 'Blanca' } });
+    fireEvent.change(screen.getByLabelText(/País de nacimiento/i), { target: { value: 'Uruguay' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Step 2: Contacto
+    fireEvent.change(screen.getByLabelText(/País de residencia/i), { target: { value: 'Uruguay' } });
+    fireEvent.change(screen.getByLabelText(/Ciudad de residencia/i), { target: { value: 'Salto' } });
+    fireEvent.change(screen.getByLabelText(/^Celular/), { target: { value: '099 123 456' } });
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), { target: { value: 'ana@example.test' } });
+    fireEvent.change(screen.getByLabelText(/Ocupación actual/i), { target: { value: 'Investigadora' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Step 3: Académico - server error on titulo and tituloDenominacion while already on step
+    rerender(
+      <PreinscriptionWizard
+        form={deferForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{ titulo: ['Título inválido'], tituloDenominacion: ['Denominación inválida'] }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Título inválido' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Denominación inválida' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(/No poseo actualmente título/i));
+    expect(screen.queryByText('Título inválido')).not.toBeInTheDocument();
+    expect(screen.queryByText('Denominación inválida')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+
+    // Advance to Step 4: Documentos and test deferring recommendation letter
+    fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    rerender(
+      <PreinscriptionWizard
+        form={deferForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{ cartaRecomendacion1: ['Carta ilegible'] }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Carta ilegible' })).toBeInTheDocument();
+
+    const deferRadios = screen.getAllByRole('radio', { name: /Adjuntar posteriormente/i });
+    fireEvent.click(deferRadios[0]!);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Carta ilegible')).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('does not leak tituloDenominacion server error into earlier steps when present with email error', async () => {
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      })
+    );
+
+    const { rerender } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={vi.fn()} onUpload={mockUpload} serverErrors={{}} />
+    );
+    await advanceSeminarToReviewScreen();
+
+    rerender(
+      <PreinscriptionWizard
+        form={seminarForm}
+        onSubmit={vi.fn()}
+        onUpload={mockUpload}
+        serverErrors={{
+          email: ['Correo inválido'],
+          tituloDenominacion: ['Título inválido'],
+        }}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'Residencia y contacto' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Correo inválido' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Título inválido' })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), { target: { value: 'lucia.ok@example.test' } });
+    expect(screen.queryByText('Correo inválido')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Revisá estos campos antes de continuar' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    expect(screen.getByRole('heading', { name: 'Trayectoria académica' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Revisá estos campos antes de continuar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Título inválido' })).toBeInTheDocument();
+  });
 });

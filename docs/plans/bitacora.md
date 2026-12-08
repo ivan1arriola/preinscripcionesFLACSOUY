@@ -22,7 +22,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E4** Panel: navegación y base de UI | En pausa tras el incremento 1 (PR #45); sigue después de E7a | `main` (`3c9205f`) | Antigravity con equipo de agentes; Iván Arriola (decisiones) | Antes de construir secciones, Iván aprueba wireframe, diseño visual y prototipo. Sin TanStack Query. |
 | **E5** Administradores por UI | Cerrada funcionalmente (PRs #41–#44); resta E5.4 | `main` | Antigravity | E5.4 ya no espera ventana de rollback (nadie lee `admin_users`). |
 | **E6** Configuración en UI | Pendiente | — | Por asignar | Meta, GA4 y retención; carga manual; WordPress queda en el entorno. |
-| **E7** Portal y wizard | **E7a punto 1 implementado** (pendiente E2E/revisión/QA); restan E7a.2–5 y E7b | `fix/e7a-1-block-submit-while-uploading` | Antigravity (`scoped-implementer`) | E7a.1: bloqueo de navegación, pasos y confirmación mientras hay subidas en curso (`PreinscriptionWizard.tsx`, `WizardProgress.tsx`, `form.css`). Restan E7a.2–5 y E7b. |
+| **E7** Portal y wizard | **E7a.1 cerrada y desplegada** (`eb42669c`, PR #47); **E7a.2 implementada** (pendiente revisión/QA/E2E); restan E7a.3–5 y E7b | `fix/e7a-2-server-errors-summary-clear` | Antigravity (`scoped-implementer`) | E7a.1 desplegada en `servidor-flacso` (`eb42669c`, CI `48099822453` 6/6, `QA` `1290faa2` aprobado, `PREVIOUS_SHA=3c9205fc`). E7a.2: `FormErrorSummary` visible en errores del servidor y limpieza por campo al editar/subir/diferir (`PreinscriptionWizard.tsx`). Restan E7a.3–5 y E7b. |
 | **E8** Analítica mínima | Eliminada (2026-12-03) | — | — | Quedan el CSV y la API de exportación. |
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
@@ -42,6 +42,27 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 13:12 -03:00 — E7a / Punto 2: Mostrar `FormErrorSummary` en errores del servidor y borrar cada error al corregirlo
+- **Quién y alcance.** Antigravity (`scoped-implementer`) en rama `fix/e7a-2-server-errors-summary-clear` sobre `eb42669` (PR #47). Alcance acotado a `apps/web/src/components/PreinscriptionWizard.tsx`, `apps/web/src/components/PreinscriptionWizard.test.tsx`, `docs/plans/bitacora.md` y `docs/plans/plan-maestro.md` (sin modificar `apps/api/` ni agregar dependencias).
+- **Cierre desplegado y verificado de E7a punto 1 (`eb42669c`).** E7a punto 1 (PR #47, SHA `eb42669c`) superó GitHub Actions CI (`48099822453`, **6/6** jobs en verde) y fue desplegado en `servidor-flacso`, obteniendo `QA` (`1290faa2`) **`APROBADO`** con todos los checks de producción, backup, HTTP y bundle aprobados (`PREVIOUS_SHA=3c9205fc` del último release desplegado antes de docs #46).
+- **Fase RED (reproducción previa al fix).** Se agregaron en `PreinscriptionWizard.test.tsx` dos tests reproductores:
+  1. `returns to the error step showing FormErrorSummary and clears field server error on edit`
+  2. `shows document server error in FormErrorSummary and clears it when re-uploading the file`
+  Al ejecutar `pnpm --filter web exec vitest run src/components/PreinscriptionWizard.test.tsx` antes de editar `PreinscriptionWizard.tsx`, fallaron ambos (`Test Files 1 failed (1)`, `Tests 2 failed | 15 passed (17)`):
+  - Test 1: `TestingLibraryElementError: Unable to find an accessible element with the role "alert"` al volver a `Residencia y contacto` (no se mostraba `FormErrorSummary`).
+  - Test 2: `TestingLibraryElementError: Unable to find an accessible element with the role "heading" and name "Revisá estos campos antes de continuar"` en `Documentación requerida`.
+- **Qué se hizo (GREEN + casos ampliados).**
+  - `apps/web/src/components/PreinscriptionWizard.tsx`:
+    - Constante `NO_SERVER_ERRORS` para evitar referencias nuevas por defecto en `serverErrors` y estado `dismissedServerErrors` (`Set<string>`) con reinicio seguro `(prev) => (prev.size === 0 ? prev : new Set())` cuando cambia la prop `serverErrors`.
+    - Helper `clearServerError(...keys)` invocado en `handleInputChange` (junto con limpieza de `'titulo'` / `'tituloDenominacion'` al marcar `sinTituloActual` y de `doc.key` al diferir un documento con `doc.alternative?.kind === 'defer'`) y en `handleFileToken(token)` sobre `token.fieldKey`.
+    - `React.useEffect` de `serverErrors`: ignora claves con arrays vacíos (`(serverErrors[key]?.length ?? 0) > 0`), activa `setSummaryVisible(true)` cuando hay errores de campo (`key !== '_form'`) tanto si ya se estaba en el paso como al volver desde `isReviewing`, y cuando `isReviewing` vuelve al paso más temprano con error haciendo scroll al inicio.
+    - Construcción de `activeServerErrors` filtrando `dismissedServerErrors`, combinación en `errors`, uso de `activeServerErrors._form` en ambos alertas de `_form`, y cálculo unificado de `currentStepOrderedKeys` (incluyendo `'tituloDenominacion'` solo si el paso actual contiene el documento `'titulo'`) y `currentStepHasServerErrors`, pasando `errors={summaryVisible || currentStepHasServerErrors ? errors : {}}` a `<FormErrorSummary />`.
+  - `apps/web/src/components/PreinscriptionWizard.test.tsx`: helper `advanceSeminarToReviewScreen` y **6** tests nuevos cubriendo los 2 casos RED (ya en verde), errores del servidor distribuidos en múltiples pasos (`email` en paso 2 e `identidad` en paso 4), reaparición de error en el mismo campo ante una nueva prop `serverErrors` tras haberlo limpiado, limpieza de errores del servidor al declarar no poseer título (`sinTituloActual`) o diferir un documento (`alternative.kind === 'defer'`), y verificación de que `tituloDenominacion` no se filtra al `FormErrorSummary` de pasos previos.
+  - `docs/plans/plan-maestro.md`: sincronizado estado de E7a.1 (`Cerrado en PR #47 (eb42669c) y desplegado`) y E7a.2 (implementado en `fix/e7a-2-server-errors-summary-clear`).
+- **Verificaciones tras la última edición (ajustes de revisión).**
+  - `node scripts/ci/check-hygiene.mjs --all` (`459` archivos), `pnpm typecheck`, `pnpm --filter web test:coverage` (**39/39** archivos, **212/212** tests; cobertura `77.41 % líneas / 75.61 % sentencias / 70.94 % funciones / 66.51 % ramas`), `pnpm build` y `git diff --check`.
+- **Pendiente / no verificado.** Ejecución de `pnpm e2e` en navegador real y segunda pasada de revisión/QA tras los ajustes antes del PR.
 
 ### 2026-12-08 12:46 -03:00 — E7a / Punto 1: Bloquear navegación y envío mientras haya subidas en curso
 - **Quién y alcance.** Antigravity (`scoped-implementer`) en rama `fix/e7a-1-block-submit-while-uploading` sobre `e7d2024` (PR #46 Plan v4). Alcance acotado a `apps/web/src/components/WizardProgress.tsx`, `apps/web/src/components/PreinscriptionWizard.tsx`, `apps/web/src/components/MobileWizardNavigation.tsx`, `apps/web/src/components/FormStep.tsx`, `apps/web/src/form.css`, `apps/web/src/components/PreinscriptionWizard.test.tsx`, `apps/web/src/components/WizardProgress.test.tsx`, `apps/web/src/components/MobileWizardNavigation.test.tsx`, `docs/plans/bitacora.md` y `docs/plans/plan-maestro.md` (sin tocar `apps/api/` ni agregar dependencias).
