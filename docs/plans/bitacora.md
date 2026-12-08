@@ -22,7 +22,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E4** Panel: navegación y base de UI | En pausa tras el incremento 1 (PR #45); sigue después de E7a | `main` (`3c9205f`) | Antigravity con equipo de agentes; Iván Arriola (decisiones) | Antes de construir secciones, Iván aprueba wireframe, diseño visual y prototipo. Sin TanStack Query. |
 | **E5** Administradores por UI | Cerrada funcionalmente (PRs #41–#44); resta E5.4 | `main` | Antigravity | E5.4 ya no espera ventana de rollback (nadie lee `admin_users`). |
 | **E6** Configuración en UI | Pendiente | — | Por asignar | Meta, GA4 y retención; carga manual; WordPress queda en el entorno. |
-| **E7** Portal y wizard | **E7a.1 cerrada y desplegada** (`eb42669c`, PR #47); **E7a.2 cerrada y desplegada** (`409ffe84`, PR #48); **E7a.3 implementada** (pendiente revisión/QA/E2E); restan E7a.4–5 y E7b | `fix/e7a-3-direct-link-loading-state` | Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) | E7a.1 desplegada (`eb42669c`, PR #47). E7a.2 desplegada (`409ffe84`, PR #48). Desbloqueo de CI E2E en PR #49 (`14da3ae`, omitir `--with-deps` redundante al instalar Chromium). E7a.3: estado de carga dedicado durante la resolución de enlaces directos en `App.tsx` sin montar `HomePage` (incluyendo reseteo de `resolvedPath` al iniciar resolución de enlace directo para cubrir `A -> B (pendiente) -> A`). Restan E7a.4–5 y E7b. |
+| **E7** Portal y wizard | **E7a.1 cerrada y desplegada** (`eb42669c`, PR #47); **E7a.2 cerrada y desplegada** (`409ffe84`, PR #48); **E7a.3 cerrada y desplegada** (`69979156`, PR #50); **E7a.4 implementada** (pendiente revisión/QA/E2E); resta E7a.5 y E7b | `fix/e7a-4-search-accent-insensitive` | Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) | E7a.1 desplegada (`eb42669c`, PR #47). E7a.2 desplegada (`409ffe84`, PR #48). Desbloqueo de CI E2E en PR #49 (`14da3ae`, omitir `--with-deps` redundante al instalar Chromium). E7a.3 desplegada (`69979156`, PR #50). E7a.4: normalización NFD + eliminación de diacríticos (`/[\u0300-\u036f]/g`) y `toLocaleLowerCase('es-UY')` en `HomePage.tsx` (`normalizeSearchText`) con 4 tests nuevos en `HomePage.test.tsx`. Resta E7a.5 y E7b. |
 | **E8** Analítica mínima | Eliminada (2026-12-03) | — | — | Quedan el CSV y la API de exportación. |
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
@@ -42,6 +42,19 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-08 15:01 -03:00 — E7a / Punto 4: Buscador insensible a tildes en portada (`HomePage.tsx`)
+- **Quién y alcance.** Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) en rama `fix/e7a-4-search-accent-insensitive` sobre `69979156` (PR #50). Alcance acotado a `apps/web/src/pages/HomePage.tsx`, `apps/web/src/pages/HomePage.test.tsx`, `docs/plans/plan-maestro.md` y `docs/plans/bitacora.md` (sin modificar markup, copy ni CSS).
+- **Cierre previo.** Se registra el cierre y despliegue de E7a.3 (`69979156`, PR #50).
+- **Fase RED (reproducción previa al fix).** Se agregaron **4** pruebas nuevas en `apps/web/src/pages/HomePage.test.tsx` (búsqueda sin tildes en Oferta académica `"genero"` / `"maestria"`; bidireccional con mayúsculas, diéresis y `ñ` (`"GÉNERO"`, `"bilingue"`, `"ninez"`, `"gestión pública"`); búsqueda sin tildes en Seminarios `"investigacion"` y estado vacío `"inexistente"`; espacios alrededor `"  genero  "` y solo espacios `"   "`). Al correr `pnpm --filter web test -- src/pages/HomePage.test.tsx` antes de editar `HomePage.tsx`, fallaron las **4** pruebas nuevas (`Test Files 1 failed (1)`, `Tests 4 failed | 6 passed (10)`).
+- **Qué se hizo (GREEN).**
+  - `apps/web/src/pages/HomePage.tsx`: helper `normalizeSearchText` junto a `offerTypeOf` (`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es-UY')`) y actualización de `normalizedQuery` (`normalizeSearchText(query).trim()`) y `matchesQuery` (`!normalizedQuery || normalizeSearchText(target.title).includes(normalizedQuery)`).
+  - `apps/web/src/pages/HomePage.test.tsx`: **10** tests en `HomePage Component` (6 existentes + 4 nuevos cubriendo búsqueda sin tildes, bidireccionalidad, mayúsculas, diéresis/ñ, pestaña Seminarios, estado vacío y espacios).
+- **Verificaciones tras la última edición de código (`apps/web/`).**
+  - `pnpm --filter web test -- src/pages/HomePage.test.tsx`: **1/1** archivo, **10/10** tests en verde.
+  - `pnpm --filter web typecheck`: **0** errores (`tsc --noEmit`).
+  - `pnpm --filter web test`: **39/39** archivos, **224/224** tests en verde.
+- **Pendiente / no verificado.** Revisión (`reviewer`), `QA` (`qa-verifier`), chequeo de higiene/build y ejecución de `pnpm e2e` en navegador real antes de abrir el PR.
 
 ### 2026-12-08 14:44 -03:00 — E7a / Punto 3: Evitar mostrar la portada mientras se resuelve un enlace directo
 - **Quién y alcance.** Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) en rama `fix/e7a-3-direct-link-loading-state` sobre `409ffe8` (PR #48). Alcance acotado a `apps/web/src/App.tsx`, `apps/web/src/App.test.tsx`, `docs/plans/plan-maestro.md` y `docs/plans/bitacora.md` (sin modificar estilos CSS ni otros archivos de la app).

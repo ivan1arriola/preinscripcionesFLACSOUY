@@ -18,6 +18,12 @@ const ACADEMIC_GROUPS = [
 
 const offerTypeOf = (target: DiagnosticTarget) => target.offerType ?? 'otros';
 
+const normalizeSearchText = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es-UY');
+
 const groupTargetsByPermalink = (items: DiagnosticTarget[]): DiagnosticTarget[] => {
   const groups = new Map<string, DiagnosticTarget[]>();
   for (const item of items) {
@@ -133,9 +139,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectTarget }) => {
   const academicOffers = groupTargetsByPermalink(rawAcademicOffers);
   const rawSeminars = targets.filter((target) => target.kind === 'seminar');
   const seminars = groupTargetsByPermalink(rawSeminars);
-  const normalizedQuery = query.trim().toLocaleLowerCase('es-UY');
+  const normalizedQuery = normalizeSearchText(query).trim();
   const matchesQuery = (target: DiagnosticTarget) =>
-    !normalizedQuery || target.title.toLocaleLowerCase('es-UY').includes(normalizedQuery);
+    !normalizedQuery || normalizeSearchText(target.title).includes(normalizedQuery);
   const visibleAcademicOffers = academicOffers.filter(matchesQuery);
   const visibleSeminars = seminars.filter(matchesQuery);
   const availableCount = [...academicOffers, ...seminars].filter((target) => target.status === 'operational').length;
