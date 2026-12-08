@@ -106,8 +106,8 @@ Un PR por punto; cada uno empieza con un test que reproduce el error (hoy están
 1. **Envío con subidas en curso:** *(Cerrado en PR #47 (`eb42669c`) y desplegado)* `handleNext` y `handleFinalConfirm` de `PreinscriptionWizard.tsx` no saben que hay un archivo subiendo (segundo archivo o documento opcional). Bloquear «Siguiente», «Atrás», los pasos y la confirmación. Contar envolviendo `onUpload` en el asistente: cubre los tres usos de `ResumableFileUploader` y no se pierde al cambiar de paso.
 2. **Errores del servidor:** *(Cerrado en PR #48 (`409ffe84`) y desplegado)* mostrar el resumen (`setSummaryVisible(true)` y `currentStepHasServerErrors`) y borrar cada error al corregirlo (`dismissedServerErrors` + `clearServerError`).
 3. **Enlace directo:** *(Cerrado en PR #50 (`69979156`) y desplegado)* no mostrar la portada mientras se resuelve la ruta (`App.tsx`).
-4. **Buscador:** *(implementado en `fix/e7a-4-search-accent-insensitive`; resta revisión/QA/E2E y PR)* no distinguir tildes (`HomePage.tsx`).
-5. **Oferta cerrada:** mensaje en el asistente (`PreinscriptionWizard.tsx`).
+4. **Buscador:** *(Cerrado en PR #51 (`3ee2f655`) y desplegado)* no distinguir tildes (`HomePage.tsx`).
+5. **Oferta cerrada:** *(implementado en `fix/e7a-5-wizard-closed-offer-notice`; resta revisión/QA/E2E y PR)* mensaje en el asistente (`PreinscriptionWizard.tsx`).
 - **Hecho cuando:** cada punto tiene su test y `pnpm e2e` pasa.
 
 ### E4 Panel: navegación y base de UI
