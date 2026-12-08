@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import type { DocumentDefinition, SubmissionFileToken } from '@flacso/contracts';
 import { UploadedFileChip } from './UploadedFileChip.js';
 import { fileLimitInfo } from './file-limits.js';
@@ -28,13 +28,14 @@ export const DocumentUploadCard: React.FC<DocumentUploadCardProps> = ({
   onError,
 }) => {
   const [hasPendingUploads, setHasPendingUploads] = useState(false);
+  const helpId = useId();
   const formatLabel = document.acceptedMimeTypes?.map((mime) => (mime === 'image/jpeg' ? 'JPG' : mime.split('/')[1]?.toUpperCase())).join(', ') || 'PDF';
   const busy = uploading || hasPendingUploads;
   const state = busy ? 'uploading' : files.length > 0 ? 'done' : 'pending';
   const { max, multi, full } = fileLimitInfo(document, files.length);
 
   return (
-    <article className={`document-upload-card${state === 'done' ? ' is-done' : ''}${busy ? ' is-uploading' : ''}`} aria-busy={busy}>
+    <article className={`document-upload-card${state === 'done' ? ' is-done' : ''}${busy ? ' is-uploading' : ''}`} aria-busy={busy} aria-describedby={document.helpText ? helpId : undefined}>
       <div className="document-upload-card__head">
         <div>
           <h4 className="document-upload-card__title">
@@ -45,6 +46,7 @@ export const DocumentUploadCard: React.FC<DocumentUploadCardProps> = ({
               ? `Formatos: ${formatLabel}. Hasta ${max} archivos: podés combinar PDF e imágenes. Máx. 10 MiB cada uno.`
               : `Formatos: ${formatLabel}. Máx. 10 MiB.`}
           </p>
+          {document.helpText && <p id={helpId} className="field-hint">{document.helpText}</p>}
         </div>
         <span className={`pill pill--${state}`}>
           {state === 'uploading' ? 'Subiendo' : state === 'done' ? 'Listo' : 'Pendiente'}

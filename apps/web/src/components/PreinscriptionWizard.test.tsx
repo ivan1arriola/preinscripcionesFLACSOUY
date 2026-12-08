@@ -1346,4 +1346,25 @@ describe('PreinscriptionWizard Component', () => {
     fireEvent.click(confirmButton);
     expect(handleSubmit).not.toHaveBeenCalled();
   });
+
+  it('portada maestría: muestra ayudas por documento, 5 pasos y frase de lenguas', () => {
+    render(<PreinscriptionWizard form={maestriaForm} onSubmit={vi.fn()} />);
+
+    expect(screen.getByText('Documento de identidad vigente.')).toBeInTheDocument();
+    expect(screen.getByText(/Subí la copia legalizada por la oficina competente/i)).toBeInTheDocument();
+    expect(screen.getByText('Entrevista de admisión con la Coordinación Académica.')).toBeInTheDocument();
+    expect(screen.getByText('Se requiere comprender textos en inglés u otra lengua extranjera.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['diploma', diplomaForm],
+    ['seminar', seminarForm],
+  ])('portada %s: no muestra pasos de maestría, frase de lenguas ni legalización', (_label, formVariant) => {
+    render(<PreinscriptionWizard form={formVariant} onSubmit={vi.fn()} />);
+
+    expect(screen.getByText('Documento de identidad vigente.')).toBeInTheDocument();
+    expect(screen.queryByText(/legalizada/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Entrevista de admisión/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/lengua extranjera/i)).not.toBeInTheDocument();
+  });
 });

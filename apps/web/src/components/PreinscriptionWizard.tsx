@@ -8,6 +8,7 @@ import { PreinscriptionStartCard } from './PreinscriptionStartCard.js';
 import { MobileWizardNavigation } from './MobileWizardNavigation.js';
 import { FormErrorSummary } from './FormErrorSummary.js';
 import { FormHelp } from './FormHelp.js';
+import { LANGUAGE_NOTICE, MAESTRIA_NEXT_STEPS } from '../content/form-copy.js';
 import { apiClient } from '../api/client.js';
 import { withoutExpiredFiles } from '../api/file-errors.js';
 import { useUploadKeepAlive } from './useUploadKeepAlive.js';
@@ -446,7 +447,10 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
           documentSummary={(form.documents ?? []).map((document) => ({
             label: document.label,
             required: document.required,
+            helpText: document.helpText,
           }))}
+          nextSteps={form.offerType === 'maestria' ? MAESTRIA_NEXT_STEPS : undefined}
+          languageNotice={form.offerType === 'maestria' ? LANGUAGE_NOTICE : undefined}
           sectionCount={steps.length}
           onStart={() => { if (form.registrationOpen) setHasStarted(true); }}
           disabled={isSubmitting || !form.registrationOpen}

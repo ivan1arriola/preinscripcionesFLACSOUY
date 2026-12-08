@@ -1,3 +1,4 @@
+import { MAESTRIA_NEXT_STEPS } from '@flacso/contracts';
 import type {
   SubmissionNotificationSnapshot,
   NotificationAudience,
@@ -308,6 +309,25 @@ function renderSectionsHtml(model: NotificationModel): string {
   return parts.join('\n    ');
 }
 
+function isMaestria(snapshot: SubmissionNotificationSnapshot): boolean {
+  return snapshot.offerType === 'maestria';
+}
+
+function nextStepsText(snapshot: SubmissionNotificationSnapshot): string[] {
+  if (!isMaestria(snapshot)) {
+    return ['Nos pondremos en contacto a la brevedad con los siguientes pasos del proceso de admisión.'];
+  }
+  return ['¿Qué sigue?', ...MAESTRIA_NEXT_STEPS.map((step, i) => `${i + 1}. ${step}`), ''];
+}
+
+function nextStepsHtml(snapshot: SubmissionNotificationSnapshot): string {
+  if (!isMaestria(snapshot)) {
+    return '<strong>¿Qué sigue?</strong> Nos pondremos en contacto a la brevedad para coordinar los siguientes pasos del proceso de admisión.';
+  }
+  const items = MAESTRIA_NEXT_STEPS.map((step) => `<li style="margin: 0 0 6px 0;">${escapeHtml(step)}</li>`).join('');
+  return `<strong>¿Qué sigue?</strong><ol style="margin: 8px 0 0 0; padding-left: 20px;">${items}</ol>`;
+}
+
 export function renderApplicantNotification(
   snapshot: SubmissionNotificationSnapshot
 ): RenderedNotification {
@@ -324,7 +344,7 @@ export function renderApplicantNotification(
     'A continuación detallamos los datos registrados:',
     '',
     ...renderSectionsText(model),
-    'Nos pondremos en contacto a la brevedad con los siguientes pasos del proceso de admisión.',
+    ...nextStepsText(snapshot),
     `Si algún dato es incorrecto, escribinos a ${CONTACT_EMAIL}.`,
     '',
     'Saludos cordiales,',
@@ -348,7 +368,7 @@ export function renderApplicantNotification(
       <p style="margin: 0 0 12px 0;">Hola <strong>${escapeHtml(greetingName)}</strong>,</p>
       <p style="margin: 0 0 24px 0;">Hemos recibido tu postulación para <strong>${escapeHtml(snapshot.targetTitle)}</strong>.</p>
       <div style="background: #eff8ff; border-left: 4px solid #175cd3; border-radius: 4px; padding: 14px 16px; margin-bottom: 28px; font-size: 14px;">
-        <strong>¿Qué sigue?</strong> Nos pondremos en contacto a la brevedad para coordinar los siguientes pasos del proceso de admisión.
+        ${nextStepsHtml(snapshot)}
       </div>
       <h2 style="font-size: 16px; margin: 0 0 16px 0; color: #101828;">Datos de tu postulación</h2>
       ${renderSectionsHtml(model)}

@@ -27,6 +27,8 @@ export interface DocumentDefinition {
   canDefer?: boolean;
   companionInputKey?: string;
   alternative?: DocumentAlternative;
+  /** Ayuda breve para la persona que sube el documento. */
+  helpText?: string;
 }
 
 export interface RegistrationWindow {

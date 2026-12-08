@@ -129,3 +129,27 @@ describe('SubmissionNotificationSnapshot', () => {
     expect(snapshot.notificationEmails).toEqual([]);
   });
 });
+
+describe('offerType del snapshot (R1)', () => {
+  const target: AcademicTarget = {
+    id: 'maestria-x',
+    kind: 'academic_offer',
+    title: 'Maestría X',
+    offerType: 'maestria',
+    registrationOpen: true,
+    configRevision: 'rev-1',
+    orientations: [],
+    mentions: [],
+  };
+  const base = { submissionId: 'sub_1', payload: { email: 'a@example.com' }, spreadsheetRowUrl: '', documentsFolderUrl: '' };
+
+  it('toma offerType explícito, o el del target si no se indica', () => {
+    expect(buildSubmissionNotificationSnapshot({ ...base, target, offerType: 'diploma' }).offerType).toBe('diploma');
+    expect(buildSubmissionNotificationSnapshot({ ...base, target }).offerType).toBe('maestria');
+  });
+
+  it('deja offerType indefinido cuando no hay dato', () => {
+    const { offerType: _omit, ...sinTipo } = target;
+    expect(buildSubmissionNotificationSnapshot({ ...base, target: sinTipo }).offerType).toBeUndefined();
+  });
+});
