@@ -119,6 +119,8 @@ export interface FormDefinition {
   kind: AcademicTargetKind;
   title: string;
   offerType: string;
+  /** Código de medición (slug de Mautic) de la oferta o seminario; une GA4 de WordPress y de esta app. */
+  offerCode?: string;
   profileVersionId: string;
   effectiveRevision: string;
   registrationOpen: boolean;

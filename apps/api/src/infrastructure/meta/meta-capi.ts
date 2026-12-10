@@ -11,6 +11,8 @@ export interface SubmitApplicationEvent {
   userAgent?: string;
   fbp?: string;
   fbc?: string;
+  /** Valor crudo de la cookie `flacso_external_id` (WordPress); se hashea aquí. Sin él, se usa el id del envío. */
+  externalId?: string;
   contentName?: string;
   contentId?: string;
   /** Abreviación de la oferta; si existe, content_ids la usa en lugar de contentId. */
@@ -63,20 +65,26 @@ export async function sendMetaTrackingTestEvent(
   return { ok: true, message: `Meta aceptó la solicitud (${payload.events_received ?? 0} eventos recibidos por CAPI). Confirmá que aparezca en «Probar eventos».` };
 }
 
-/** Cookies `_fbp` y `_fbc` que el píxel deja en el navegador del postulante. */
-export function readMetaCookies(cookieHeader: string | undefined): { fbp?: string; fbc?: string } {
-  const result: { fbp?: string; fbc?: string } = {};
+/** Cookies `_fbp`, `_fbc` y `flacso_external_id` del navegador del postulante. */
+export function readMetaCookies(cookieHeader: string | undefined): { fbp?: string; fbc?: string; externalId?: string } {
+  const result: { fbp?: string; fbc?: string; externalId?: string } = {};
   for (const part of (cookieHeader ?? '').split(';')) {
     const [name, ...rest] = part.trim().split('=');
     const value = rest.join('=').trim();
     if (!value || value.length > 256) continue;
     if (name === '_fbp') result.fbp = value;
     if (name === '_fbc') result.fbc = value;
+    if (name === 'flacso_external_id') result.externalId = value;
   }
   return result;
 }
 
-/** El identificador externo es un hash del envío: nunca datos personales del postulante. */
+/** `fbc` desde el `fbclid` capturado cuando el píxel no llegó a escribir la cookie `_fbc`. */
+export function buildFbcFromFbclid(fbclid: string | undefined, now = Date.now()): string | undefined {
+  return fbclid ? `fb.1.${now}.${fbclid}` : undefined;
+}
+
+/** Valores hasheados con SHA-256 antes de salir hacia Meta: nunca datos personales en claro. */
 function hashed(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
@@ -106,7 +114,7 @@ export function createMetaCapiTracker(options: MetaCapiOptions): MetaCapiTracker
     pixelId: options.pixelId,
     async sendSubmitApplication(event) {
       try {
-        const userData: Record<string, string> = { external_id: hashed(event.eventId) };
+        const userData: Record<string, string> = { external_id: hashed(event.externalId || event.eventId) };
         if (event.clientIp) userData.client_ip_address = event.clientIp;
         if (event.userAgent) userData.client_user_agent = event.userAgent;
         if (event.fbp) userData.fbp = event.fbp;

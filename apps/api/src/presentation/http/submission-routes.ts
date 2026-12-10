@@ -20,7 +20,7 @@ import {
 import { buildSpreadsheetValues } from '../../domain/spreadsheet-schema.js';
 import { mauticTargetCode } from '../../domain/mautic-contact.js';
 import { RateLimiter, rateLimitedResponse, type RateLimitOptions } from './rate-limit.js';
-import { readMetaCookies, type MetaCapiTracker } from '../../infrastructure/meta/meta-capi.js';
+import { buildFbcFromFbclid, readMetaCookies, type MetaCapiTracker } from '../../infrastructure/meta/meta-capi.js';
 import type { Ga4Tracker } from '../../infrastructure/ga4/ga4-measurement-protocol.js';
 import { sanitizeSafeError } from '../../domain/safe-error.js';
 
@@ -349,16 +349,42 @@ export function createSubmissionRoutes(
 
       if (emailLimiter && emailKey) emailLimiter.hit(emailKey);
 
+      // Desde aquí el envío es nuestro: se mantiene vivo su lease hasta terminar, sea cual sea la salida.
+      if (lease && result.leaseOwner) {
+        leaseGuard = startLeaseRenewal(lease, result.submissionId, result.leaseOwner);
+      }
+
+      const files = parsed.data.files;
+      let storedDriveFiles: Array<{ token: string; driveFileId?: string }> = [];
+      let documentsFolderUrl = '';
+      let sessionId = '';
+      if (files.length > 0) {
+        if (!fileDependencies) {
+          await repository.markProcessing(result.submissionId, 'failed', 'La carga de documentación no está disponible en este momento.');
+          res.status(503).json({ error: { code: 'FILE_PROCESSING_UNAVAILABLE', message: 'La carga de documentación no está disponible en este momento.' } });
+          return;
+        }
+        sessionId = req.header('x-preinscription-session')?.trim() ?? '';
+        if (!sessionId) {
+          await repository.markProcessing(result.submissionId, 'failed', 'La sesión de preinscripción es obligatoria para enviar archivos.');
+          res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'La sesión de preinscripción es obligatoria para enviar archivos.' } });
+          return;
+        }
+      }
+
+      // Recién aquí el envío está aceptado (ya no puede salir 400/503 por archivos o sesión).
       // SubmitApplication por CAPI: el event_id es el del envío, igual al que usa el navegador para deduplicar.
       // Es auxiliar y nunca espera ni afecta a la respuesta.
       const offerCode = mauticTargetCode(result.target);
+      const cookies = readMetaCookies(req.headers.cookie);
       if (metaTracker) {
         void metaTracker.sendSubmitApplication({
           eventId: result.submissionId,
           eventSourceUrl: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
           clientIp: req.ip,
           userAgent: req.get('user-agent') ?? undefined,
-          ...readMetaCookies(req.headers.cookie),
+          ...cookies,
+          fbc: cookies.fbc ?? buildFbcFromFbclid(parsed.data.utm?.fbclid),
           contentName: result.target.title,
           offerCode,
           contentId: `oferta-${result.target.id}`,
@@ -381,26 +407,7 @@ export function createSubmissionRoutes(
         });
       }
 
-      // Desde aquí el envío es nuestro: se mantiene vivo su lease hasta terminar, sea cual sea la salida.
-      if (lease && result.leaseOwner) {
-        leaseGuard = startLeaseRenewal(lease, result.submissionId, result.leaseOwner);
-      }
-
-      const files = parsed.data.files;
-      let storedDriveFiles: Array<{ token: string; driveFileId?: string }> = [];
-      let documentsFolderUrl = '';
-      if (files.length > 0) {
-        if (!fileDependencies) {
-          await repository.markProcessing(result.submissionId, 'failed', 'La carga de documentación no está disponible en este momento.');
-          res.status(503).json({ error: { code: 'FILE_PROCESSING_UNAVAILABLE', message: 'La carga de documentación no está disponible en este momento.' } });
-          return;
-        }
-        const sessionId = req.header('x-preinscription-session')?.trim();
-        if (!sessionId) {
-          await repository.markProcessing(result.submissionId, 'failed', 'La sesión de preinscripción es obligatoria para enviar archivos.');
-          res.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'La sesión de preinscripción es obligatoria para enviar archivos.' } });
-          return;
-        }
+      if (files.length > 0 && fileDependencies) {
         try {
           const driveFiles = [];
           for (const file of files) {

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { createMetaCapiTracker, createMetaCapiTrackerFromEnv, readMetaCookies, sendMetaTrackingTestEvent } from './meta-capi.js';
+import { buildFbcFromFbclid, createMetaCapiTracker, createMetaCapiTrackerFromEnv, readMetaCookies, sendMetaTrackingTestEvent } from './meta-capi.js';
 
 describe('meta-capi', () => {
   it('envía SubmitApplication con el event_id compartido y sin datos personales', async () => {
@@ -33,6 +33,23 @@ describe('meta-capi', () => {
     const tracker = createMetaCapiTracker({ pixelId: '1', accessToken: 't', fetch: (async () => { throw new Error('red'); }) as never });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await expect(tracker.sendSubmitApplication({ eventId: 'x' })).resolves.toBeUndefined();
+  });
+
+  it('external_id: hash de la cookie flacso_external_id y, sin ella, del id del envío', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    const tracker = createMetaCapiTracker({ pixelId: '1', accessToken: 't', fetch: fetchMock as never });
+    await tracker.sendSubmitApplication({ eventId: 'sub-1', externalId: 'ext-9' });
+    await tracker.sendSubmitApplication({ eventId: 'sub-1' });
+    const externalId = (i: number) => JSON.parse(String((fetchMock.mock.calls[i] as unknown as [string, RequestInit])[1].body)).data[0].user_data.external_id;
+    const sha = (v: string) => createHash('sha256').update(v).digest('hex');
+    expect(externalId(0)).toBe(sha('ext-9'));
+    expect(externalId(1)).toBe(sha('sub-1'));
+  });
+
+  it('arma fbc desde fbclid y lee flacso_external_id de las cookies', () => {
+    expect(buildFbcFromFbclid('IwAR1', 1_700_000_000_000)).toBe('fb.1.1700000000000.IwAR1');
+    expect(buildFbcFromFbclid(undefined)).toBeUndefined();
+    expect(readMetaCookies('flacso_external_id=ext-9')).toEqual({ externalId: 'ext-9' });
   });
 
   it('lee _fbp y _fbc de las cookies', () => {

@@ -7,6 +7,7 @@ import {
   parseLenguasValue,
 } from '@flacso/contracts';
 import { apiClient } from '../api/client.js';
+import { trackFormError, trackUploadError } from '../api/meta-pixel.js';
 import { OrientationMentionFields } from './OrientationMentionFields.js';
 import { UniversalFields } from './UniversalFields.js';
 import { DocumentUploadFields } from './DocumentUploadFields.js';
@@ -105,6 +106,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       }
     }
     if (Object.keys(errors).length > 0) {
+      trackFormError('VALIDATION_ERROR', Object.keys(errors)[0]);
       setClientErrors(errors);
       return;
     }
@@ -159,7 +161,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       disabled={!form.registrationOpen || isSubmitting}
       errors={errors}
       onChange={handleInputChange}
-      onUpload={(fieldKey, file, onProgress) => apiClient.upload(form.targetId, fieldKey, file, onProgress)}
+      onUpload={(fieldKey, file, onProgress) => apiClient.upload(form.targetId, fieldKey, file, onProgress).catch((error) => { trackUploadError(error, fieldKey); throw error; })}
       onFileToken={(file) => setFiles((current) => {
         const definition = (form.documents ?? []).find((document) => document.key === file.fieldKey);
         if (definition?.maxFiles === 1) return [...current.filter((item) => item.fieldKey !== file.fieldKey), file];

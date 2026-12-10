@@ -149,6 +149,56 @@ describe('Submission HTTP Routes', () => {
     expect(applicantNotif?.payload.documentsFolderUrl).toBe('https://drive.google.com/drive/folders/folder-1');
   });
 
+  it('arma fbc desde fbclid sin cookie _fbc y toma external_id de la cookie flacso_external_id', async () => {
+    const before = metaEvents.length;
+    const res = await fetch(`${baseUrl}/api/targets/davia-c11/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-preinscription-session': 'session-test', Cookie: 'flacso_external_id=ext-123' },
+      body: JSON.stringify({ ...validPayload, clientSubmissionId: 'fbc-test-1', utm: { fbclid: 'IwAR-xyz' } }),
+    });
+    expect(res.status).toBe(201);
+    expect(metaEvents).toHaveLength(before + 1);
+    expect(metaEvents[before]).toMatchObject({ externalId: 'ext-123' });
+    expect(metaEvents[before]!.fbc).toMatch(/^fb\.1\.\d{13}\.IwAR-xyz$/);
+  });
+
+  it('no envía eventos de servidor si falta la sesión de archivos (400)', async () => {
+    const before = metaEvents.length;
+    const res = await fetch(`${baseUrl}/api/targets/davia-c11/submissions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validPayload, clientSubmissionId: 'no-session-1' }),
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe('INVALID_REQUEST');
+    expect(metaEvents).toHaveLength(before);
+  });
+
+  it('no envía eventos de servidor si la carga de documentación no está disponible (503)', async () => {
+    const events: unknown[] = [];
+    const app = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: new InMemorySubmissionRepository(),
+      rateLimits: false,
+      metaTracker: { pixelId: '999', sendSubmitApplication: async (event) => { events.push(event); } },
+      ga4Tracker: { measurementId: 'G-TEST', sendSubmitApplication: async (event) => { events.push(event); } },
+    });
+    const noFilesServer = await new Promise<Server>((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    try {
+      const addr = noFilesServer.address();
+      const res = await fetch(`http://localhost:${typeof addr === 'object' && addr ? addr.port : 0}/api/targets/davia-c11/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-preinscription-session': 'session-test' },
+        body: JSON.stringify(validPayload),
+      });
+      expect(res.status).toBe(503);
+      expect((await res.json()).error.code).toBe('FILE_PROCESSING_UNAVAILABLE');
+      expect(events).toHaveLength(0);
+    } finally {
+      await new Promise<void>((resolve) => noFilesServer.close(() => resolve()));
+    }
+  });
+
   it('guarda el seguimiento de campaña con utm conocidos y descarta las claves desconocidas', async () => {
     const res = await fetch(`${baseUrl}/api/targets/davia-c11/submissions`, {
       method: 'POST',
