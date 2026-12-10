@@ -138,7 +138,7 @@ Fuente única de verdad del trabajo pendiente (versión del 2026-12-09). Es auto
 Cada punto es un PR con su test, salvo que diga otra cosa. Las referencias `archivo:línea` son del 2026-12-09: antes de editar, el `explorer` confirma que el problema sigue.
 
 ### E7b. Formulario público
-1. El buscador del catálogo cierra los grupos en cada tecla (`apps/web/src/pages/HomePage.tsx:246-249`, `setOpenGroup(null)` en el `onChange`). Los grupos abiertos se conservan mientras se escribe.
+1. ✅ #59 El buscador del catálogo cierra los grupos en cada tecla (`apps/web/src/pages/HomePage.tsx:246-249`, `setOpenGroup(null)` en el `onChange`). Los grupos abiertos se conservan mientras se escribe.
 2. El celular no se normaliza al apretar Enter: solo se hace en `onBlur` (`finishPhone`, `apps/web/src/components/UniversalFields.tsx:138-148`). Hay que normalizar también antes del submit o en `onKeyDown` de Enter.
 3. El progreso de documentos ignora `sinTituloActual` (`apps/web/src/components/preinscription-form-view-model.ts:109-116`), aunque la validación sí lo considera (`PreinscriptionWizard.tsx:280`).
 4. El enlace de `FormErrorSummary` a `tituloDenominacion` no encuentra el campo: el id real es `titulo-denominacion` (`TitleDocumentFields.tsx:124`) y el resumen apunta a `#input-${key}` (`FormErrorSummary.tsx:25`).
