@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGa4Tracker, createGa4TrackerFromEnv, readGaClientId, readGaSessionId } from './ga4-measurement-protocol.js';
+import { createGa4Tracker, createGa4TrackerFromEnv, readGaClientId, readGaSessionId, sendGa4TrackingTestEvent } from './ga4-measurement-protocol.js';
 
 describe('ga4-measurement-protocol', () => {
   it('lee el client_id y la sesión de las cookies de GA4', () => {
@@ -11,7 +11,7 @@ describe('ga4-measurement-protocol', () => {
   });
 
   it('envía submit_application con el client_id del navegador y sin datos personales', async () => {
-    const fetchMock = vi.fn(async () => new Response('', { status: 204 }));
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     const tracker = createGa4Tracker({ measurementId: 'G-ABC123', apiSecret: 's3cr3t', fetch: fetchMock as never });
     await tracker.sendSubmitApplication({ eventId: 'sub-1', contentName: 'Diploma', offerCode: 'dgen', cookieHeader: '_ga=GA1.1.11.22; _ga_ABC123=GS1.1.99.1.1.2.0.0.0' });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -23,13 +23,29 @@ describe('ga4-measurement-protocol', () => {
   });
 
   it('sin cookie _ga deriva un client_id estable', async () => {
-    const fetchMock = vi.fn(async () => new Response('', { status: 204 }));
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     const tracker = createGa4Tracker({ measurementId: 'G-ABC123', apiSecret: 'x', fetch: fetchMock as never });
     await tracker.sendSubmitApplication({ eventId: 'sub-2' });
     await tracker.sendSubmitApplication({ eventId: 'sub-2' });
     const id = (i: number) => JSON.parse(String((fetchMock.mock.calls[i] as unknown as [string, RequestInit])[1].body)).client_id;
     expect(id(0)).toMatch(/^\d+\.\d+$/);
     expect(id(0)).toBe(id(1));
+  });
+
+  it('sends a test event with a GA4-compatible client id and does not claim delivery', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    const result = await sendGa4TrackingTestEvent(
+      { measurementId: 'G-ABC123', apiSecret: 'api-secret' },
+      fetchMock as never,
+    );
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+
+    expect(url).toContain('measurement_id=G-ABC123');
+    expect(body.client_id).toMatch(/^\d+\.\d+$/);
+    expect(body.events[0].name).toBe('tracking_config_test');
+    expect(result.message).toContain('confirmá el evento');
+    expect(result.message).not.toContain('api-secret');
   });
 
   it('nunca lanza si GA4 falla y se arma solo con ambas variables', async () => {

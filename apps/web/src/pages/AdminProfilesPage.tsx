@@ -8,6 +8,7 @@ import { AdminRecaptchaSettingsCard } from '../components/AdminRecaptchaSettings
 import { AdminAdminsSettingsCard } from '../components/AdminAdminsSettingsCard.js';
 import { AdminRecoverySettingsCard } from '../components/AdminRecoverySettingsCard.js';
 import { AdminCampaignTrackingCard } from '../components/AdminCampaignTrackingCard.js';
+import { AdminMarketingTrackingCard } from '../components/AdminMarketingTrackingCard.js';
 import { AdminFailedSubmissionsCard } from '../components/AdminFailedSubmissionsCard.js';
 import './admin-responsive.css';
 
@@ -20,7 +21,7 @@ export const AdminProfilesPage: React.FC<AdminProfilesPageProps> = ({
   onRequireLogin,
   onLogout,
 }) => {
-  const [activeSection, setActiveSection] = useState<'profiles' | 'drive' | 'spreadsheets' | 'notifications' | 'recovery' | 'security'>('profiles');
+  const [activeSection, setActiveSection] = useState<'profiles' | 'drive' | 'spreadsheets' | 'notifications' | 'recovery' | 'security' | 'marketing'>('profiles');
   const [adminUser, setAdminUser] = useState<any>(null);
   const [csrfToken, setCsrfToken] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -166,6 +167,19 @@ export const AdminProfilesPage: React.FC<AdminProfilesPageProps> = ({
         <button
           type="button"
           role="tab"
+          aria-selected={activeSection === 'marketing'}
+          onClick={() => setActiveSection('marketing')}
+          className={`admin-section-tab px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+            activeSection === 'marketing'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Marketing
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeSection === 'security'}
           onClick={() => setActiveSection('security')}
           className={`admin-section-tab px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
@@ -193,6 +207,10 @@ export const AdminProfilesPage: React.FC<AdminProfilesPageProps> = ({
           <AdminAdminsSettingsCard csrfToken={csrfToken} onUnauthorized={onRequireLogin} />
           <AdminRecaptchaSettingsCard csrfToken={csrfToken} />
           <AdminCampaignTrackingCard />
+        </div>
+      ) : activeSection === 'marketing' ? (
+        <div className="space-y-8">
+          <AdminMarketingTrackingCard csrfToken={csrfToken} onUnauthorized={onRequireLogin} />
         </div>
       ) : activeSection === 'recovery' ? (
         <div className="space-y-8">

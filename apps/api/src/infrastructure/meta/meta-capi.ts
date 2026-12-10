@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { getCountries } from 'libphonenumber-js';
 
 const GRAPH_API_VERSION = 'v25.0';
@@ -36,6 +36,31 @@ export interface MetaCapiOptions {
   testEventCode?: string;
   fetch?: typeof fetch;
   now?: () => number;
+}
+
+export async function sendMetaTrackingTestEvent(
+  config: { pixelId: string; accessToken: string; testEventCode: string },
+  doFetch: typeof fetch = fetch,
+): Promise<{ ok: true; message: string }> {
+  const response = await doFetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(config.pixelId)}/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.accessToken}` },
+    body: JSON.stringify({
+      data: [{
+        event_name: 'PageView',
+        event_time: Math.floor(Date.now() / 1000),
+        event_id: `flacso-test-${randomUUID()}`,
+        action_source: 'website',
+        event_source_url: 'https://preinscripciones.flacso.edu.uy/',
+        user_data: { client_user_agent: 'FLACSO admin tracking test' },
+      }],
+      test_event_code: config.testEventCode,
+    }),
+    signal: AbortSignal.timeout(5000),
+  });
+  const payload = await response.json().catch(() => ({})) as { events_received?: number; error?: { message?: string } };
+  if (!response.ok) throw new Error(payload.error?.message || `Meta respondió HTTP ${response.status}.`);
+  return { ok: true, message: `Meta aceptó la solicitud (${payload.events_received ?? 0} eventos recibidos por CAPI). Confirmá que aparezca en «Probar eventos».` };
 }
 
 /** Cookies `_fbp` y `_fbc` que el píxel deja en el navegador del postulante. */

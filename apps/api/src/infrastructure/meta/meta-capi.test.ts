@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { createMetaCapiTracker, createMetaCapiTrackerFromEnv, readMetaCookies } from './meta-capi.js';
+import { createMetaCapiTracker, createMetaCapiTrackerFromEnv, readMetaCookies, sendMetaTrackingTestEvent } from './meta-capi.js';
 
 describe('meta-capi', () => {
   it('envía SubmitApplication con el event_id compartido y sin datos personales', async () => {
@@ -43,6 +43,23 @@ describe('meta-capi', () => {
   it('sin variables de entorno no hay seguimiento', () => {
     expect(createMetaCapiTrackerFromEnv({})).toBeUndefined();
     expect(createMetaCapiTrackerFromEnv({ META_PIXEL_ID: '1', META_CAPI_ACCESS_TOKEN: 't' })?.pixelId).toBe('1');
+  });
+
+  it('sends a test PageView with the Events Manager code without returning the token', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"events_received":1}', { status: 200 }));
+    const result = await sendMetaTrackingTestEvent(
+      { pixelId: '123456', accessToken: 'test-token', testEventCode: 'TEST123' },
+      fetchMock as never,
+    );
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+
+    expect(url).toBe('https://graph.facebook.com/v25.0/123456/events');
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer test-token');
+    expect(body.test_event_code).toBe('TEST123');
+    expect(body.data[0].event_name).toBe('PageView');
+    expect(result.message).toContain('1 eventos recibidos');
+    expect(result.message).not.toContain('test-token');
   });
 
   it('suma em/ph/fn/ln/country normalizados y hasheados', async () => {

@@ -558,6 +558,46 @@ export const apiClient = {
     return res.json();
   },
 
+  async getTrackingSettings(): Promise<{ tracking: AdminTrackingSettings; sources: AdminTrackingSettingsSources }> {
+    const res = await fetch('/api/admin/settings/marketing');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error?.code || 'TRACKING_SETTINGS_ERROR', err.error?.message || 'Error al obtener la configuración de seguimiento');
+    }
+    return res.json();
+  },
+
+  async updateTrackingSettings(csrfToken: string, input: UpdateAdminTrackingSettingsInput): Promise<{ ok: boolean; tracking: AdminTrackingSettings; sources: AdminTrackingSettingsSources }> {
+    const res = await fetch('/api/admin/settings/marketing', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+      body: JSON.stringify(input),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error?.code || 'UPDATE_TRACKING_ERROR', err.error?.message || 'Error al guardar la configuración de seguimiento');
+    }
+    return res.json();
+  },
+
+  async testMetaTracking(csrfToken: string): Promise<{ ok: boolean; message: string }> {
+    const res = await fetch('/api/admin/settings/marketing/test/meta', { method: 'POST', headers: { 'x-csrf-token': csrfToken } });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error?.code || 'TEST_META_TRACKING_ERROR', err.error?.message || 'No se pudo probar Meta');
+    }
+    return res.json();
+  },
+
+  async testGa4Tracking(csrfToken: string): Promise<{ ok: boolean; message: string }> {
+    const res = await fetch('/api/admin/settings/marketing/test/ga4', { method: 'POST', headers: { 'x-csrf-token': csrfToken } });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, err.error?.code || 'TEST_GA4_TRACKING_ERROR', err.error?.message || 'No se pudo probar GA4');
+    }
+    return res.json();
+  },
+
   async testMauticSettings(csrfToken: string): Promise<{ ok: boolean; message: string }> {
     const res = await fetch('/api/admin/settings/mautic/test', {
       method: 'POST',
@@ -757,6 +797,24 @@ export interface AdminRecaptchaSettings {
   siteKey: string;
   hasSecretKey: boolean;
   minScore: number;
+}
+
+export interface AdminTrackingSettings {
+  meta: { pixelId: string; hasAccessToken: boolean; testEventCode: string };
+  ga4: { measurementId: string; hasApiSecret: boolean };
+}
+
+export interface AdminTrackingSettingsSources {
+  meta: 'panel' | 'servidor' | 'sin_configurar';
+  ga4: 'panel' | 'servidor' | 'sin_configurar';
+}
+
+export interface UpdateAdminTrackingSettingsInput {
+  metaPixelId?: string;
+  metaAccessToken?: string;
+  metaTestEventCode?: string;
+  ga4MeasurementId?: string;
+  ga4ApiSecret?: string;
 }
 
 export interface UpdateAdminRecaptchaSettingsInput {
