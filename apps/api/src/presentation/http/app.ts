@@ -203,7 +203,7 @@ export function createApp(dependencies: AppDependencies): Express {
       try {
         const config = await loadTrackingSettings(encryptedSettingsService);
         if (!isValidMetaPixelId(config.meta.pixelId) || !config.meta.accessToken) return;
-        await createMetaCapiTracker({ pixelId: config.meta.pixelId, accessToken: config.meta.accessToken, testEventCode: config.meta.testEventCode || undefined }).sendSubmitApplication(event);
+        await createMetaCapiTracker({ pixelId: config.meta.pixelId, accessToken: config.meta.accessToken }).sendSubmitApplication(event);
       } catch (error) {
         console.warn('[Meta] No se pudo cargar la configuración de CAPI:', error instanceof Error ? error.message : error);
       }
