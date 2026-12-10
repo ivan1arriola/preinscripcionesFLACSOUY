@@ -84,6 +84,7 @@ describe('getTargetForm Use Case', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.form.targetId).toBe('sem-2');
+      expect(result.form.offerCode).toBe('seminario-test');
       expect(result.form.profileVersionId).toBe('canonical-v3');
       expect(result.form.steps).toHaveLength(5);
       expect(result.form.documents).toHaveLength(3);

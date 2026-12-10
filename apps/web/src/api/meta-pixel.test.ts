@@ -21,6 +21,47 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('medición del formulario', () => {
+  afterEach(() => {
+    document.cookie.split(';').forEach((c) => { document.cookie = `${c.split('=')[0]!.trim()}=; max-age=0; path=/`; });
+    localStorage.clear();
+  });
+
+  it('crea la cookie _fbc desde el fbclid guardado y la respeta si ya existe', async () => {
+    localStorage.setItem('flacso:utm', JSON.stringify({ utm: { fbclid: 'IwAR-1' }, exp: Date.now() + 1000 }));
+    const { initPixel } = await load({});
+    initPixel('945523174290178');
+    expect(document.cookie).toMatch(/_fbc=fb\.1\.\d+\.IwAR-1/);
+    const first = document.cookie;
+    localStorage.setItem('flacso:utm', JSON.stringify({ utm: { fbclid: 'otro' }, exp: Date.now() + 1000 }));
+    const again = await load({});
+    delete window.fbq;
+    again.initPixel('945523174290178');
+    expect(document.cookie).toBe(first);
+  });
+
+  it('pasa flacso_external_id al init del píxel', async () => {
+    document.cookie = 'flacso_external_id=ext-7; path=/';
+    const { initPixel } = await load({});
+    initPixel('945523174290178');
+    expect(fbqCalls()).toContainEqual(['init', '945523174290178', { external_id: 'ext-7' }]);
+  });
+
+  it('form_view fija offer_code y offer_type; form_start y form_error los llevan', async () => {
+    const cfg = { recaptcha: { enabled: false }, ga4: { measurementId: 'G-TEST' } };
+    const { initTracking, trackFormView, trackFormStart, trackFormError } = await load(cfg);
+    initTracking(cfg);
+    trackFormView({ offerCode: 'dgen', offerType: 'oferta' });
+    trackFormStart();
+    trackFormError('TOTAL_SIZE_EXCEEDED', 'cv');
+    const calls = gtagCalls();
+    expect(calls).toContainEqual(['set', { offer_code: 'dgen', offer_type: 'oferta' }]);
+    expect(calls).toContainEqual(['event', 'form_view', { offer_code: 'dgen', offer_type: 'oferta' }]);
+    expect(calls).toContainEqual(['event', 'form_start', { offer_code: 'dgen', offer_type: 'oferta' }]);
+    expect(calls).toContainEqual(['event', 'form_error', { offer_code: 'dgen', offer_type: 'oferta', error_code: 'TOTAL_SIZE_EXCEEDED', field: 'cv' }]);
+  });
+});
+
 describe('trackSubmitApplication', () => {
   it('no hace nada sin píxel ni GA4 configurados', async () => {
     const { trackSubmitApplication } = await load({ recaptcha: { enabled: false }, meta: { pixelId: null }, ga4: { measurementId: null } });

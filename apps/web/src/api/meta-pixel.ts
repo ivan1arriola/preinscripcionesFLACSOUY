@@ -1,4 +1,4 @@
-import { apiClient, type PublicConfig } from './client.js';
+import { apiClient, ApiError, type PublicConfig } from './client.js';
 import { findCountryByName } from '../domain/countries.js';
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...args: unknown[]) => void; queue: unknown[]; loaded?: boolean; version?: string; push?: unknown };
@@ -73,7 +73,32 @@ function installPixel(pixelId: string): void {
     script.src = 'https://connect.facebook.net/en_US/fbevents.js';
     document.head.appendChild(script);
   }
-  window.fbq!('init', pixelId);
+  const externalId = externalIdFromCookie();
+  window.fbq!('init', pixelId, ...(externalId ? [{ external_id: externalId }] : []));
+}
+
+function readCookie(name: string): string | undefined {
+  const match = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.slice(name.length + 1)) || undefined : undefined;
+}
+
+/** Cookie `flacso_external_id` (la escribe WordPress en .flacso.edu.uy): el SDK la hashea; el servidor envía el mismo valor. */
+const externalIdFromCookie = () => readCookie('flacso_external_id');
+
+/**
+ * La app quita `fbclid` de la URL antes de que cargue el Pixel, así que el Pixel nunca escribe `_fbc`.
+ * Se arma desde el `fbclid` que guardó utm.ts, con el mismo formato que usa Meta: fb.1.<ms>.<fbclid>.
+ */
+function ensureFbcCookie(): void {
+  try {
+    if (readCookie('_fbc')) return;
+    const fbclid = (JSON.parse(localStorage.getItem('flacso:utm') ?? 'null')?.utm as Record<string, string> | undefined)?.fbclid;
+    if (!fbclid) return;
+    const domain = window.location.hostname.endsWith('flacso.edu.uy') ? '; domain=.flacso.edu.uy' : '';
+    document.cookie = `_fbc=fb.1.${Date.now()}.${encodeURIComponent(fbclid)}${domain}; path=/; max-age=7776000; SameSite=Lax`;
+  } catch {
+    // Storage o cookies bloqueados: se pierde fbc, nunca se rompe la página.
+  }
 }
 
 /** Instala el píxel y registra el PageView inicial, una sola vez por carga de página. */
@@ -81,6 +106,7 @@ export function initPixel(pixelId: string): void {
   if (pixelStarted) return;
   pixelStarted = true;
   installPixel(pixelId);
+  ensureFbcCookie();
 }
 
 /** Instala gtag.js y configura GA4, una sola vez por carga de página. */
@@ -99,6 +125,36 @@ export function initGa4(measurementId: string): void {
   document.head.appendChild(script);
   window.gtag('js', new Date());
   window.gtag('config', measurementId, { send_page_view: false });
+}
+
+export interface FormTrackingContext { offerCode?: string; offerType: 'oferta' | 'seminario' }
+let formContext: FormTrackingContext | undefined;
+
+function sendFormEvent(name: string, params: Record<string, unknown> = {}): void {
+  try {
+    window.gtag?.('event', name, { ...(formContext?.offerCode ? { offer_code: formContext.offerCode } : {}), ...(formContext ? { offer_type: formContext.offerType } : {}), ...params });
+  } catch {
+    // El seguimiento es auxiliar.
+  }
+}
+
+/** Fija la oferta del formulario abierto y registra `form_view` (una vez por llamada; el llamador la hace al montar). */
+export function trackFormView(context: FormTrackingContext): void {
+  formContext = context;
+  const params = { ...(context.offerCode ? { offer_code: context.offerCode } : {}), offer_type: context.offerType };
+  window.gtag?.('set', params);
+  sendFormEvent('form_view');
+}
+
+export const trackFormStart = (): void => sendFormEvent('form_start');
+
+export function trackFormError(code: string, field?: string): void {
+  sendFormEvent('form_error', { error_code: code, ...(field ? { field } : {}) });
+}
+
+/** Errores de carga de archivos (p. ej. TOTAL_SIZE_EXCEEDED) con el código del servidor. */
+export function trackUploadError(error: unknown, field?: string): void {
+  if (error instanceof ApiError) trackFormError(error.code, field);
 }
 
 /** Arranca los seguimientos configurados en el servidor (píxel de Meta y GA4). */
@@ -145,7 +201,7 @@ export async function trackSubmitApplication(eventId: string, contentName?: stri
     if (config.meta?.pixelId) {
       const phone = values.celular?.trim();
       const userData = Object.fromEntries(
-        Object.entries({ em: values.email, fn: values.nombre1, ln: values.apellido1, ph: phone?.startsWith('+') ? phone : undefined, country })
+        Object.entries({ external_id: externalIdFromCookie(), em: values.email, fn: values.nombre1, ln: values.apellido1, ph: phone?.startsWith('+') ? phone : undefined, country })
           .map(([key, value]) => [key, value?.trim()])
           .filter(([, value]) => value && value !== '-')
       );

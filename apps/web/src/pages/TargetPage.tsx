@@ -1,4 +1,4 @@
-import { trackSubmitApplication } from '../api/meta-pixel.js';
+import { trackFormError, trackFormStart, trackFormView, trackSubmitApplication } from '../api/meta-pixel.js';
 import React, { useEffect, useRef, useState } from 'react';
 import type { FormDefinition, SubmissionFileToken } from '@flacso/contracts';
 import { apiClient, ApiError } from '../api/client.js';
@@ -31,6 +31,9 @@ export const TargetPage: React.FC<TargetPageProps> = ({ targetId, onBack }) => {
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(16).slice(2)}`
   );
+
+  const formViewTrackedRef = useRef(false);
+  const formStartTrackedRef = useRef(false);
 
   const copyTrackingCode = async () => {
     if (!submissionId || !navigator.clipboard) return;
@@ -65,6 +68,14 @@ export const TargetPage: React.FC<TargetPageProps> = ({ targetId, onBack }) => {
     };
   }, [targetId]);
 
+  useEffect(() => {
+    if (!form || formViewTrackedRef.current) return;
+    formViewTrackedRef.current = true;
+    void apiClient.getPublicConfig().then(() => {
+      trackFormView({ offerCode: form.offerCode, offerType: form.kind === 'seminar' ? 'seminario' : 'oferta' });
+    }, () => undefined);
+  }, [form]);
+
   const handleSubmit = async (values: Record<string, string>, files: SubmissionFileToken[] = []) => {
     if (!form) return;
     setIsSubmitting(true);
@@ -77,6 +88,7 @@ export const TargetPage: React.FC<TargetPageProps> = ({ targetId, onBack }) => {
       setSubmissionId(res.submissionId);
       if (!res.existing) void trackSubmitApplication(res.submissionId, form.title, values, res.offerCode);
     } catch (err) {
+      if (err instanceof ApiError) trackFormError(err.code, err.field ?? err.fields?.[0] ?? Object.keys(err.fieldErrors ?? {}).find((key) => key !== '_form'));
       const expired = expiredFileFields(err);
       if (expired.length > 0) {
         setServerErrors(Object.fromEntries(expired.map((field) => [field, [EXPIRED_FILE_MESSAGE]])));
@@ -198,13 +210,21 @@ export const TargetPage: React.FC<TargetPageProps> = ({ targetId, onBack }) => {
         </p>
       </div>
 
-      <DynamicForm
-        form={form}
-        onSubmit={handleSubmit}
-        isSubmitting={isSubmitting}
-        serverErrors={serverErrors}
-        expiredFields={expiredFields}
-      />
+      <div
+        onFocus={() => {
+          if (formStartTrackedRef.current) return;
+          formStartTrackedRef.current = true;
+          trackFormStart();
+        }}
+      >
+        <DynamicForm
+          form={form}
+          onSubmit={handleSubmit}
+          isSubmitting={isSubmitting}
+          serverErrors={serverErrors}
+          expiredFields={expiredFields}
+        />
+      </div>
     </div>
   );
 };

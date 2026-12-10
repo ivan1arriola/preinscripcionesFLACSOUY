@@ -178,6 +178,44 @@ describe('reCAPTCHA in the HTTP app', () => {
     });
   });
 
+  it('publishes the pixel id even without a CAPI token', async () => {
+    await withTrackingEnv({ META_PIXEL_ID: '123456789' }, async () => {
+      await withApp(async () => ({ status: 'passed', score: 1 }), async () => undefined, async ({ baseUrl }) => {
+        const body = await (await fetch(`${baseUrl}/api/config`)).json();
+        expect(body.meta.pixelId).toBe('123456789');
+      });
+    });
+  });
+
+  it('keeps /api/config working (without meta/ga4) when tracking settings cannot be read', async () => {
+    const settingsRepository = new MemorySystemSettingsRepository();
+    const real = new EncryptedSettingsService(settingsRepository, MASTER_KEY);
+    await saveRecaptchaConfig(real, { enabled: true, siteKey: 'sitio-publico', secretKey: 'clave-secreta' });
+    const broken = Object.create(real) as EncryptedSettingsService;
+    broken.getEncryptedSetting = async (key: string) => {
+      if (key.includes('meta') || key.includes('ga4')) throw new Error('no se pudo descifrar');
+      return real.getEncryptedSetting(key);
+    };
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const app = createApp({
+      catalog: new FixtureAcademicCatalog(),
+      repository: new InMemorySubmissionRepository(),
+      systemSettingsRepository: settingsRepository,
+      encryptedSettingsService: broken,
+      rateLimits: false,
+    });
+    const server = await new Promise<Server>((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    try {
+      const address = server.address();
+      const response = await fetch(`http://localhost:${typeof address === 'object' && address ? address.port : 0}/api/config`);
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body).toEqual({ recaptcha: { enabled: true, siteKey: 'sitio-publico', action: RECAPTCHA_ACTION } });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it('publishes valid IDs and marks GA4 server events only when a secret is configured', async () => {
     await withTrackingEnv({
       META_PIXEL_ID: '123456789',

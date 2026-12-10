@@ -1,6 +1,7 @@
 import type { AcademicTarget, FormDefinition } from '@flacso/contracts';
 import type { AcademicCatalog } from '../ports/academic-catalog.js';
 import { getCanonicalFormDefinition } from '../domain/canonical-forms.js';
+import { mauticTargetCode } from '../domain/mautic-contact.js';
 import { normalizePermalink, resolvePermalinks } from '../domain/permalink-availability.js';
 import { CACHED_CATALOG_MAX_AGE_MS } from './submit-preinscription.js';
 
@@ -117,6 +118,6 @@ export async function getTargetForm(
 
   return {
     ok: true,
-    form: composition.value,
+    form: { ...composition.value, offerCode: mauticTargetCode(target) },
   };
 }

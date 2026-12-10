@@ -18,6 +18,7 @@ import { FormHelp } from './FormHelp.js';
 import { normalizePhoneInput } from './UniversalFields.js';
 import { LANGUAGE_NOTICE, MAESTRIA_NEXT_STEPS } from '../content/form-copy.js';
 import { apiClient } from '../api/client.js';
+import { trackFormError, trackUploadError } from '../api/meta-pixel.js';
 import { withoutExpiredFiles } from '../api/file-errors.js';
 import { useUploadKeepAlive } from './useUploadKeepAlive.js';
 
@@ -43,7 +44,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   serverErrors = NO_SERVER_ERRORS,
   expiredFields = NO_EXPIRED_FIELDS,
   onKeepAlive = () => apiClient.keepAlive(),
-  onUpload = (fieldKey, file, onProgress) => apiClient.upload(form.targetId, fieldKey, file, onProgress),
+  onUpload = (fieldKey, file, onProgress) => apiClient.upload(form.targetId, fieldKey, file, onProgress).catch((error) => { trackUploadError(error, fieldKey); throw error; }),
 }) => {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [highestStepReached, setHighestStepReached] = useState(0);
@@ -330,6 +331,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   const validateCurrentStep = (stepValues: Record<string, string> = valuesRef.current): boolean => {
     const errs = validateStep(currentStep, stepValues);
     if (Object.keys(errs).length > 0) {
+      trackFormError('VALIDATION_ERROR', Object.keys(errs)[0]);
       setClientErrors(errs);
       setSummaryVisible(true);
       return false;
@@ -366,6 +368,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     });
 
     if (firstErrorIndex !== -1) {
+      trackFormError('VALIDATION_ERROR', Object.keys(allErrors)[0]);
       setClientErrors(allErrors);
       setSummaryVisible(true);
       setCurrentStepIndex(firstErrorIndex);
