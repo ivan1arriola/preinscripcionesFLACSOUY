@@ -11,7 +11,7 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 
 ## Estado general de épicas
 
-> Estado contrastado al 2026-12-03: `main` está en `3c9205f` (PR #45, **E4 incremento 1**). Ese día se revisó el plan (versión 4). **Lo siguiente es E7a**, los errores del formulario público.
+> Estado contrastado al 2026-12-09: `main` está en `d0ffd986` tras E7a.1–E7a.5 (PRs #47–#52, desplegadas) y Requisitos de ingreso R1–R4 (PRs #53–#56, pendientes de despliegue). Rama actual `chore/e5-4-drop-admin-users` con E5.4 implementada (pendiente de PR, CI PG16 y merge a `main`); luego sigue **E4** (resto del panel).
 
 | Épica | Estado | Rama | Responsable / Autor | Notas |
 |---|---|---|---|---|
@@ -20,14 +20,14 @@ Registro vivo y cronológico de ejecución de [plan-maestro.md](./plan-maestro.m
 | **E2** Dependencias (`a` / `b` / `c`) | Cerrada en `main` (`21231d44`, PR #40) y desplegada | `main` (`21231d44`) | Iván Arriola, Codex y Antigravity | E2a (`db51ffa`), E2b 7/7 (`635ada74`), E2c paso 1 (PR #39 `35257d4e`, `React 19.3.1`) y E2c paso 2 (PR #40 `21231d44ed6b8e16ff217432922faa1f501fabda`, `pdfjs-dist 6.5.438`, CI `47156980835` 6/6, `pnpm audit --audit-level=high` bloqueante en CI, `PREVIOUS_SHA=35257d4e`, `QA` `inherit` post-despliegue `APROBADO`). |
 | **E3** Seguridad (reducida) | Cerrada en `main` (PRs #34–#38) y desplegada en `fe17f42a` | `main` (`fe17f42a`) | Antigravity | Incremento 1 cerrado en PR #34 (`f38a0295`, CI `47075280774` 6/6). Incremento 2 cerrado en PR #35 (`999a8a38`, CI `47081848522` 6/6). Incremento 3 cerrado en PR #36 (`2b81d256`, CI `47088193337` 6/6). Incremento 4 cerrado en PR #37 (`a82553f2`, CI `47093851022` 6/6). Incremento 5 (cierre de E3 reducida, PR #38 `fe17f42a`, CI `47141927017` 6/6): retiro total de correos institucionales heredados, fixture `TEST_ADMIN_EMAIL = 'admin@example.test'` y activación de `check-hygiene.mjs --all` en CI; desplegado en `servidor-flacso` (`QA` `inherit` post-despliegue `APROBADO`). |
 | **E4** Panel: navegación y base de UI | En pausa tras el incremento 1 (PR #45); sigue después de E7a | `main` (`3c9205f`) | Antigravity con equipo de agentes; Iván Arriola (decisiones) | Antes de construir secciones, Iván aprueba wireframe, diseño visual y prototipo. Sin TanStack Query. |
-| **E5** Administradores por UI | Cerrada funcionalmente (PRs #41–#44); resta E5.4 | `main` | Antigravity | E5.4 ya no espera ventana de rollback (nadie lee `admin_users`). |
+| **E5** Administradores por UI | Cerrada funcionalmente en `main` (PRs #41–#44); E5.4 implementada en `chore/e5-4-drop-admin-users` (pendiente de PR, CI PG16 y merge a `main`) | `chore/e5-4-drop-admin-users` | Antigravity (`scoped-implementer`, perfil heredado) | E5.4 retira `admin_users` con `032_drop_admin_users.ts` (`// @migration-contraction`), quita su creación/borrado en `006` y elimina `AdminUsersTable` de `schema.ts`. |
 | **E6** Configuración en UI | Pendiente | — | Por asignar | Meta, GA4 y retención; carga manual; WordPress queda en el entorno. |
-| **E7** Portal y wizard | **E7a.1 cerrada y desplegada** (`eb42669c`, PR #47); **E7a.2 cerrada y desplegada** (`409ffe84`, PR #48); **E7a.3 cerrada y desplegada** (`69979156`, PR #50); **E7a.4 cerrada y desplegada** (`3ee2f655`, PR #51); **E7a.5 implementada** (pendiente revisión/QA/E2E); resta E7b | `fix/e7a-5-wizard-closed-offer-notice` | Antigravity (`scoped-implementer`, perfil heredado de la sesión principal de Antigravity) | E7a.1 desplegada (`eb42669c`, PR #47). E7a.2 desplegada (`409ffe84`, PR #48). Desbloqueo de CI E2E en PR #49 (`14da3ae`, omitir `--with-deps` redundante al instalar Chromium). E7a.3 desplegada (`69979156`, PR #50). E7a.4 desplegada (`3ee2f655`, PR #51). E7a.5: aviso `.page-notice` (`role="alert"`) en `PreinscriptionWizard.tsx` (`!form.registrationOpen`) al inicio y durante pasos/resumen, resguardo en `onStart`, `handleNext` y `handleReview`, margen en `form.css` y 4 tests en `PreinscriptionWizard.test.tsx`. Resta E7b. |
+| **E7** Portal y wizard | **E7a.1–E7a.5 cerradas y desplegadas** (`38c65f89`, PRs #47–#52); resta E7b | `main` (`38c65f89`) | Antigravity | E7a.1 (`eb42669c`, PR #47), E7a.2 (`409ffe84`, PR #48), CI E2E (PR #49 `14da3ae`), E7a.3 (`69979156`, PR #50), E7a.4 (`3ee2f655`, PR #51) y E7a.5 (`38c65f89`, PR #52) cerradas y desplegadas. Resta E7b. |
 | **E8** Analítica mínima | Eliminada (2026-12-03) | — | — | Quedan el CSV y la API de exportación. |
 | **E9** Documentación mínima | Pendiente | — | Por asignar | — |
 | **E10** Cierre de calidad | Pendiente | — | Por asignar | — |
 | **E11** Rendimiento (quick wins) | En curso (repartida) | — | Por asignar | Línea base medida en E1 / Incremento 3 (ver `plan-maestro.md`). En E4 Incremento 1 (`wouter` + `React.lazy` admin), `index-*.js` baja de `770.53 kB` (`200.79 kB` gzip) a `674.09 kB` (`181.89 kB` gzip). |
-| **Requisitos de ingreso** *(plan externo)* | **R1 implementada**; **R2 implementada**; **R3 implementada**; **R4 implementada** (pendiente revisión/QA/E2E) | `feat/req-4-reporte-campanas-y-docs` | Antigravity (`scoped-implementer`, perfil heredado) | R1: `helpText` por documento, 5 siguientes pasos y aviso de lenguas. R2: `canonical-v3`, `lenguas`, `fuente`, `fuenteDetalle`, `fuenteOtros` y columnas aditivas. R3: `apoyosAccesibilidad` excluido de correos y exportaciones (queda en BD y Google Sheets). R4: columnas `canal`, `canal_detalle`, `otros_canales` en `GET /campaign-tracking.csv`, `AdminProfilesPage.tsx` (`canonical-v3`), `docs/ARQUITECTURA.md` y bitácora. **Despliegue:** desplegar `canonical-v3` en horario de poco uso (`STALE_REVISION`) y **no** usar `spreadsheets/provision`. **Pendientes externos:** coordinación (confirmar copia legalizada diferida y uso en planilla de accesibilidad) y comunicaciones (UTM en todos los enlaces). |
+| **Requisitos de ingreso** *(plan externo)* | **R1–R4 integradas en `main`** (PRs #53–#56, `d0ffd986`), pendientes de despliegue | `main` (`d0ffd986`) | Antigravity (`scoped-implementer`, perfil heredado) | R1 (PR #53 `c2608cd`): `helpText` por documento, 5 siguientes pasos y aviso de lenguas. R2 (PR #54 `609003b`): `canonical-v3`, `lenguas`, `fuente`, `fuenteDetalle`, `fuenteOtros` y columnas aditivas. R3 (PR #55 `d5fca36`): `apoyosAccesibilidad` excluido de correos y exportaciones (queda en BD y Google Sheets). R4 (PR #56 `d0ffd986`): columnas `canal`, `canal_detalle`, `otros_canales` en `GET /campaign-tracking.csv`, `AdminProfilesPage.tsx` (`canonical-v3`), `docs/ARQUITECTURA.md` y bitácora. **Despliegue:** desplegar `canonical-v3` en horario de poco uso (`STALE_REVISION`) y **no** usar `spreadsheets/provision`. **Pendientes externos:** coordinación (confirmar copia legalizada diferida y uso en planilla de accesibilidad) y comunicaciones (UTM en todos los enlaces). |
 
 ---
 
@@ -43,6 +43,38 @@ Decisiones operativas propuestas por Antigravity tras contrastar E1 con el estad
 ---
 
 ## Registro de entregas
+
+### 2026-12-09 21:51 -03:00 — E5 / E5.4: Contracción de `admin_users` *(implementada en `chore/e5-4-drop-admin-users`, pendiente de PR, CI PG16 y merge a `main`)*
+- **Quién y alcance.** Antigravity (`scoped-implementer`, perfil `inherit` heredado de la sesión principal de Antigravity; identificador exacto de modelo no expuesto al subagente) en rama `chore/e5-4-drop-admin-users` desde `main` (`d0ffd986c091e21d7ec4f9c2fcb4df62d1e18e55`). Alcance estricto sobre `migrate.test.ts`, `032_drop_admin_users.ts`, `006_form_profiles_and_admin_auth.ts`, `migrate.ts`, `schema.ts`, `docs/plans/plan-maestro.md` y `docs/plans/bitacora.md`, sin tocar `form_profiles` ni código fuera de ese alcance.
+- **Fase RED.** Se agregaron antes de editar código de producción:
+  - En `apps/api/src/infrastructure/database/migrate.test.ts`: bloque unitario `E5.4 admin_users contraction migrations (unit)` con `Kysely` (`PostgresAdapter`, `PostgresIntrospector`, `PostgresQueryCompiler` y `Driver` mínimo que registra `compiledQuery.sql`) y 2 pruebas de integración PG16 en `runMigrations (Integration with PostgreSQL)`.
+  - Al correr `pnpm --filter api test -- src/infrastructure/database/migrate.test.ts` antes de crear/editar las migraciones, falló la suite en carga por módulo inexistente: `FAIL src/infrastructure/database/migrate.test.ts — Error: Cannot find module './migrations/032_drop_admin_users.js'` (`Test Files 1 failed | 94 passed | 12 skipped (107)`, `Tests 826 passed | 72 skipped (898)`).
+- **Cambios implementados (GREEN + correcciones tras revisión independiente).**
+  - `apps/api/src/infrastructure/database/migrations/032_drop_admin_users.ts` *(nuevo)*: migración de contracción marcada con `// @migration-contraction`; `up(db)` ejecuta `DROP TABLE IF EXISTS admin_users` y `down()` es no-op irreversible.
+  - `apps/api/src/infrastructure/database/migrations/006_form_profiles_and_admin_auth.ts`: retirados `createTable('admin_users')` en `up()` y `dropTable('admin_users')` en `down()`, conservando intactas `form_profiles`, `form_profile_versions`, `idx_profile_version_unique`, `form_profile_audit_events` y ambos `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS`.
+  - `apps/api/src/infrastructure/database/migrate.ts`: importado `dropAdminUsersSchema` (`./migrations/032_drop_admin_users.js`) y llamado `await dropAdminUsersSchema.up(db);` inmediatamente después de `await adminAllowedEmailsSchema.up(db);`.
+  - `apps/api/src/infrastructure/database/schema.ts`: eliminadas `AdminUsersTable` y la propiedad `admin_users` de `DatabaseSchema`.
+  - `apps/api/src/infrastructure/database/migrate.test.ts`: ampliado el test unitario de `006_form_profiles_and_admin_auth` para validar `up()` (`form_profiles`, `form_profile_versions`, `idx_profile_version_unique`, `form_profile_audit_events`, `ALTER TABLE submissions ADD COLUMN IF NOT EXISTS profile_version_id` y `profile_snapshot`) y `down()` sin mencionar `admin_users`; además, ambas pruebas PG16 (base limpia `flacso_e54_clean_*` verificando 0 filas en `admin_users` y 4 en `admin_allowed_emails`/`form_profiles`/`form_profile_versions`/`form_profile_audit_events`, y base heredada `flacso_e54_legacy_*` con `admin_users` previa) corren aisladas mediante bases temporales (`CREATE DATABASE` / `DROP DATABASE IF EXISTS` vía `pg.Client` en `withTemporaryDatabase`).
+  - `docs/plans/plan-maestro.md` y `docs/plans/bitacora.md`: actualizado el estado de **E5** (E5 funcional en `main`; E5.4 implementada en `chore/e5-4-drop-admin-users`, pendiente de PR, CI PG16 y merge a `main`), **E7** (`E7a.1–E7a.5` cerradas y desplegadas en `38c65f89`) y **Requisitos de ingreso** (`R1–R4` integradas en `main` en `d0ffd986`, pendientes de despliegue).
+- **Archivos tocados (7 en total: 6 modificados + 1 nuevo).**
+  - `apps/api/src/infrastructure/database/migrations/032_drop_admin_users.ts` *(nuevo)*
+  - `apps/api/src/infrastructure/database/migrations/006_form_profiles_and_admin_auth.ts`
+  - `apps/api/src/infrastructure/database/migrate.ts`
+  - `apps/api/src/infrastructure/database/schema.ts`
+  - `apps/api/src/infrastructure/database/migrate.test.ts`
+  - `docs/plans/plan-maestro.md`
+  - `docs/plans/bitacora.md`
+- **Verificaciones tras la última edición.**
+  - `node scripts/ci/check-migrations.mjs --base main`: **EXIT 0** (`[check-migrations] OK (marcada como contracción): apps/api/src/infrastructure/database/migrations/032_drop_admin_users.ts`; `Verificadas 2 migración(es) objetivo sin operaciones destructivas no autorizadas.`).
+  - `node scripts/ci/check-hygiene.mjs --all`: **EXIT 0** (`[check-hygiene] OK (463 archivos revisados; guarda de correos en modo completo).`).
+  - `pnpm --filter @flacso/contracts build`: **EXIT 0**.
+  - `pnpm typecheck`: **EXIT 0** (`packages/contracts`, `apps/web`, `apps/api`).
+  - `pnpm --filter api exec vitest run src/infrastructure/database/migrate.test.ts`: **EXIT 0** (`Test Files 1 passed (1)`, `Tests 5 passed | 4 skipped (9)`).
+  - `pnpm --filter api test`: **EXIT 0** (`Test Files 95 passed | 12 skipped (107)`, `Tests 831 passed | 76 skipped (907)`).
+  - `pnpm build`: **EXIT 0** (`contracts`, `api`, `web`).
+  - `git diff --check`: **EXIT 0**.
+- **No verificado localmente.**
+  - Las 2 pruebas de integración PG16 en `migrate.test.ts` (y el resto de las suites de integración PostgreSQL: 12 archivos / 76 pruebas omitidas en `pnpm --filter api test`) quedaron omitidas localmente porque no está definida `PREINSCRIPTIONS_TEST_DATABASE_URL`; deben correr en CI contra PostgreSQL 16. Tampoco se ejecutaron `pnpm e2e` ni `qa-verifier`.
 
 ### 2026-12-08 19:10 -03:00: Requisitos de ingreso / R4 (Reporte cruzado de campañas y documentación)
 - **Quién y alcance.** Antigravity (`scoped-implementer`, perfil `inherit` heredado de la sesión principal de Antigravity; identificador exacto de modelo no expuesto al subagente) en rama `feat/req-4-reporte-campanas-y-docs`. Alcance estricto sobre la sección 5 ("Reporte cruzado") y la sección 6 del plan externo, sin tocar `docs/plans/plan-maestro.md`.
