@@ -43,6 +43,28 @@ describe('UniversalFields identity and contact controls', () => {
     expect(screen.getByText('Se guardará como +59899123456.')).toBeInTheDocument();
   });
 
+  it('normalizes the phone on Enter keyDown without premature formatting on other keys', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <UniversalFields inputs={inputs} values={{ celular: '' }} errors={{}} disabled={false} onChange={onChange} />,
+    );
+
+    const phoneInput = container.querySelector('#input-celular') as HTMLInputElement;
+    expect(phoneInput).toBeInTheDocument();
+
+    fireEvent.change(phoneInput, { target: { value: '099 123 456' } });
+    fireEvent.keyDown(phoneInput, { key: '6' });
+
+    expect(onChange).toHaveBeenLastCalledWith('celular', '099 123 456');
+    expect(onChange).not.toHaveBeenCalledWith('celular', '+59899123456');
+    expect(screen.queryByText('Se guardará como +59899123456.')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(phoneInput, { key: 'Enter' });
+
+    expect(onChange).toHaveBeenCalledWith('celular', '+59899123456');
+    expect(screen.getByText('Se guardará como +59899123456.')).toBeInTheDocument();
+  });
+
   it('does not replace the Salvadoran number while typing', () => {
     const onChange = vi.fn();
     render(<UniversalFields inputs={inputs} values={{ celular: '' }} errors={{}} disabled={false} onChange={onChange} />);

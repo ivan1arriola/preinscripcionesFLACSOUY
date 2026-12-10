@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import type { CountryCode } from 'libphonenumber-js';
 import type { FormDefinition, FormStepDefinition, SubmissionFileToken } from '@flacso/contracts';
 import {
   LANGUAGE_NONE_OPTION,
@@ -14,6 +15,7 @@ import { PreinscriptionStartCard } from './PreinscriptionStartCard.js';
 import { MobileWizardNavigation } from './MobileWizardNavigation.js';
 import { FormErrorSummary } from './FormErrorSummary.js';
 import { FormHelp } from './FormHelp.js';
+import { normalizePhoneInput } from './UniversalFields.js';
 import { LANGUAGE_NOTICE, MAESTRIA_NEXT_STEPS } from '../content/form-copy.js';
 import { apiClient } from '../api/client.js';
 import { withoutExpiredFiles } from '../api/file-errors.js';
@@ -48,6 +50,8 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   const [hasStarted, setHasStarted] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
+  const valuesRef = React.useRef<Record<string, string>>(values);
+  valuesRef.current = values;
   const [files, setFiles] = useState<SubmissionFileToken[]>([]);
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   // El recuadro con la lista de errores aparece solo al intentar avanzar; al salir de un campo
@@ -127,12 +131,15 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   };
 
   const handleInputChange = (key: string, value: string) => {
-    const channelChanged = key === 'fuente' && value !== (values.fuente ?? '');
-    setValues((prev) => ({
-      ...prev,
+    const prevValues = valuesRef.current;
+    const channelChanged = key === 'fuente' && value !== (prevValues.fuente ?? '');
+    const nextValues: Record<string, string> = {
+      ...prevValues,
       [key]: value,
-      ...(key === 'fuente' && value !== (prev.fuente ?? '') ? { fuenteDetalle: '' } : {}),
-    }));
+      ...(channelChanged ? { fuenteDetalle: '' } : {}),
+    };
+    valuesRef.current = nextValues;
+    setValues(nextValues);
     setClientErrors((prev) => {
       const next = { ...prev };
       delete next[key];
@@ -165,16 +172,33 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     setFiles((prev) => prev.filter((f) => f.token !== token.token));
   };
 
-  const visibleInput = (key: string) => {
-    if (key === 'generoOtra') return values.genero === 'Otra';
-    if (key === 'convenioWordpressId') return values.tieneConvenio === 'Si';
-    if (key === 'posgradoCual') return values.posgradoFlacso === 'Si';
-    if (key === 'paisEmisorDocumento') return values.tipoDocumento !== 'cedula_uruguaya';
-    if (key === 'fuenteDetalle') return Boolean(getChannelDetailConfig(values.fuente));
+  const normalizePendingPhoneBeforeSubmit = (): Record<string, string> => {
+    const currentValues = valuesRef.current;
+    const rawPhone = (currentValues.celular ?? '').trim();
+    if (!rawPhone || rawPhone.startsWith('+')) return currentValues;
+    const countrySelect = document.getElementById('phone-country') as HTMLSelectElement | null;
+    const country = (countrySelect?.value || 'UY') as CountryCode;
+    const normalized = normalizePhoneInput(rawPhone, country);
+    if (!normalized || normalized === currentValues.celular) return currentValues;
+    const nextValues = { ...currentValues, celular: normalized };
+    valuesRef.current = nextValues;
+    setValues(nextValues);
+    return nextValues;
+  };
+
+  const visibleInput = (key: string, stepValues: Record<string, string> = valuesRef.current) => {
+    if (key === 'generoOtra') return stepValues.genero === 'Otra';
+    if (key === 'convenioWordpressId') return stepValues.tieneConvenio === 'Si';
+    if (key === 'posgradoCual') return stepValues.posgradoFlacso === 'Si';
+    if (key === 'paisEmisorDocumento') return stepValues.tipoDocumento !== 'cedula_uruguaya';
+    if (key === 'fuenteDetalle') return Boolean(getChannelDetailConfig(stepValues.fuente));
     return true;
   };
 
-  const validateStep = (stepToValidate: FormStepDefinition): Record<string, string> => {
+  const validateStep = (
+    stepToValidate: FormStepDefinition,
+    stepValues: Record<string, string> = valuesRef.current,
+  ): Record<string, string> => {
     const errors: Record<string, string> = {};
 
     // Get inputs for step
@@ -200,27 +224,27 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
     for (const input of stepInputs) {
       if (input.key === 'tituloDenominacion' || input.key === 'sinTituloActual') continue;
-      if (!visibleInput(input.key)) continue;
-      if (input.required && !(values[input.key] || '').trim()) {
+      if (!visibleInput(input.key, stepValues)) continue;
+      if (input.required && !(stepValues[input.key] || '').trim()) {
         errors[input.key] = `El campo ${input.label} es obligatorio.`;
       }
     }
 
     // Conditional validations by step
     if (stepToValidate.id === 'personal') {
-      if (values.genero === 'Otra' && !(values.generoOtra || '').trim()) {
+      if (stepValues.genero === 'Otra' && !(stepValues.generoOtra || '').trim()) {
         errors.generoOtra = 'Debe especificar su identidad de género.';
       }
-      if (values.tipoDocumento && values.tipoDocumento !== 'cedula_uruguaya' && !(values.paisEmisorDocumento || '').trim()) {
+      if (stepValues.tipoDocumento && stepValues.tipoDocumento !== 'cedula_uruguaya' && !(stepValues.paisEmisorDocumento || '').trim()) {
         errors.paisEmisorDocumento = 'Debe especificar el país emisor del documento.';
       }
     }
 
     if (stepToValidate.id === 'academico') {
-      if (values.posgradoFlacso === 'Si' && !(values.posgradoCual || '').trim()) {
+      if (stepValues.posgradoFlacso === 'Si' && !(stepValues.posgradoCual || '').trim()) {
         errors.posgradoCual = 'Debe especificar qué posgrado cursó en FLACSO.';
       }
-      const lenguasRaw = (values.lenguas || '').trim();
+      const lenguasRaw = (stepValues.lenguas || '').trim();
       if (lenguasRaw) {
         const parsedLenguas = parseLenguasValue(lenguasRaw);
         if (parsedLenguas.invalidTokens.length > 0) {
@@ -237,7 +261,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
     if (stepToValidate.id === 'orientacion') {
       const hasOrientations = form.inputs.some((input) => input.key === 'orientacion') && (form.orientations ?? []).length > 0;
-      const orientacionVal = values.orientacion?.trim();
+      const orientacionVal = stepValues.orientacion?.trim();
       if (hasOrientations) {
         if (!orientacionVal) {
           errors.orientacion = 'Debes seleccionar una orientación.';
@@ -246,22 +270,22 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
         }
       }
       const hasMentions = (form.mentions ?? []).length > 0;
-      const mencionVal = values.mencion?.trim();
+      const mencionVal = stepValues.mencion?.trim();
       if (hasMentions && mencionVal && !(form.mentions ?? []).includes(mencionVal)) {
         errors.mencion = 'La mención seleccionada no es válida.';
       }
     }
 
     if (stepToValidate.id === 'declaracion') {
-      if (values.tieneConvenio === 'Si' && !(values.convenioWordpressId || '').trim()) {
+      if (stepValues.tieneConvenio === 'Si' && !(stepValues.convenioWordpressId || '').trim()) {
         errors.convenioWordpressId = 'Debe seleccionar el convenio correspondiente.';
       }
-      const detailConfig = getChannelDetailConfig(values.fuente);
-      const fuenteDetalle = (values.fuenteDetalle || '').trim();
+      const detailConfig = getChannelDetailConfig(stepValues.fuente);
+      const fuenteDetalle = (stepValues.fuenteDetalle || '').trim();
       if (detailConfig?.required && !fuenteDetalle) {
         errors.fuenteDetalle = 'Indicá cuál fue el medio por el que conociste esta propuesta.';
       } else if (
-        values.fuente === 'Recomendacion' &&
+        stepValues.fuente === 'Recomendacion' &&
         fuenteDetalle &&
         !(RECOMMENDATION_DETAIL_OPTIONS as readonly string[]).includes(fuenteDetalle)
       ) {
@@ -277,9 +301,9 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
     const titleDoc = stepDocs.find((doc) => doc.key === 'titulo');
     if (titleDoc) {
-      const isSinTitulo = values.sinTituloActual === 'Si' || values.sinTituloActual === 'true';
+      const isSinTitulo = stepValues.sinTituloActual === 'Si' || stepValues.sinTituloActual === 'true';
       if (!isSinTitulo) {
-        if (!(values.tituloDenominacion || '').trim()) {
+        if (!(stepValues.tituloDenominacion || '').trim()) {
           errors.tituloDenominacion = 'El campo Denominación del título es obligatorio.';
         }
         if (!files.some((f) => f.fieldKey === 'titulo')) {
@@ -291,7 +315,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     for (const doc of stepDocs) {
       if (doc.key === 'titulo') continue;
       if (doc.alternative?.kind === 'defer') {
-        const isDeferred = values[doc.alternative.valueKey] === 'Si';
+        const isDeferred = stepValues[doc.alternative.valueKey] === 'Si';
         if (!isDeferred && !files.some((f) => f.fieldKey === doc.key)) {
           errors[doc.key] = `El documento ${doc.label} es obligatorio.`;
         }
@@ -303,8 +327,8 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     return errors;
   };
 
-  const validateCurrentStep = (): boolean => {
-    const errs = validateStep(currentStep);
+  const validateCurrentStep = (stepValues: Record<string, string> = valuesRef.current): boolean => {
+    const errs = validateStep(currentStep, stepValues);
     if (Object.keys(errs).length > 0) {
       setClientErrors(errs);
       setSummaryVisible(true);
@@ -327,12 +351,12 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     });
   };
 
-  const validateAllSteps = (): boolean => {
+  const validateAllSteps = (stepValues: Record<string, string> = valuesRef.current): boolean => {
     let allErrors: Record<string, string> = {};
     let firstErrorIndex = -1;
 
     steps.forEach((step, idx) => {
-      const stepErrs = validateStep(step);
+      const stepErrs = validateStep(step, stepValues);
       if (Object.keys(stepErrs).length > 0) {
         allErrors = { ...allErrors, ...stepErrs };
         if (firstErrorIndex === -1) {
@@ -357,7 +381,8 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   const handleNext = () => {
     if (!form.registrationOpen) return;
     if (activeUploadsRef.current > 0) return;
-    if (!validateCurrentStep()) return;
+    const nextValues = normalizePendingPhoneBeforeSubmit();
+    if (!validateCurrentStep(nextValues)) return;
     const nextIdx = currentStepIndex + 1;
     if (nextIdx < steps.length) {
       setSummaryVisible(false);
@@ -378,6 +403,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
   const handleStepClick = (index: number) => {
     if (activeUploadsRef.current > 0) return;
+    normalizePendingPhoneBeforeSubmit();
     if (index <= highestStepReached) {
       setSummaryVisible(false);
       setIsReviewing(false);
@@ -390,7 +416,8 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     if (e) e.preventDefault();
     if (!form.registrationOpen) return;
     if (activeUploadsRef.current > 0) return;
-    if (!validateCurrentStep()) return;
+    const nextValues = normalizePendingPhoneBeforeSubmit();
+    if (!validateCurrentStep(nextValues)) return;
     setIsReviewing(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -404,9 +431,10 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
 
   const handleFinalConfirm = async () => {
     if (activeUploadsRef.current > 0) return;
-    if (!validateAllSteps()) return;
+    const finalValues = normalizePendingPhoneBeforeSubmit();
+    if (!validateAllSteps(finalValues)) return;
     if (!form.registrationOpen) return;
-    await onSubmit(values, files);
+    await onSubmit(finalValues, files);
   };
 
   const activeServerErrors: Record<string, string[]> = {};
