@@ -1,7 +1,6 @@
 # Guía para desarrolladores e IAs (`AGENTS.md`)
 
-Fuente de verdad del proyecto: [`docs/plans/plan-maestro.md`](docs/plans/plan-maestro.md).
-Registro de entregas y estado actual: [`docs/plans/bitacora.md`](docs/plans/bitacora.md).
+Fuente única de verdad: [`docs/plans/plan.md`](docs/plans/plan.md) (autocontenido: estado, reglas, decisiones y pendiente). Histórico en `docs/archivo/`, no hace falta leerlo.
 
 ## Estructura del monorepo (`pnpm`)
 - `apps/api`: backend Express + Kysely + PostgreSQL 16 + Zod (TypeScript, ESM `NodeNext`).
@@ -21,27 +20,24 @@ Registro de entregas y estado actual: [`docs/plans/bitacora.md`](docs/plans/bita
 - En producción **no existe `tsx`** (es `devDependency`): todo script operativo corre con `docker compose run --rm api node apps/api/dist/...`.
 
 ## Reglas de trabajo obligatorias
-1. **Plan y decisiones cerradas:** no reabrir las decisiones de la sección 2 de `docs/plans/plan-maestro.md`. Si algo del plan choca con el código real, frenar y avisar antes de improvisar.
-2. **Bitácora viva obligatoria:** leer `docs/plans/bitacora.md` antes de empezar y actualizarla **en el mismo commit** de cada incremento registrando **quién hizo qué** (persona y/o agente/proveedor: Claude, Codex, Antigravity), **fecha y hora (`YYYY-MM-DD HH:MM -03:00`)**, qué se cambió, verificaciones reales con resultados y qué queda pendiente o sin verificar.
-3. **Flujo de entrega (`main` siempre desplegable):** 1 incremento = 1 PR = 1 commit squash en `main` con CI en verde. Ramas cortas por incremento. Mensajes en español con formato `tipo(ámbito): descripción` y nota de relevo en el cuerpo. Si algo se rompe en `main`, usar `git revert` primero antes de corregir.
-4. **Migraciones solo aditivas:** todo cambio de esquema nuevo lleva `IF NOT EXISTS`. Prohibido `DROP`, `RENAME` o borrado de columnas en migraciones nuevas salvo en un despliegue posterior de contracción marcado con `// @migration-contraction`.
-5. **Cero correos reales ni secretos versionados:** usar `admin@example.test` (o equivalentes ficticios como `admin@example.com`). Nunca leer ni versionar `.env`, `.env.production` ni `.secrets/`.
-6. **Verificación antes de cerrar:** ejecutar `pnpm typecheck`, `pnpm test`, `pnpm build` (y `pnpm e2e` cuando se toque navegación, formularios o envíos) e informar resultados reales, incluyendo fallos o suites saltadas.
+Las reglas son las de la sección 3 (Reglas de trabajo) de `docs/plans/plan.md` y las decisiones son las de su sección 4 (Decisiones vigentes). No se repiten acá para que no se desincronicen.
+- Si el código contradice una decisión, frenar y avisar.
+- El registro de cada incremento va en la descripción del PR: quién y modelo, qué se hizo, verificaciones con resultado, y pendientes o no verificado. No hay bitácora.
+- Nadie afirma que algo funciona sin comprobarlo.
 
-## Equipo de agentes y delegación
+## Agentes
+Definidos como skills en `.agents/skills/` del workspace padre (`FLACSO Uruguay/.agents/skills/`, no dentro de este repo) e invocados como subagentes en Antigravity con separación estricta de permisos:
+- `code-explorer` (`explorer`, solo lectura): exploración y rastreo de código local sin editar archivos.
+- `prod-explorer` (solo lectura SSH): inspección de producción sin modificar nada (producción es solo lectura salvo el despliegue de la regla 10).
+- `architect` (solo lectura): diseño, contratos, riesgos y criterios de aceptación.
+- `scoped-implementer` (`implementer`, escritura acotada): implementación y tests acotados al incremento asignado.
+- `reviewer` (solo lectura): revisión crítica independiente del diff completo.
+- `qa-verifier` (`qa`, sin editar código): typecheck, tests, build, E2E y validación de criterios de aceptación.
 
-### Equipo base
-| Rol | Modelo | Permisos | Responsabilidad |
-|---|---|---|---|
-| `Orchestrator` | `gemini-4-neon-medium` | Coordina | Alcance, asignación, consolidación, PR y CI |
-| `Explorer` | `gemini-4-carbon-low` (tier rápido) | Solo lectura | Hallazgos con `archivo:línea` y evidencia |
-| `Architect` | `gemini-4-neon-high` (tier alto) | Solo lectura | Archivos a tocar, contratos, riesgos, tests y criterios de aceptación en incrementos |
-| `Implementer` | `gemini-4-carbon-medium` (tier medio) | Escritura acotada al incremento | Código y tests |
-| `Reviewer` | `gemini-4-neon-high` (tier alto) | Solo lectura | Revisión crítica del diff completo, hallazgos por severidad |
-| `QA` | `gemini-4-carbon-high` (tier alto) | Ejecuta pruebas, no edita | Resultados reales, casos negativos/límites y aceptación |
-
-*Si la plataforma solo expone tiers genéricos como `flash`/`inherit`/`pro`, se mapean por nivel manteniendo la misma separación de permisos.*
-
-- **Especialistas bajo demanda:** Seguridad y Base de datos (`gemini-4-neon-high`), UX/UI, Accesibilidad y Rendimiento (`gemini-4-carbon-high`), Documentación (`gemini-4-carbon-low`, única que escribe solo documentos); todos los demás operan en solo lectura.
-- **Flujo:** `Orchestrator → Explorer → Architect → [Especialistas] → Implementer → Reviewer → QA → Orchestrator → CI verde → merge squash`. Si `Reviewer` o `QA` encuentran problemas, vuelve a `Implementer` y se repiten revisión y pruebas afectadas. En cambios triviales de documentación alcanza con `Implementer` + `Reviewer`.
-- **Reglas operativas:** nadie afirma que algo funciona sin comprobarlo; cada tarea define alcance, entradas, salidas y restricciones; `Reviewer` lee el código y diff real sin basarse solo en el informe de `Implementer`; dos agentes nunca editan los mismos archivos a la vez; todos leen `AGENTS.md` y la parte del plan aplicable; cada agente informa modelo usado, qué ejecutó y qué no pudo verificar; ningún incremento termina sin revisión independiente; `push`, apertura de PR y `merge squash` están autorizados tras revisión independiente, QA y CI en verde siempre que queden registrados en `docs/plans/bitacora.md`; nunca desplegar ni tocar producción ni leer `.env*`/`.secrets/`.
+Reglas:
+- `reviewer` lee el diff real, no el informe del `implementer`.
+- Dos agentes nunca editan los mismos archivos a la vez.
+- Ningún incremento se fusiona sin `reviewer` y `qa-verifier` independientes (en documentación alcanza con `reviewer`).
+- Push, PR y merge squash están autorizados tras revisión, QA y CI en verde.
+- Se despliega solo como describe la regla 10 de la sección 3 de `docs/plans/plan.md`.
+- Nunca leer `.env*` (excepto `.env.example` y `.env.production.example`) ni `.secrets/` (salvo las comprobaciones de presencia que indica `plan.md`).
