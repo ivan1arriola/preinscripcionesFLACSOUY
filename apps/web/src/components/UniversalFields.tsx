@@ -86,6 +86,11 @@ const documentHint = (type: string | undefined) => {
   return '';
 };
 
+export const normalizePhoneInput = (raw: string, country: CountryCode): string | null => {
+  const phone = parsePhoneNumberFromString(raw.trim(), country);
+  return phone?.isValid() && phone.country === country ? phone.number : null;
+};
+
 export const UniversalFields: React.FC<UniversalFieldsProps> = ({ inputs, values, errors, disabled, onChange, onBlurField, agreements = [] }) => {
   const [phoneCountry, setPhoneCountry] = useState<CountryCode>(() =>
     parsePhoneNumberFromString(values.celular ?? '')?.country ?? 'UY'
@@ -137,12 +142,12 @@ export const UniversalFields: React.FC<UniversalFieldsProps> = ({ inputs, values
 
   const finishPhone = () => {
     const raw = phoneDraft.trim();
-    const phone = parsePhoneNumberFromString(raw, phoneCountry);
-    if (!phone?.isValid() || phone.country !== phoneCountry) {
+    const normalized = normalizePhoneInput(raw, phoneCountry);
+    if (!normalized) {
       setPhoneStatus(raw ? 'El número no es válido para el país seleccionado.' : 'Seleccioná el país e ingresá el número.');
     } else {
-      setPhoneStatus(`Se guardará como ${phone.number}.`);
-      onChange('celular', phone.number);
+      setPhoneStatus(`Se guardará como ${normalized}.`);
+      onChange('celular', normalized);
     }
     onBlurField?.('celular');
   };
@@ -261,6 +266,11 @@ export const UniversalFields: React.FC<UniversalFieldsProps> = ({ inputs, values
             type="tel"
             value={phoneInputValue}
             onChange={(event) => updatePhone(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                finishPhone();
+              }
+            }}
             onBlur={finishPhone}
             disabled={disabled}
             placeholder={phonePlaceholderFor(phoneCountry)}

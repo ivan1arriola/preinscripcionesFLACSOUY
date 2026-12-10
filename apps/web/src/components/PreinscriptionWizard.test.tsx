@@ -1569,4 +1569,129 @@ describe('PreinscriptionWizard Component', () => {
     const [submittedValues] = handleSubmit.mock.calls[0] as [Record<string, string>, unknown[]];
     expect(submittedValues.apoyosAccesibilidad).toBe('Subtítulos en vivo durante la entrevista');
   });
+
+  it('normaliza el celular al presionar Enter sobre #input-celular sin blur antes de enviar', async () => {
+    const handleSubmit = vi.fn().mockResolvedValue(undefined);
+    const mockUpload = vi.fn().mockImplementation((fieldKey: string) =>
+      Promise.resolve({
+        token: `token-${fieldKey}`,
+        fieldKey,
+        originalName: `${fieldKey}.pdf`,
+        size: 1024,
+        mimeType: 'application/pdf',
+      }),
+    );
+
+    const { container } = render(
+      <PreinscriptionWizard form={seminarForm} onSubmit={handleSubmit} onUpload={mockUpload} />,
+    );
+    startWizard();
+
+    // Paso 1: Personal
+    fireEvent.change(screen.getByLabelText(/Primer nombre/i), { target: { value: 'Lucía' } });
+    fireEvent.change(screen.getByLabelText(/Primer apellido/i), { target: { value: 'Méndez' } });
+    fireEvent.change(screen.getByLabelText(/Fecha de nacimiento/i), { target: { value: '1990-05-15' } });
+    fireEvent.change(screen.getByLabelText(/Tipo de documento/i), { target: { value: 'cedula_uruguaya' } });
+    fireEvent.change(screen.getByLabelText(/Cédula de identidad uruguaya/i), { target: { value: '34567894' } });
+    fireEvent.change(screen.getByLabelText(/Identidad de género/i), { target: { value: 'Mujer' } });
+    fireEvent.change(screen.getByLabelText(/Raza \/ etnia/i), { target: { value: 'Blanca' } });
+    fireEvent.change(screen.getByLabelText(/País de nacimiento/i), { target: { value: 'Uruguay' } });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 2: Residencia y contacto — ingresar celular sin blur y presionar Enter + submit
+    fireEvent.change(screen.getByLabelText(/País de residencia/i), { target: { value: 'Uruguay' } });
+    fireEvent.change(screen.getByLabelText(/Ciudad de residencia/i), { target: { value: 'Montevideo' } });
+    fireEvent.change(screen.getByLabelText(/Correo electrónico/i), { target: { value: 'lucia@example.test' } });
+    fireEvent.change(screen.getByLabelText(/Ocupación actual/i), { target: { value: 'Docente' } });
+    const phoneInput = container.querySelector('#input-celular') as HTMLInputElement;
+    fireEvent.change(phoneInput, { target: { value: '099 123 456' } });
+    fireEvent.keyDown(phoneInput, { key: 'Enter' });
+    fireEvent.submit(container.querySelector('form')!);
+
+    // Paso 3: Académico
+    expect(screen.getByRole('heading', { name: 'Trayectoria académica' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Estudios cursados/i), { target: { value: 'Universitario' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ninguna' }));
+    fireEvent.click(screen.getByLabelText(/No poseo actualmente título/i));
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 4: Documentos
+    const dummyPdf = new File(['pdf'], 'doc.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Documento de identidad/i), { target: { files: [dummyPdf] } });
+    fireEvent.change(screen.getByLabelText(/Curriculum Vitae/i), { target: { files: [dummyPdf] } });
+    await waitFor(() => {
+      expect(screen.getByText('identidad.pdf')).toBeInTheDocument();
+      expect(screen.getByText('cv.pdf')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+
+    // Paso 5: Declaración
+    const noRadios = screen.getAllByRole('radio', { name: 'No' });
+    fireEvent.click(noRadios[0]!);
+    fireEvent.change(screen.getByLabelText(/¿Cuál fue el principal medio por el que conociste esta propuesta\?/i), {
+      target: { value: 'Web' },
+    });
+    const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
+    fireEvent.click(yesRadios[1]!);
+    fireEvent.click(yesRadios[2]!);
+
+    fireEvent.click(screen.getByRole('button', { name: /Revisar datos/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i }));
+
+    await waitFor(() => {
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+    const [submittedValues] = handleSubmit.mock.calls[0] as [Record<string, string>, unknown[]];
+    expect(submittedValues.celular).toBe('+59899123456');
+  });
+
+  it('normaliza el celular al enviar el formulario directamente con fireEvent.submit sin keyDown ni blur', async () => {
+    const handleSubmit = vi.fn().mockResolvedValue(undefined);
+    const contactAndDeclForm: FormDefinition = {
+      ...seminarForm,
+      steps: [
+        { id: 'contacto', title: 'Residencia y contacto', order: 1 },
+        { id: 'declaracion', title: 'Convenios y declaraciones', order: 2 },
+      ],
+      inputs: [
+        { key: 'paisResidencia', label: 'País de residencia', type: 'text', required: true, stepId: 'contacto' },
+        { key: 'ciudadResidencia', label: 'Ciudad de residencia', type: 'text', required: true, stepId: 'contacto' },
+        { key: 'celular', label: 'Celular', type: 'tel', required: true, stepId: 'contacto' },
+        { key: 'tieneConvenio', label: '¿Te corresponde algún convenio?', type: 'select', required: true, stepId: 'declaracion' },
+        { key: 'fuente', label: '¿Cómo conociste esta propuesta?', type: 'select', required: true, stepId: 'declaracion' },
+        { key: 'aceptaDifusion', label: '¿Autorizás la difusión de imagen por parte de FLACSO Uruguay?', type: 'select', required: true, stepId: 'declaracion' },
+      ],
+      documents: [],
+    };
+
+    const { container } = render(
+      <PreinscriptionWizard form={contactAndDeclForm} onSubmit={handleSubmit} />,
+    );
+    startWizard();
+
+    fireEvent.change(screen.getByLabelText(/País de residencia/i), { target: { value: 'Uruguay' } });
+    fireEvent.change(screen.getByLabelText(/Ciudad de residencia/i), { target: { value: 'Montevideo' } });
+    const phoneInput = container.querySelector('#input-celular') as HTMLInputElement;
+    fireEvent.change(phoneInput, { target: { value: '099 123 456' } });
+
+    // Envío directo del <form> sin blur ni keyDown
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(screen.getByRole('heading', { name: 'Convenios y declaraciones' })).toBeInTheDocument();
+    const noRadios = screen.getAllByRole('radio', { name: 'No' });
+    fireEvent.click(noRadios[0]!);
+    fireEvent.change(screen.getByLabelText(/¿Cómo conociste esta propuesta\?/i), { target: { value: 'Web' } });
+    const yesRadios = screen.getAllByRole('radio', { name: 'Sí' });
+    fireEvent.click(yesRadios[1]!);
+
+    fireEvent.click(screen.getByRole('button', { name: /Revisar datos/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar y enviar preinscripción/i }));
+
+    await waitFor(() => {
+      expect(handleSubmit).toHaveBeenCalledTimes(1);
+    });
+    const [submittedValues] = handleSubmit.mock.calls[0] as [Record<string, string>, unknown[]];
+    expect(submittedValues.celular).toBe('+59899123456');
+  });
 });

@@ -139,7 +139,7 @@ Cada punto es un PR con su test, salvo que diga otra cosa. Las referencias `arch
 
 ### E7b. Formulario público
 1. ✅ #59 El buscador del catálogo cierra los grupos en cada tecla (`apps/web/src/pages/HomePage.tsx:246-249`, `setOpenGroup(null)` en el `onChange`). Los grupos abiertos se conservan mientras se escribe.
-2. El celular no se normaliza al apretar Enter: solo se hace en `onBlur` (`finishPhone`, `apps/web/src/components/UniversalFields.tsx:138-148`). Hay que normalizar también antes del submit o en `onKeyDown` de Enter.
+2. ✅ #60 El celular no se normaliza al apretar Enter: solo se hace en `onBlur` (`finishPhone`, `apps/web/src/components/UniversalFields.tsx:138-148`). Hay que normalizar también antes del submit o en `onKeyDown` de Enter.
 3. El progreso de documentos ignora `sinTituloActual` (`apps/web/src/components/preinscription-form-view-model.ts:109-116`), aunque la validación sí lo considera (`PreinscriptionWizard.tsx:280`).
 4. El enlace de `FormErrorSummary` a `tituloDenominacion` no encuentra el campo: el id real es `titulo-denominacion` (`TitleDocumentFields.tsx:124`) y el resumen apunta a `#input-${key}` (`FormErrorSummary.tsx:25`).
 5. Al cambiar de ruta no se reinician el scroll ni `document.title` (`apps/web/src/App.tsx`). Título: «<oferta> · Preinscripciones FLACSO Uruguay»; en la portada, «Preinscripciones FLACSO Uruguay».
