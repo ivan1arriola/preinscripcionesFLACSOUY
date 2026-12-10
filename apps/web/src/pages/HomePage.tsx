@@ -243,10 +243,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectTarget }) => {
           <input
             type="search"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setOpenGroup(null);
-            }}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder={activeTab === 'academic' ? 'Buscar una propuesta académica' : 'Buscar un seminario'}
             aria-label="Buscar propuesta"
           />

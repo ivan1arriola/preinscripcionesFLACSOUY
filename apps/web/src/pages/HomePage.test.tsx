@@ -348,4 +348,26 @@ describe('HomePage Component', () => {
     expect(screen.getByText('Oferta Incompatible')).toBeInTheDocument();
     expect(screen.getByText('3 propuestas')).toBeInTheDocument();
   });
+
+  it('keeps an open academic group open while searching and resets open groups on tab switch', async () => {
+    vi.mocked(apiClient.listTargets).mockResolvedValue(mockTargets);
+
+    render(<HomePage onSelectTarget={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByTestId('offer-group-diploma')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('Diplomas'));
+    expect(screen.getByTestId('offer-group-diploma')).toHaveAttribute('open');
+
+    fireEvent.change(screen.getByRole('searchbox', { name: /Buscar propuesta/i }), { target: { value: 'DAVIA' } });
+    expect(screen.getByTestId('offer-group-diploma')).toHaveAttribute('open');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Seminarios/i }));
+    expect(screen.getByTestId('offer-group-seminarios')).not.toHaveAttribute('open');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Oferta académica/i }));
+    expect(screen.getByTestId('offer-group-maestria')).not.toHaveAttribute('open');
+    expect(screen.getByTestId('offer-group-especializacion')).not.toHaveAttribute('open');
+    expect(screen.getByTestId('offer-group-diploma')).not.toHaveAttribute('open');
+  });
 });
