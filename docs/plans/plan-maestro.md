@@ -5,9 +5,9 @@
 Versión 4 (2026-12-03). Parte de la versión 3 e incorpora la revisión del plan contra el código y las decisiones de Iván de esa fecha: sin importación automática de ajustes, WordPress fuera del panel, sin tablero de analítica, sin TanStack Query, sin meta de cobertura del 90 % y errores del formulario público antes que el panel. El detalle de las épicas cerradas está en la [bitácora](./bitacora.md) y en la historia de este archivo.
 
 ## 1. Contexto
-- Cerradas: E0, E1, E2, E3 y E5 (salvo la contracción E5.4). En E4, el incremento 1 (PR #45, `3c9205f`).
+- Cerradas: E0, E1, E2, E3, E5 funcional (PRs #41–#44; contracción E5.4 implementada en `chore/e5-4-drop-admin-users`, pendiente de PR, CI PG16 y merge a `main`) y E7a (completa). En E4, el incremento 1 (PR #45, `3c9205f`).
 - `main` está protegida, con 6 puertas de CI. La cobertura se mide y el CI impide que baje.
-- Pendiente: errores del formulario público, el rediseño del panel, Meta, GA4 y retención en el panel, rendimiento, documentación y cierre.
+- Pendiente: E7b (resto del portal y wizard), el rediseño del panel, Meta, GA4 y retención en el panel, rendimiento, documentación y cierre.
 - Producción: un solo contenedor de API (`postgres`, `api`, `web` en `deploy/docker-compose.production.yml`), PostgreSQL 16, Node 24.
 
 ## 2. Decisiones cerradas
@@ -20,7 +20,7 @@ Versión 4 (2026-12-03). Parte de la versión 3 e incorpora la revisión del pla
 |---|---|
 | Migraciones | **Se mantiene el runner actual** (`migrate.ts`, lista explícita e idempotente, corre al arrancar). Una migración `031` aditiva con `IF NOT EXISTS`. Sin `Migrator` de Kysely (su `FileMigrationProvider` cargaría `014_smtp_email_settings.test.js` desde `dist/` y fallaría en producción) y sin `pg_advisory_lock` a mano (una sola réplica). Si una migración lanza, la API **sale con error** en lugar de seguir como hoy (`main.ts:196-200`). |
 | Comandos en producción | Los scripts usan `tsx` (devDependency, no existe en la imagen de producción). Todo comando de operador corre con `docker compose run --rm api node apps/api/dist/...`. |
-| Administradores | `admin_users` **nunca se usó para autorizar** (solo la migración 006 y `schema.ts:343`; la autorización es `getAllowedAdminEmails()`). Tabla nueva `admin_allowed_emails` (`email` en minúsculas como clave, `added_by`, `added_at`). La 006 deja de sembrar `admin_users` (el correo real sale del repo en ese commit). **La tabla `admin_users` no se borra en la misma entrega:** un despliegue posterior, ya pasada la ventana de rollback, agrega una migración que la elimina y retira `schema.ts` (fase de contracción). Autorización = entorno ∪ tabla. Los correos del entorno son fijos e irremovibles. Nadie puede quitarse a sí mismo. Al quitar a alguien se borran su membresía y sus sesiones en una transacción (columna `email` de `admin_sessions`; también en `MemoryAdminSessionStore`) y la autorización se revalida en el middleware y en `/me`. **Sin comando `admin:add`**: la recuperación es editar `ADMIN_ALLOWED_EMAILS` y reiniciar. **El estado del login OAuth queda en memoria** (una sola réplica; un reinicio a mitad de un login solo obliga a repetirlo). |
+| Administradores | `admin_users` **nunca se usó para autorizar** (solo existía en la migración 006 y `schema.ts`; la autorización es `getAllowedAdminEmails()`). Tabla nueva `admin_allowed_emails` (`email` en minúsculas como clave, `added_by`, `added_at`). La 006 deja de sembrar `admin_users` (el correo real salió del repo en E5). **La contracción de `admin_users` quedó implementada en E5.4** (`032_drop_admin_users.ts`, marcada `// @migration-contraction`, retirando la creación en `006` y eliminando `AdminUsersTable` y `admin_users` de `schema.ts`). Autorización = entorno ∪ tabla. Los correos del entorno son fijos e irremovibles. Nadie puede quitarse a sí mismo. Al quitar a alguien se borran su membresía y sus sesiones en una transacción (columna `email` de `admin_sessions`; también en `MemoryAdminSessionStore`) y la autorización se revalida en el middleware y en `/me`. **Sin comando `admin:add`**: la recuperación es editar `ADMIN_ALLOWED_EMAILS` y reiniciar. **El estado del login OAuth queda en memoria** (una sola réplica; un reinicio a mitad de un login solo obliga a repetirlo). |
 | Sin `ADMIN_ALLOWED_EMAILS` | El compose de producción la exige (`:?`), así que el deploy aborta con un mensaje claro. Si en ejecución la lista queda vacía, la API arranca, registra el error y rechaza el login admin; el formulario público sigue funcionando. |
 | Sesión admin | Constante de 12 h, deslizante como hoy. Antes de retirar la variable, confirmar que producción no la usa con otro valor. |
 | Cifrado de ajustes | Solo los **secretos** (token de Meta CAPI y `GA4_API_SECRET`, secreto de Measurement Protocol) van cifrados con `EncryptedSettingsService`, con lectura estricta y `PUT` con 503 si falta `APP_SETTINGS_ENCRYPTION_KEY`. Los no secretos (Pixel ID, GA4 ID, días de retención) van en claro en `system_settings`. Los secretos son de solo escritura: la API devuelve "configurado sí/no". Validar Pixel ID (dígitos) y GA4 (`^G-[A-Z0-9]+$`). |
@@ -82,7 +82,7 @@ Definida en detalle en [`AGENTS.md`](../../AGENTS.md) para trabajar por incremen
 4. **E7b**, **E11** y **E9**.
 5. **E10** cierre.
 
-**E5.4** puede entrar en cualquier momento. **E8** se eliminó.
+**E8** se eliminó.
 
 ## 6. Épicas
 
@@ -94,12 +94,13 @@ Definida en detalle en [`AGENTS.md`](../../AGENTS.md) para trabajar por incremen
 | E2 Dependencias y retiro de SES | PRs #25–#33, #39 y #40; `pnpm audit` bloqueante |
 | E3 Seguridad | PRs #34–#38. Los quick wins de rendimiento que le tocaban pasan a E11 |
 | E4 incremento 1 (`wouter`, `React.lazy`, logo como botón) | PR #45 |
-| E5 Administradores por UI | PRs #41–#44; resta E5.4 |
+| E5 Administradores por UI | PRs #41–#44; contracción E5.4 (`admin_users`) implementada en `chore/e5-4-drop-admin-users` (pendiente de PR, CI PG16 y merge a `main`) |
+| E7a Errores del formulario público que afectan a postulantes | PRs #47, #48, #50, #51 y #52; desplegada en producción |
 
-### E5.4 Contracción de `admin_users`
+### E5.4 Contracción de `admin_users` *(Implementada en `chore/e5-4-drop-admin-users`; pendiente de PR, CI PG16 y merge a `main`)*
 - Ningún código lee la tabla, así que no necesita ventana de rollback.
-- El mismo PR agrega la migración marcada `// @migration-contraction`, quita la creación en la 006 (las migraciones corren en cada arranque y la volverían a crear) y retira la tabla de `schema.ts`.
-- **Hecho cuando:** una base nueva y una ya migrada arrancan sin la tabla.
+- El mismo PR agrega la migración marcada `// @migration-contraction` (`032_drop_admin_users.ts`), quita la creación en la 006 (las migraciones corren en cada arranque y la volverían a crear) y retira la tabla de `schema.ts`.
+- **Hecho cuando:** una base nueva y una ya migrada arrancan sin la tabla *(cubierto por pruebas unitarias y de integración PG16 en `migrate.test.ts`)*.
 
 ### E7a Errores que afectan a postulantes (va primero)
 Un PR por punto; cada uno empieza con un test que reproduce el error (hoy están leídos en el código, no reproducidos en el navegador).
@@ -107,7 +108,7 @@ Un PR por punto; cada uno empieza con un test que reproduce el error (hoy están
 2. **Errores del servidor:** *(Cerrado en PR #48 (`409ffe84`) y desplegado)* mostrar el resumen (`setSummaryVisible(true)` y `currentStepHasServerErrors`) y borrar cada error al corregirlo (`dismissedServerErrors` + `clearServerError`).
 3. **Enlace directo:** *(Cerrado en PR #50 (`69979156`) y desplegado)* no mostrar la portada mientras se resuelve la ruta (`App.tsx`).
 4. **Buscador:** *(Cerrado en PR #51 (`3ee2f655`) y desplegado)* no distinguir tildes (`HomePage.tsx`).
-5. **Oferta cerrada:** *(implementado en `fix/e7a-5-wizard-closed-offer-notice`; resta revisión/QA/E2E y PR)* mensaje en el asistente (`PreinscriptionWizard.tsx`).
+5. **Oferta cerrada:** *(Cerrado en PR #52 (`38c65f89`) y desplegado)* mensaje en el asistente (`PreinscriptionWizard.tsx`).
 - **Hecho cuando:** cada punto tiene su test y `pnpm e2e` pasa.
 
 ### E4 Panel: navegación y base de UI

@@ -1,19 +1,6 @@
 import { Kysely, sql } from 'kysely';
 export async function up(db: Kysely<any>): Promise<void> {
   await db.schema
-    .createTable('admin_users')
-    .ifNotExists()
-    .addColumn('id', 'varchar(64)', (col) => col.primaryKey())
-    .addColumn('google_subject', 'varchar(255)', (col) => col.notNull())
-    .addColumn('email', 'varchar(255)', (col) => col.notNull().unique())
-    .addColumn('name', 'varchar(255)', (col) => col.notNull())
-    .addColumn('picture_url', 'text')
-    .addColumn('role', 'varchar(32)', (col) => col.notNull().defaultTo('admin'))
-    .addColumn('created_at', 'timestamp', (col) => col.defaultTo(sql`CURRENT_TIMESTAMP`).notNull())
-    .addColumn('last_login_at', 'timestamp')
-    .execute();
-
-  await db.schema
     .createTable('form_profiles')
     .ifNotExists()
     .addColumn('id', 'varchar(64)', (col) => col.primaryKey())
@@ -66,5 +53,4 @@ export async function down(db: Kysely<any>): Promise<void> {
   await db.schema.dropTable('form_profile_audit_events').ifExists().execute();
   await db.schema.dropTable('form_profile_versions').ifExists().execute();
   await db.schema.dropTable('form_profiles').ifExists().execute();
-  await db.schema.dropTable('admin_users').ifExists().execute();
 }

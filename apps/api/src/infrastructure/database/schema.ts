@@ -165,17 +165,6 @@ export interface SpreadsheetOperationsTable {
   updated_at: Generated<Date>;
 }
 
-export interface AdminUsersTable {
-  id: string;
-  google_subject: string;
-  email: string;
-  name: string;
-  picture_url: string | null;
-  role: string;
-  created_at: Generated<Date>;
-  last_login_at: Date | null;
-}
-
 export interface AdminAllowedEmailsTable {
   email: string;
   added_by: string;
@@ -346,7 +335,6 @@ export interface DatabaseSchema {
   target_spreadsheets: TargetSpreadsheetsTable;
   offer_registration_links: OfferRegistrationLinksTable;
   spreadsheet_operations: SpreadsheetOperationsTable;
-  admin_users: AdminUsersTable;
   admin_allowed_emails: AdminAllowedEmailsTable;
   admin_sessions: AdminSessionsTable;
   temporary_uploads: TemporaryUploadsTable;
