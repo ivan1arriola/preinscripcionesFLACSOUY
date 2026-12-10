@@ -14,6 +14,46 @@ declare global {
 
 let pixelStarted = false;
 let ga4Started = false;
+let lastTrackedPage: string | null = null;
+let lastTrackedLocation: string | null = null;
+
+const TRACKING_QUERY_PARAMS = new Set([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'utm_id',
+  'fbclid',
+]);
+
+function pageLocationForAnalytics(value: string): string {
+  if (!value) return '';
+  try {
+    const url = new URL(value, window.location.origin);
+    const params = new URLSearchParams();
+    for (const [key, rawValue] of url.searchParams) {
+      const campaignValue = rawValue.trim().slice(0, 200);
+      if (!TRACKING_QUERY_PARAMS.has(key) || !campaignValue) continue;
+      const digits = campaignValue.replace(/\D/g, '');
+      const looksLikePhone = /^[+()\d.\-\s]+$/.test(campaignValue) && digits.length >= 9 && digits.length <= 15;
+      if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(campaignValue) || looksLikePhone) continue;
+      params.append(key, campaignValue);
+    }
+    url.search = params.toString();
+    url.hash = '';
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+function pagePathForAnalytics(value: string): string {
+  const safeLocation = pageLocationForAnalytics(value);
+  if (!safeLocation) return '/';
+  const url = new URL(safeLocation);
+  return `${url.pathname}${url.search}`;
+}
 
 /** Código base oficial de Meta Pixel; solo se instala una vez. */
 function installPixel(pixelId: string): void {
@@ -41,7 +81,6 @@ export function initPixel(pixelId: string): void {
   if (pixelStarted) return;
   pixelStarted = true;
   installPixel(pixelId);
-  window.fbq!('track', 'PageView');
 }
 
 /** Instala gtag.js y configura GA4, una sola vez por carga de página. */
@@ -59,13 +98,38 @@ export function initGa4(measurementId: string): void {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
   document.head.appendChild(script);
   window.gtag('js', new Date());
-  window.gtag('config', measurementId);
+  window.gtag('config', measurementId, { send_page_view: false });
 }
 
 /** Arranca los seguimientos configurados en el servidor (píxel de Meta y GA4). */
-export function initTracking(config: PublicConfig): void {
+export function initTracking(
+  config: PublicConfig,
+  pagePath = `${window.location.pathname}${window.location.search}`,
+  pageTitle = document.title,
+): void {
+  if (pagePath.startsWith('/admin') || pagePath.startsWith('/accounts/google/login/callback')) return;
+  const pageLocation = pageLocationForAnalytics(window.location.href);
+  if (pageLocation && pageLocation !== window.location.href) {
+    const safeUrl = new URL(pageLocation);
+    window.history.replaceState(window.history.state, document.title, `${safeUrl.pathname}${safeUrl.search}`);
+  }
   if (config.meta?.pixelId) initPixel(config.meta.pixelId);
   if (config.ga4?.measurementId) initGa4(config.ga4.measurementId);
+  const pageKey = `${pagePath}\n${pageLocation}`;
+  if (lastTrackedPage === pageKey) return;
+  const pageReferrer = lastTrackedLocation ?? pageLocationForAnalytics(document.referrer);
+  lastTrackedPage = pageKey;
+  lastTrackedLocation = pageLocation;
+
+  if (config.meta?.pixelId) window.fbq!('track', 'PageView');
+  if (config.ga4?.measurementId) {
+    window.gtag!('event', 'page_view', {
+      page_path: pagePathForAnalytics(pagePath),
+      page_location: pageLocation,
+      page_title: pageTitle,
+      ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+    });
+  }
 }
 
 /**

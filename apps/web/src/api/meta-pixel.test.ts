@@ -16,6 +16,7 @@ afterEach(() => {
   delete window._fbq;
   delete window.gtag;
   delete window.dataLayer;
+  window.history.replaceState({}, '', '/');
   document.head.querySelectorAll('script').forEach((s) => s.remove());
   vi.restoreAllMocks();
 });
@@ -59,5 +60,50 @@ describe('trackSubmitApplication', () => {
   it('nunca lanza si la configuración falla', async () => {
     const { trackSubmitApplication } = await load(new Error('red'));
     await expect(trackSubmitApplication('sub_1')).resolves.toBeUndefined();
+  });
+
+  it('tracks initial and subsequent public route views once per route', async () => {
+    const cfg = { recaptcha: { enabled: false }, meta: { pixelId: '945523174290178' }, ga4: { measurementId: 'G-TEST' } };
+    const { initTracking } = await load(cfg);
+    initTracking(cfg, '/', 'Inicio');
+    initTracking(cfg, '/oferta/diploma/', 'Diploma');
+    initTracking(cfg, '/oferta/diploma/', 'Diploma');
+
+    expect(fbqCalls().filter((call) => call[0] === 'track' && call[1] === 'PageView')).toHaveLength(2);
+    const pageViews = gtagCalls().filter((call) => call[0] === 'event' && call[1] === 'page_view');
+    expect(pageViews).toHaveLength(2);
+    expect(pageViews[1]).toEqual(['event', 'page_view', {
+      page_path: '/oferta/diploma/',
+      page_location: window.location.href,
+      page_title: 'Diploma',
+      page_referrer: window.location.href,
+    }]);
+    expect(gtagCalls().find((call) => call[0] === 'config')?.[2]).toEqual({ send_page_view: false });
+  });
+
+  it('does not install or send analytics for admin paths', async () => {
+    const cfg = { recaptcha: { enabled: false }, meta: { pixelId: '945523174290178' }, ga4: { measurementId: 'G-TEST' } };
+    const { initTracking } = await load(cfg);
+    initTracking(cfg, '/admin/marketing/');
+    initTracking(cfg, '/accounts/google/login/callback/');
+    expect(window.fbq).toBeUndefined();
+    expect(window.gtag).toBeUndefined();
+  });
+
+  it('preserves safe campaign attribution and removes personal data from page URLs', async () => {
+    window.history.replaceState({}, '', '/?utm_source=instagram&utm_medium=ana%40example.test&utm_term=%2B59899123456&email=ana%40example.test');
+    const cfg = { recaptcha: { enabled: false }, ga4: { measurementId: 'G-TEST' } };
+    const { initTracking } = await load(cfg);
+    initTracking(cfg, '/', 'Inicio');
+
+    const pageView = gtagCalls().find((call) => call[0] === 'event' && call[1] === 'page_view');
+    expect(pageView).toEqual(['event', 'page_view', {
+      page_path: '/',
+      page_location: `${window.location.origin}/?utm_source=instagram`,
+      page_title: 'Inicio',
+    }]);
+    expect(window.location.search).toBe('?utm_source=instagram');
+    expect(JSON.stringify(pageView)).not.toContain('ana@example.test');
+    expect(JSON.stringify(pageView)).not.toContain('59899123456');
   });
 });

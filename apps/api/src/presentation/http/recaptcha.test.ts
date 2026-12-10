@@ -59,6 +59,22 @@ describe('verifyRecaptchaToken', () => {
 });
 
 describe('reCAPTCHA in the HTTP app', () => {
+  async function withTrackingEnv(values: Record<string, string>, run: () => Promise<void>) {
+    const keys = ['META_PIXEL_ID', 'META_CAPI_ACCESS_TOKEN', 'META_CAPI_TEST_EVENT_CODE', 'GA4_MEASUREMENT_ID', 'GA4_API_SECRET'];
+    const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+    for (const key of keys) delete process.env[key];
+    Object.assign(process.env, values);
+    try {
+      await run();
+    } finally {
+      for (const key of keys) {
+        const value = previous[key];
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+
   async function withApp(
     recaptchaVerifier: RecaptchaVerifier,
     configure: (settings: EncryptedSettingsService) => Promise<void>,
@@ -141,6 +157,41 @@ describe('reCAPTCHA in the HTTP app', () => {
 
     await withApp(async () => ({ status: 'passed', score: 1 }), async () => undefined, async ({ baseUrl }) => {
       expect(await (await fetch(`${baseUrl}/api/config`)).json()).toEqual({ meta: { pixelId: null }, ga4: { measurementId: null, serverEvents: false }, recaptcha: { enabled: false } });
+    });
+  });
+
+  it('does not publish invalid tracking IDs or enable events from invalid environment values', async () => {
+    await withTrackingEnv({
+      META_PIXEL_ID: 'not-a-pixel-id',
+      META_CAPI_ACCESS_TOKEN: 'server-meta-token',
+      GA4_MEASUREMENT_ID: 'UA-123',
+      GA4_API_SECRET: 'server-ga-secret',
+    }, async () => {
+      await withApp(async () => ({ status: 'passed', score: 1 }), async () => undefined, async ({ baseUrl }) => {
+        const response = await fetch(`${baseUrl}/api/config`);
+        const body = await response.json();
+        expect(body.meta.pixelId).toBeNull();
+        expect(body.ga4).toEqual({ measurementId: null, serverEvents: false });
+        expect(JSON.stringify(body)).not.toContain('server-meta-token');
+        expect(JSON.stringify(body)).not.toContain('server-ga-secret');
+      });
+    });
+  });
+
+  it('publishes valid IDs and marks GA4 server events only when a secret is configured', async () => {
+    await withTrackingEnv({
+      META_PIXEL_ID: '123456789',
+      META_CAPI_ACCESS_TOKEN: 'server-meta-token',
+      GA4_MEASUREMENT_ID: 'G-ABC123',
+      GA4_API_SECRET: 'server-ga-secret',
+    }, async () => {
+      await withApp(async () => ({ status: 'passed', score: 1 }), async () => undefined, async ({ baseUrl }) => {
+        const body = await (await fetch(`${baseUrl}/api/config`)).json();
+        expect(body.meta.pixelId).toBe('123456789');
+        expect(body.ga4).toEqual({ measurementId: 'G-ABC123', serverEvents: true });
+        expect(JSON.stringify(body)).not.toContain('server-meta-token');
+        expect(JSON.stringify(body)).not.toContain('server-ga-secret');
+      });
     });
   });
 

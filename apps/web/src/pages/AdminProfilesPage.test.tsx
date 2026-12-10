@@ -64,6 +64,13 @@ vi.mock('../api/client.js', async () => {
           minScore: 0.5,
         },
       }),
+      getTrackingSettings: vi.fn().mockResolvedValue({
+        tracking: {
+          meta: { pixelId: '', hasAccessToken: false, testEventCode: '' },
+          ga4: { measurementId: '', hasApiSecret: false },
+        },
+        sources: { meta: 'sin_configurar', ga4: 'sin_configurar' },
+      }),
       getAdminUsers: vi.fn().mockResolvedValue({
         admins: [],
         currentUserEmail: 'admin@example.test',
@@ -140,6 +147,13 @@ describe('AdminProfilesPage Component', () => {
         minScore: 0.5,
       },
     });
+    vi.mocked(apiClient.getTrackingSettings).mockResolvedValue({
+      tracking: {
+        meta: { pixelId: '', hasAccessToken: false, testEventCode: '' },
+        ga4: { measurementId: '', hasApiSecret: false },
+      },
+      sources: { meta: 'sin_configurar', ga4: 'sin_configurar' },
+    });
     vi.mocked(apiClient.getAdminUsers).mockResolvedValue({
       admins: [
         {
@@ -192,7 +206,7 @@ describe('AdminProfilesPage Component', () => {
 
     const navigation = screen.getByRole('tablist', { name: 'Secciones de administración' });
     expect(navigation).toHaveClass('admin-section-tabs');
-    expect(screen.getAllByRole('tab')).toHaveLength(6);
+    expect(screen.getAllByRole('tab')).toHaveLength(7);
     expect(screen.getAllByRole('tab').every((tab) => tab.classList.contains('admin-section-tab'))).toBe(true);
     expect(container.querySelector('.admin-section-content')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Recuperación y Alertas/i }));
@@ -264,5 +278,16 @@ describe('AdminProfilesPage Component', () => {
     expect(await screen.findByText(/Protección anti-spam/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Seguimiento de campañas' })).toBeInTheDocument();
     expect(apiClient.getAdminUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders Meta and GA4 settings in the Marketing tab', async () => {
+    vi.mocked(apiClient.getAdminMe).mockResolvedValue({ user: mockAdminUser, csrfToken: 'csrf-123' });
+
+    render(<AdminProfilesPage onRequireLogin={vi.fn()} onLogout={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Marketing' }));
+
+    expect(await screen.findByRole('heading', { name: 'Medición de Meta y GA4' })).toBeInTheDocument();
+    expect(apiClient.getTrackingSettings).toHaveBeenCalledTimes(1);
   });
 });

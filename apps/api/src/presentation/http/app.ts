@@ -8,8 +8,14 @@ import { healthResponse, type CatalogHealthResponse } from './health.js';
 import { createTargetRoutes } from './target-routes.js';
 import { createExportRoutes } from './export-routes.js';
 import { createSubmissionRoutes, type LeaseOptions } from './submission-routes.js';
-import { createMetaCapiTrackerFromEnv, type MetaCapiTracker } from '../../infrastructure/meta/meta-capi.js';
-import { createGa4TrackerFromEnv, type Ga4Tracker } from '../../infrastructure/ga4/ga4-measurement-protocol.js';
+import { createMetaCapiTracker, type MetaCapiTracker } from '../../infrastructure/meta/meta-capi.js';
+import { createGa4Tracker, type Ga4Tracker } from '../../infrastructure/ga4/ga4-measurement-protocol.js';
+import {
+  isValidGa4MeasurementId,
+  isValidMetaPixelId,
+  loadTrackingSettings,
+} from '../../infrastructure/analytics/tracking-settings.js';
+import { createAdminTrackingRoutes } from './admin-tracking-routes.js';
 import { errorHandler } from './error-handler.js';
 import type { TemporaryFileStoragePort } from '../../ports/file-storage.js';
 import { createUploadRoutes } from './upload-routes.js';
@@ -191,8 +197,30 @@ export function createApp(dependencies: AppDependencies): Express {
     dependencies.encryptedSettingsService ??
     new EncryptedSettingsService(settingsRepo, process.env.APP_SETTINGS_ENCRYPTION_KEY);
 
-  const metaTracker = dependencies.metaTracker ?? createMetaCapiTrackerFromEnv();
-  const ga4Tracker = dependencies.ga4Tracker ?? createGa4TrackerFromEnv();
+  const metaTracker: MetaCapiTracker | undefined = dependencies.metaTracker ?? {
+    pixelId: '',
+    async sendSubmitApplication(event) {
+      try {
+        const config = await loadTrackingSettings(encryptedSettingsService);
+        if (!isValidMetaPixelId(config.meta.pixelId) || !config.meta.accessToken) return;
+        await createMetaCapiTracker({ pixelId: config.meta.pixelId, accessToken: config.meta.accessToken }).sendSubmitApplication(event);
+      } catch (error) {
+        console.warn('[Meta] No se pudo cargar la configuración de CAPI:', error instanceof Error ? error.message : error);
+      }
+    },
+  };
+  const ga4Tracker: Ga4Tracker | undefined = dependencies.ga4Tracker ?? {
+    measurementId: '',
+    async sendSubmitApplication(event) {
+      try {
+        const config = await loadTrackingSettings(encryptedSettingsService);
+        if (!isValidGa4MeasurementId(config.ga4.measurementId) || !config.ga4.apiSecret) return;
+        await createGa4Tracker({ measurementId: config.ga4.measurementId, apiSecret: config.ga4.apiSecret }).sendSubmitApplication(event);
+      } catch (error) {
+        console.warn('[GA4] No se pudo cargar la configuración de Measurement Protocol:', error instanceof Error ? error.message : error);
+      }
+    },
+  };
 
   // Configuración pública que necesita el navegador: sólo la clave del sitio de reCAPTCHA (no es secreta).
   app.get('/api/config', async (_req, res) => {
@@ -206,8 +234,15 @@ export function createApp(dependencies: AppDependencies): Express {
       // Sin configuración legible el formulario sigue funcionando sin reCAPTCHA.
     }
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ recaptcha, meta: metaTracker ? { pixelId: metaTracker.pixelId } : { pixelId: null },
-      ga4: { measurementId: process.env.GA4_MEASUREMENT_ID?.trim() || null, serverEvents: Boolean(ga4Tracker) },
+    const tracking = await loadTrackingSettings(encryptedSettingsService);
+    const metaPixelCandidate = dependencies.metaTracker ? dependencies.metaTracker.pixelId : tracking.meta.pixelId;
+    const ga4MeasurementCandidate = dependencies.ga4Tracker ? dependencies.ga4Tracker.measurementId : tracking.ga4.measurementId;
+    const metaPixelId = isValidMetaPixelId(metaPixelCandidate) ? metaPixelCandidate : null;
+    const ga4MeasurementId = isValidGa4MeasurementId(ga4MeasurementCandidate) ? ga4MeasurementCandidate : null;
+    res.json({
+      recaptcha,
+      meta: { pixelId: metaPixelId || null },
+      ga4: { measurementId: ga4MeasurementId || null, serverEvents: Boolean(ga4MeasurementId && (dependencies.ga4Tracker || tracking.ga4.apiSecret)) },
     });
   });
 
@@ -362,6 +397,7 @@ export function createApp(dependencies: AppDependencies): Express {
     createAdminAdminsRoutes(sessionStore, adminAllowedEmailRepository, { isEmailAllowed: isAdminEmailAllowed }),
   );
   app.use('/api/admin/settings/recaptcha', createAdminRecaptchaRoutes(sessionStore, encryptedSettingsService, { isEmailAllowed: isAdminEmailAllowed }));
+  app.use('/api/admin/settings', createAdminTrackingRoutes(settingsRepo, sessionStore, encryptedSettingsService, { isEmailAllowed: isAdminEmailAllowed }));
 
   app.use('/api/admin/settings', createAdminSettingsRoutes(
     settingsRepo,

@@ -41,7 +41,13 @@ export function App() {
 
   useEffect(() => {
     if (isAdminPath(path)) return;
-    apiClient.getPublicConfig().then(initTracking).catch(() => {});
+    let active = true;
+    apiClient.getPublicConfig().then((config) => {
+      if (active) initTracking(config, path, document.title);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [path]);
 
   useEffect(() => {

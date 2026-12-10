@@ -21,6 +21,30 @@ export interface Ga4Options {
   fetch?: typeof fetch;
 }
 
+export async function sendGa4TrackingTestEvent(
+  config: { measurementId: string; apiSecret: string },
+  doFetch: typeof fetch = fetch,
+): Promise<{ ok: true; message: string }> {
+  const now = Date.now();
+  const sessionId = Math.floor(now / 1000);
+  const clientId = `${Math.floor(Math.random() * 1_000_000_000)}.${sessionId}`;
+  const url = `https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(config.measurementId)}&api_secret=${encodeURIComponent(config.apiSecret)}`;
+  const response = await doFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_id: clientId,
+      events: [{
+        name: 'tracking_config_test',
+        params: { session_id: sessionId, engagement_time_msec: 1, page_title: 'Prueba de configuración FLACSO' },
+      }],
+    }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error(`GA4 respondió HTTP ${response.status}.`);
+  return { ok: true, message: 'GA4 recibió la solicitud de prueba. La respuesta HTTP no valida el secreto: confirmá el evento «tracking_config_test» en Tiempo real.' };
+}
+
 /** `_ga` = GA1.<n>.<client>.<ts>: el client_id son los dos últimos tramos. */
 export function readGaClientId(cookieHeader: string | undefined): string | undefined {
   for (const part of (cookieHeader ?? '').split(';')) {
