@@ -131,10 +131,11 @@ export function initGa4(measurementId: string): void {
 export interface FormTrackingContext { offerCode?: string; offerType: 'oferta' | 'seminario' }
 let formContext: FormTrackingContext | undefined;
 
-function sendFormEvent(name: string, params: Record<string, unknown> = {}, metaEvent?: 'FormView' | 'FormStart'): void {
+function sendFormEvent(name: string, params: Record<string, unknown> = {}, metaEvent?: 'FormView' | 'FormStart' | 'FormStepComplete' | 'FormAbandon'): void {
   try {
     if (metaEvent && pixelStarted && window.fbq) {
-      window.fbq('trackCustom', metaEvent, { ...(formContext?.offerCode ? { offer_code: formContext.offerCode, content_ids: [formContext.offerCode] } : {}), ...(formContext ? { offer_type: formContext.offerType } : {}) });
+      const { transport_type: _transport, ...metaParams } = params; // transport_type es solo de GA4
+      window.fbq('trackCustom', metaEvent, { ...metaParams, ...(formContext?.offerCode ? { offer_code: formContext.offerCode, content_ids: [formContext.offerCode] } : {}), ...(formContext ? { offer_type: formContext.offerType } : {}) });
     }
     window.gtag?.('event', name, { ...(formContext?.offerCode ? { offer_code: formContext.offerCode } : {}), ...(formContext ? { offer_type: formContext.offerType } : {}), ...params });
   } catch {
@@ -150,7 +151,44 @@ export function trackFormView(context: FormTrackingContext): void {
   sendFormEvent('form_view', {}, 'FormView');
 }
 
-export const trackFormStart = (): void => sendFormEvent('form_start', {}, 'FormStart');
+let formStarted = false;
+let formSubmitted = false;
+let abandonSent = false;
+let currentStep: { number: number; name: string } | undefined;
+
+/** Paso que está viendo la persona; lo usa `form_abandon`. */
+export const setCurrentFormStep = (number: number, name: string): void => { currentStep = { number, name }; };
+
+function sendAbandon(): void {
+  if (!formStarted || formSubmitted || abandonSent) return;
+  abandonSent = true;
+  sendFormEvent('form_abandon', { ...(currentStep ? { step_number: currentStep.number, step_name: currentStep.name } : {}), transport_type: 'beacon' }, 'FormAbandon');
+}
+
+export function trackFormStart(): void {
+  sendFormEvent('form_start', {}, 'FormStart');
+  if (formStarted) return;
+  formStarted = true;
+  try {
+    window.addEventListener('pagehide', sendAbandon);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendAbandon(); });
+  } catch {
+    // El seguimiento es auxiliar.
+  }
+}
+
+/** Una persona pulsó «Comenzar preinscripción» en la pantalla de introducción. */
+export const trackFormBegin = (): void => sendFormEvent('form_begin');
+
+/** Avanzó al paso siguiente con el actual validado (`stepNumber` desde 1). */
+export const trackFormStepComplete = (stepNumber: number, stepName: string): void =>
+  sendFormEvent('form_step_complete', { step_number: stepNumber, step_name: stepName }, 'FormStepComplete');
+
+/** Subida correcta: solo la clave del campo y el tipo de archivo, nunca el nombre ni el contenido. */
+export function trackDocumentUpload(field: string, file: { name?: string; type?: string }): void {
+  const fileType = (file.name?.includes('.') ? file.name.split('.').pop() : file.type?.split('/').pop())?.toLowerCase();
+  sendFormEvent('document_upload', { field, ...(fileType ? { file_type: fileType } : {}) });
+}
 
 export function trackFormError(code: string, field?: string): void {
   sendFormEvent('form_error', { error_code: code, ...(field ? { field } : {}) });
@@ -198,6 +236,7 @@ export function initTracking(
  * `values` son los datos del formulario sin hash: el SDK del píxel los hashea antes de enviarlos.
  */
 export async function trackSubmitApplication(eventId: string, contentName?: string, values: Record<string, string> = {}, offerCode?: string): Promise<void> {
+  formSubmitted = true;
   try {
     const config = await apiClient.getPublicConfig();
     initTracking(config);

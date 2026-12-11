@@ -1489,10 +1489,10 @@ Plan completo entre sistemas: `ops/medicion/plan-de-medicion.md` (raíz del work
 
 Eventos que envía esta app:
 
-- GA4: `page_view`, `form_view`, `form_start`, `form_error` (con `error_code` y `field`), `submit_application`.
-- Meta Pixel: `PageView`, `FormView` y `FormStart` (personalizados, solo navegador), `SubmitApplication` (Pixel + CAPI, deduplicados por `event_id`). Los eventos automáticos de Meta están apagados (`autoConfig` en false).
+- GA4: `page_view`, `form_view`, `form_start`, `form_begin` (clic en «Comenzar preinscripción»), `form_step_complete` (con `step_number` desde 1 y `step_name`; al avanzar con el paso validado, no al volver ni al enviar), `document_upload` (con `field` y `file_type`; nunca nombre ni contenido), `form_abandon` (con `step_number` y `step_name`; una vez por carga, al ocultar o cerrar la página tras `form_start` y sin envío, con `transport_type` beacon), `form_error` (con `error_code` y `field`), `submit_application`.
+- Meta Pixel: `PageView`, `FormView`, `FormStart`, `FormStepComplete` y `FormAbandon` (personalizados, solo navegador; los dos últimos con `step_number` y `step_name`), `SubmitApplication` (Pixel + CAPI, deduplicados por `event_id`). Los eventos automáticos de Meta están apagados (`autoConfig` en false).
 
-Parámetros compartidos con WordPress: `offer_code` (slug Mautic = `mauticTargetCode`), `offer_type`, `error_code`.
+Parámetros compartidos con WordPress: `offer_code` (slug Mautic = `mauticTargetCode`), `offer_type`, `error_code`. Propios de esta app: `step_number`, `step_name`, `field`, `file_type`.
 
 Dimensiones personalizadas registradas en GA4 (propiedad 363767035, ámbito Evento, 2026-12-11): `offer_code` (Oferta), `offer_type` (Tipo de oferta), `cta_placement` (Ubicación del CTA), `section` (Sección), `error_code` (Código de error), `lead_type` (Tipo de consulta), `form_type` (Tipo de formulario).
 

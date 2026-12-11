@@ -11,7 +11,15 @@ async function load(config: unknown) {
 const fbqCalls = () => (window.fbq!.queue as unknown[]).map((a) => Array.from(a as ArrayLike<unknown>));
 const gtagCalls = () => (window.dataLayer ?? []).map((a) => Array.from(a as ArrayLike<unknown>));
 
+// Cada prueba recarga el módulo y trackFormStart deja oyentes globales: se retiran para que no se acumulen.
+const listeners: [EventTarget, string, EventListener][] = [];
+for (const target of [window, document]) {
+  const add = target.addEventListener.bind(target);
+  target.addEventListener = ((type: string, fn: EventListener, ...rest: unknown[]) => { listeners.push([target, type, fn]); add(type, fn, ...(rest as [])); }) as typeof target.addEventListener;
+}
+
 afterEach(() => {
+  listeners.splice(0).forEach(([target, type, fn]) => target.removeEventListener(type, fn));
   delete window.fbq;
   delete window._fbq;
   delete window.gtag;
@@ -90,6 +98,64 @@ describe('Meta Pixel en el formulario', () => {
     trackFormView({ offerCode: 'dgen', offerType: 'oferta' });
     trackFormStart();
     expect(window.fbq).toBeUndefined();
+  });
+});
+
+describe('detalle del embudo', () => {
+  const cfg = { recaptcha: { enabled: false }, meta: { pixelId: '945523174290178' }, ga4: { measurementId: 'G-TEST' } };
+  const setup = async () => {
+    const m = await load(cfg);
+    m.initTracking(cfg);
+    m.trackFormView({ offerCode: 'dgen', offerType: 'oferta' });
+    return m;
+  };
+  const events = (name: string) => gtagCalls().filter((c) => c[0] === 'event' && c[1] === name);
+  const base = { offer_code: 'dgen', offer_type: 'oferta' };
+
+  it('form_begin va solo a GA4', async () => {
+    const { trackFormBegin } = await setup();
+    trackFormBegin();
+    expect(events('form_begin')[0]).toEqual(['event', 'form_begin', base]);
+    expect(fbqCalls().filter((c) => c[0] === 'trackCustom' && c[1] !== 'FormView')).toHaveLength(0);
+  });
+
+  it('form_step_complete va a GA4 y a Meta con el paso', async () => {
+    const { trackFormStepComplete } = await setup();
+    trackFormStepComplete(2, 'Residencia y contacto');
+    expect(events('form_step_complete')[0]).toEqual(['event', 'form_step_complete', { ...base, step_number: 2, step_name: 'Residencia y contacto' }]);
+    expect(fbqCalls()).toContainEqual(['trackCustom', 'FormStepComplete', { step_number: 2, step_name: 'Residencia y contacto', offer_code: 'dgen', content_ids: ['dgen'], offer_type: 'oferta' }]);
+  });
+
+  it('document_upload envía campo y tipo, sin nombre de archivo, solo a GA4', async () => {
+    const { trackDocumentUpload } = await setup();
+    trackDocumentUpload('cv', { name: 'Mi CV Ana.PDF', type: 'application/pdf' });
+    trackDocumentUpload('foto', { name: 'x', type: 'image/png' });
+    expect(events('document_upload')).toEqual([
+      ['event', 'document_upload', { ...base, field: 'cv', file_type: 'pdf' }],
+      ['event', 'document_upload', { ...base, field: 'foto', file_type: 'png' }],
+    ]);
+    expect(JSON.stringify(gtagCalls())).not.toContain('Mi CV');
+    expect(fbqCalls().filter((c) => c[0] === 'trackCustom' && c[1] !== 'FormView')).toHaveLength(0);
+  });
+
+  it('form_abandon sale una vez al ocultar la página tras form_start', async () => {
+    const { trackFormStart, setCurrentFormStep } = await setup();
+    trackFormStart();
+    setCurrentFormStep(3, 'Trayectoria académica');
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('pagehide'));
+    expect(events('form_abandon')).toEqual([['event', 'form_abandon', { ...base, step_number: 3, step_name: 'Trayectoria académica', transport_type: 'beacon' }]]);
+    expect(fbqCalls()).toContainEqual(['trackCustom', 'FormAbandon', { step_number: 3, step_name: 'Trayectoria académica', offer_code: 'dgen', content_ids: ['dgen'], offer_type: 'oferta' }]);
+  });
+
+  it('form_abandon no sale antes de form_start ni después del envío', async () => {
+    const before = await setup();
+    window.dispatchEvent(new Event('pagehide'));
+    expect(events('form_abandon')).toHaveLength(0);
+    before.trackFormStart();
+    await before.trackSubmitApplication('sub_1');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(events('form_abandon')).toHaveLength(0);
   });
 });
 
