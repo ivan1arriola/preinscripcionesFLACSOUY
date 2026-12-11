@@ -1496,4 +1496,4 @@ Parámetros compartidos con WordPress: `offer_code` (slug Mautic = `mauticTarget
 
 Dimensiones personalizadas registradas en GA4 (propiedad 363767035, ámbito Evento, 2026-12-11): `offer_code` (Oferta), `offer_type` (Tipo de oferta), `cta_placement` (Ubicación del CTA), `section` (Sección), `error_code` (Código de error), `lead_type` (Tipo de consulta), `form_type` (Tipo de formulario).
 
-Regla: un parámetro nuevo que se quiera ver en informes o leer por la Data API (`customEvent:<param>`) debe registrarse en GA4 → Administrar → Definiciones personalizadas (cuenta web@flacso.edu.uy, rol Editor). No es retroactivo. No registrar identificadores únicos por evento (`event_id`).
+Regla: un parámetro nuevo que se quiera ver en informes o leer por la Data API (`customEvent:<param>`) debe registrarse en GA4 → Administrar → Definiciones personalizadas (cuenta institucional del área web, con rol Editor). No es retroactivo. No registrar identificadores únicos por evento (`event_id`).
