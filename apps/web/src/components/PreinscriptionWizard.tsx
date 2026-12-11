@@ -18,7 +18,7 @@ import { FormHelp } from './FormHelp.js';
 import { normalizePhoneInput } from './UniversalFields.js';
 import { LANGUAGE_NOTICE, MAESTRIA_NEXT_STEPS } from '../content/form-copy.js';
 import { apiClient } from '../api/client.js';
-import { trackFormError, trackUploadError } from '../api/meta-pixel.js';
+import { setCurrentFormStep, trackDocumentUpload, trackFormBegin, trackFormError, trackFormStepComplete, trackUploadError } from '../api/meta-pixel.js';
 import { withoutExpiredFiles } from '../api/file-errors.js';
 import { useUploadKeepAlive } from './useUploadKeepAlive.js';
 
@@ -44,7 +44,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
   serverErrors = NO_SERVER_ERRORS,
   expiredFields = NO_EXPIRED_FIELDS,
   onKeepAlive = () => apiClient.keepAlive(),
-  onUpload = (fieldKey, file, onProgress) => apiClient.upload(form.targetId, fieldKey, file, onProgress).catch((error) => { trackUploadError(error, fieldKey); throw error; }),
+  onUpload = (fieldKey, file, onProgress) => apiClient.upload(form.targetId, fieldKey, file, onProgress).then((token) => { trackDocumentUpload(fieldKey, file); return token; }).catch((error) => { trackUploadError(error, fieldKey); throw error; }),
 }) => {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [highestStepReached, setHighestStepReached] = useState(0);
@@ -97,6 +97,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
       ];
 
   const currentStep = steps[currentStepIndex] || steps[0]!;
+  React.useEffect(() => { if (hasStarted) setCurrentFormStep(currentStepIndex + 1, currentStep.title); }, [hasStarted, currentStepIndex, currentStep.title]);
 
   // Si el servidor rechaza campos al confirmar desde la pantalla de resumen, esa pantalla no los muestra:
   // se vuelve al primer paso con error para que la persona vea qué corregir.
@@ -388,6 +389,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
     if (!validateCurrentStep(nextValues)) return;
     const nextIdx = currentStepIndex + 1;
     if (nextIdx < steps.length) {
+      trackFormStepComplete(currentStepIndex + 1, currentStep.title);
       setSummaryVisible(false);
       setCurrentStepIndex(nextIdx);
       setHighestStepReached((prev) => Math.max(prev, nextIdx));
@@ -521,7 +523,7 @@ export const PreinscriptionWizard: React.FC<PreinscriptionWizardProps> = ({
           nextSteps={form.offerType === 'maestria' ? MAESTRIA_NEXT_STEPS : undefined}
           languageNotice={form.offerType === 'maestria' ? LANGUAGE_NOTICE : undefined}
           sectionCount={steps.length}
-          onStart={() => { if (form.registrationOpen) setHasStarted(true); }}
+          onStart={() => { if (form.registrationOpen) { trackFormBegin(); setHasStarted(true); } }}
           disabled={isSubmitting || !form.registrationOpen}
         />
         <FormHelp />

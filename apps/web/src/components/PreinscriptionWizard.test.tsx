@@ -1,8 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
+import * as tracking from '../api/meta-pixel.js';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PreinscriptionWizard } from './PreinscriptionWizard.js';
 import { getCanonicalFormDefinition } from '@flacso/contracts';
 import type { AcademicTarget, AgreementOption, FormDefinition } from '@flacso/contracts';
+
+vi.mock('../api/meta-pixel.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/meta-pixel.js')>();
+  return { ...actual, trackFormStepComplete: vi.fn(), trackFormBegin: vi.fn() };
+});
 
 const createForm = (
   target: Partial<AcademicTarget> & { id: string; kind: 'academic_offer' | 'seminar'; title: string },
@@ -110,6 +116,7 @@ describe('PreinscriptionWizard Component', () => {
     fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
 
     expect(screen.getAllByText(/El campo Primer nombre es obligatorio/i).length).toBeGreaterThan(0);
+    expect(tracking.trackFormStepComplete).not.toHaveBeenCalled();
     // Stays on step 1
     expect(screen.getByLabelText(/Primer nombre/i)).toBeInTheDocument();
   });
@@ -145,6 +152,8 @@ describe('PreinscriptionWizard Component', () => {
     fireEvent.change(screen.getByLabelText(/Raza \/ etnia/i), { target: { value: 'Blanca' } });
     fireEvent.change(screen.getByLabelText(/País de nacimiento/i), { target: { value: 'Uruguay' } });
     fireEvent.click(screen.getByRole('button', { name: /Siguiente/i }));
+    expect(tracking.trackFormBegin).toHaveBeenCalled();
+    expect(tracking.trackFormStepComplete).toHaveBeenCalledWith(1, 'Datos personales y demográficos');
 
     // Step 2: Contacto
     expect(screen.getByLabelText(/País de residencia/i)).toBeInTheDocument();
