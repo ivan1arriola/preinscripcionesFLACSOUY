@@ -62,6 +62,37 @@ describe('medición del formulario', () => {
   });
 });
 
+describe('Meta Pixel en el formulario', () => {
+  it('apaga autoConfig antes del init', async () => {
+    const { initPixel } = await load({});
+    initPixel('945523174290178');
+    const calls = fbqCalls();
+    expect(calls[0]).toEqual(['set', 'autoConfig', false, '945523174290178']);
+    expect(calls[1]![0]).toBe('init');
+  });
+
+  it('envía FormView y FormStart como eventos personalizados con offer_code y content_ids', async () => {
+    const cfg = { recaptcha: { enabled: false }, meta: { pixelId: '945523174290178' } };
+    const { initTracking, trackFormView, trackFormStart, trackFormError } = await load(cfg);
+    initTracking(cfg);
+    trackFormView({ offerCode: 'dgen', offerType: 'oferta' });
+    trackFormStart();
+    trackFormError('X');
+    const params = { offer_code: 'dgen', content_ids: ['dgen'], offer_type: 'oferta' };
+    const calls = fbqCalls();
+    expect(calls).toContainEqual(['trackCustom', 'FormView', params]);
+    expect(calls).toContainEqual(['trackCustom', 'FormStart', params]);
+    expect(calls.filter((c) => c[0] === 'trackCustom')).toHaveLength(2);
+  });
+
+  it('no envía nada a fbq sin píxel configurado', async () => {
+    const { trackFormView, trackFormStart } = await load({});
+    trackFormView({ offerCode: 'dgen', offerType: 'oferta' });
+    trackFormStart();
+    expect(window.fbq).toBeUndefined();
+  });
+});
+
 describe('trackSubmitApplication', () => {
   it('no hace nada sin píxel ni GA4 configurados', async () => {
     const { trackSubmitApplication } = await load({ recaptcha: { enabled: false }, meta: { pixelId: null }, ga4: { measurementId: null } });
