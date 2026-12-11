@@ -74,6 +74,7 @@ function installPixel(pixelId: string): void {
     document.head.appendChild(script);
   }
   const externalId = externalIdFromCookie();
+  window.fbq!('set', 'autoConfig', false, pixelId); // apaga los eventos automáticos de Meta (SubscribedButtonClick)
   window.fbq!('init', pixelId, ...(externalId ? [{ external_id: externalId }] : []));
 }
 
@@ -130,8 +131,11 @@ export function initGa4(measurementId: string): void {
 export interface FormTrackingContext { offerCode?: string; offerType: 'oferta' | 'seminario' }
 let formContext: FormTrackingContext | undefined;
 
-function sendFormEvent(name: string, params: Record<string, unknown> = {}): void {
+function sendFormEvent(name: string, params: Record<string, unknown> = {}, metaEvent?: 'FormView' | 'FormStart'): void {
   try {
+    if (metaEvent && pixelStarted && window.fbq) {
+      window.fbq('trackCustom', metaEvent, { ...(formContext?.offerCode ? { offer_code: formContext.offerCode, content_ids: [formContext.offerCode] } : {}), ...(formContext ? { offer_type: formContext.offerType } : {}) });
+    }
     window.gtag?.('event', name, { ...(formContext?.offerCode ? { offer_code: formContext.offerCode } : {}), ...(formContext ? { offer_type: formContext.offerType } : {}), ...params });
   } catch {
     // El seguimiento es auxiliar.
@@ -143,10 +147,10 @@ export function trackFormView(context: FormTrackingContext): void {
   formContext = context;
   const params = { ...(context.offerCode ? { offer_code: context.offerCode } : {}), offer_type: context.offerType };
   window.gtag?.('set', params);
-  sendFormEvent('form_view');
+  sendFormEvent('form_view', {}, 'FormView');
 }
 
-export const trackFormStart = (): void => sendFormEvent('form_start');
+export const trackFormStart = (): void => sendFormEvent('form_start', {}, 'FormStart');
 
 export function trackFormError(code: string, field?: string): void {
   sendFormEvent('form_error', { error_code: code, ...(field ? { field } : {}) });
@@ -205,6 +209,7 @@ export async function trackSubmitApplication(eventId: string, contentName?: stri
           .map(([key, value]) => [key, value?.trim()])
           .filter(([, value]) => value && value !== '-')
       );
+      window.fbq!('set', 'autoConfig', false, config.meta.pixelId);
       window.fbq!('init', config.meta.pixelId, userData);
       window.fbq!('track', 'SubmitApplication', { content_category: 'preinscripcion', ...(contentName ? { content_name: contentName } : {}), ...(offerCode ? { offer_code: offerCode, content_ids: [offerCode] } : {}) }, { eventID: eventId });
     }

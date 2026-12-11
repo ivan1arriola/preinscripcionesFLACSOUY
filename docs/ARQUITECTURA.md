@@ -1482,3 +1482,18 @@ GET /wp-json/flacso/v1/preinscripciones
 La especificación detallada del cambio y del contrato REST está en:
 
 - [Integración con el plugin FLACSO](./INTEGRACION_WORDPRESS.md)
+
+## Medición (GA4 y Meta)
+
+Plan completo entre sistemas: `ops/medicion/plan-de-medicion.md` (raíz del workspace, fuera del repo).
+
+Eventos que envía esta app:
+
+- GA4: `page_view`, `form_view`, `form_start`, `form_error` (con `error_code` y `field`), `submit_application`.
+- Meta Pixel: `PageView`, `FormView` y `FormStart` (personalizados, solo navegador), `SubmitApplication` (Pixel + CAPI, deduplicados por `event_id`). Los eventos automáticos de Meta están apagados (`autoConfig` en false).
+
+Parámetros compartidos con WordPress: `offer_code` (slug Mautic = `mauticTargetCode`), `offer_type`, `error_code`.
+
+Dimensiones personalizadas registradas en GA4 (propiedad 363767035, ámbito Evento, 2026-12-11): `offer_code` (Oferta), `offer_type` (Tipo de oferta), `cta_placement` (Ubicación del CTA), `section` (Sección), `error_code` (Código de error), `lead_type` (Tipo de consulta), `form_type` (Tipo de formulario).
+
+Regla: un parámetro nuevo que se quiera ver en informes o leer por la Data API (`customEvent:<param>`) debe registrarse en GA4 → Administrar → Definiciones personalizadas (cuenta institucional del área web, con rol Editor). No es retroactivo. No registrar identificadores únicos por evento (`event_id`).
