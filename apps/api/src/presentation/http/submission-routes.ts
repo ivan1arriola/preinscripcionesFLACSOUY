@@ -412,6 +412,10 @@ export function createSubmissionRoutes(
           contentName: result.target.title,
           offerCode,
           country: result.normalizedValues.paisResidencia,
+          pageLocation: typeof req.headers.referer === 'string' ? req.headers.referer : undefined,
+          utmSource: parsed.data.utm?.utm_source,
+          utmMedium: parsed.data.utm?.utm_medium,
+          utmCampaign: parsed.data.utm?.utm_campaign,
           cookieHeader: req.headers.cookie,
         });
       }

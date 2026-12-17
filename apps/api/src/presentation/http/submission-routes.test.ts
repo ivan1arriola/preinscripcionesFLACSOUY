@@ -16,6 +16,7 @@ describe('Submission HTTP Routes', () => {
   let repository: InMemorySubmissionRepository;
   let notificationRepository: InMemoryEmailNotificationRepository;
   const metaEvents: Array<Record<string, unknown>> = [];
+  const ga4Events: Array<Record<string, unknown>> = [];
 
   const validPayload = {
     configRevision: 'davia-c11-v1',
@@ -96,6 +97,12 @@ describe('Submission HTTP Routes', () => {
           metaEvents.push({ ...event });
         },
       },
+      ga4Tracker: {
+        measurementId: 'G-TEST',
+        sendSubmitApplication: async (event) => {
+          ga4Events.push({ ...event });
+        },
+      },
     });
 
     await new Promise<void>((resolve) => {
@@ -140,6 +147,14 @@ describe('Submission HTTP Routes', () => {
     });
     expect(data.offerCode).toBeTruthy();
     expect(metaEvents[0]!.offerCode).toBe(data.offerCode);
+
+    // GA4 por servidor: mismo identificador que Meta (se cuenta una sola vez), con página y oferta.
+    expect(ga4Events).toHaveLength(1);
+    expect(ga4Events[0]).toMatchObject({
+      eventId: data.submissionId,
+      offerCode: data.offerCode,
+      pageLocation: 'https://preinscripciones.flacso.edu.uy/diploma-en-genero',
+    });
 
     const queuedNotifications = await notificationRepository.listNotifications({ submissionId: data.submissionId });
     expect(queuedNotifications.length).toBeGreaterThan(0);
@@ -212,6 +227,7 @@ describe('Submission HTTP Routes', () => {
     });
 
     expect(res.status).toBe(201);
+    expect(ga4Events.at(-1)).toMatchObject({ utmSource: 'instagram', utmCampaign: 'diploma-2027' });
     const saved = repository.submissions.find((s) => s.clientSubmissionId === 'utm-test-1');
     expect(saved?.campaignTracking).toMatchObject({
       nombre: 'Lucía',
