@@ -40,24 +40,32 @@ Todas requieren 32 caracteres o más. `EXPORT_PII_TOKEN` además debe ser distin
 | `targetId` | id del destino en el portal | |
 | `targetKind` | `academic_offer` o `seminar` | `tipo` |
 | `offerWpId` | id de la oferta en WordPress o `null` | |
+| `offerCode` | código de la oferta (el slug que usa Mautic y la medición) o `null` si el destino ya no se publica | |
 | `offerName` | nombre de la oferta o seminario | `oferta` |
 | `programTitle` | título del destino | |
 | `edition` | cohorte o edición | `edicion` |
 | `processingStatus` | estado del procesamiento | |
 | `residenceCountry` | país de residencia | `pais` |
+| `residenceCountryCode` | país de residencia en ISO 3166-1 alfa-2 (por ejemplo `UY`) o `null` si no se reconoce | |
 | `residenceCity`, `birthCountry` | ciudad de residencia y país de nacimiento | |
 | `emailHash` | HMAC-SHA256 en hexadecimal del correo en minúsculas y sin espacios | |
 | `utm.source`, `utm.medium`, `utm.campaign`, `utm.term`, `utm.content`, `utm.id` | parámetros de campaña | `utm_*` |
 | `fbclid` | identificador de clic de Meta | `fbclid` |
+| `hasFbclid` | `true` si la persona llegó desde un clic en un anuncio de Meta | |
+| `landingUrl` | primera página del sitio que vio la persona (origen y ruta, sin consulta) o `null` | |
+| `referrer` | sitio de donde venía, solo si era otro dominio (origen y ruta), o `null` | |
 | `firstName` | sólo con `EXPORT_PII_TOKEN` | `nombre` |
 | `lastName` | sólo con `EXPORT_PII_TOKEN` | `apellido` |
 | `email` | sólo con `EXPORT_PII_TOKEN` | `correo` |
+| `fbc` | cookie `_fbc` (o la derivada del `fbclid`); sólo con `EXPORT_PII_TOKEN` | |
 
 Límites:
 
 - Con cualquiera de los dos tokens, un país, ciudad, `utm` o `fbclid` que contenga `@` o `%40` sale como `null`.
 - `offerWpId` sale del catálogo vigente: un destino que WordPress ya no publica queda en `null` y no entra en el filtro `offerWpId`.
 - En preinscripciones sin seguimiento de campañas, `utm` y `fbclid` son `null`, y `offerName` y `edition` salen del catálogo vigente (`null` si el destino ya no se publica).
+- `landingUrl`, `referrer` y `fbc` se guardan desde el despliegue que los introdujo: las preinscripciones anteriores los devuelven en `null`. `landingUrl` y `referrer` nunca incluyen consulta ni fragmento.
+- `fbclid` crudo sigue saliendo con el token analítico, como antes (compatibilidad); `fbc` solo con el token personal.
 - El CSV sólo incluye preinscripciones con seguimiento; la API las incluye todas.
 
 ## Errores

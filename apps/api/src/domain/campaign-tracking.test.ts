@@ -26,7 +26,21 @@ describe('buildCampaignTracking', () => {
       edicion: 'Cohorte VI',
       pais: null,
       utm: { utm_source: 'ig', utm_medium: null, utm_campaign: null, utm_term: null, utm_content: null, utm_id: null, fbclid: null },
+      landing: null,
+      referrer: null,
+      fbc: null,
     });
+  });
+
+  it('guarda página de entrada y referente sin consulta ni fragmento, y descarta lo que no es http(s)', () => {
+    const row = buildCampaignTracking(offerTarget, values, {}, {
+      landing: 'https://flacso.edu.uy/maestria-en-genero/?utm_source=ig&e=ana@example.test#x',
+      referrer: 'javascript:alert(1)',
+      fbc: ' fb.1.1700000000.abc ',
+    });
+    expect(row.landing).toBe('https://flacso.edu.uy/maestria-en-genero/');
+    expect(row.referrer).toBeNull();
+    expect(row.fbc).toBe('fb.1.1700000000.abc');
   });
 
   it('guarda el país de residencia, utm_id y fbclid', () => {

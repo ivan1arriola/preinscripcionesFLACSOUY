@@ -202,11 +202,12 @@ describe('Submission HTTP Routes', () => {
   it('guarda el seguimiento de campaña con utm conocidos y descarta las claves desconocidas', async () => {
     const res = await fetch(`${baseUrl}/api/targets/davia-c11/submissions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-preinscription-session': 'session-test' },
+      headers: { 'Content-Type': 'application/json', 'x-preinscription-session': 'session-test', Cookie: '_fbc=fb.1.1700000000.IwAR-test' },
       body: JSON.stringify({
         ...validPayload,
         clientSubmissionId: 'utm-test-1',
         utm: { utm_source: 'instagram', utm_campaign: 'diploma-2027', utm_id: 'cmp-1', fbclid: 'IwAR-test', utm_evil: 'x' },
+        entry: { landing: 'https://flacso.edu.uy/diploma-davia/?utm_source=instagram', referrer: 'https://l.instagram.com/' },
       }),
     });
 
@@ -219,6 +220,9 @@ describe('Submission HTTP Routes', () => {
       oferta: expect.any(String),
       edicion: null, // el destino de prueba no tiene cohorte
       utm: { utm_source: 'instagram', utm_medium: null, utm_campaign: 'diploma-2027', utm_term: null, utm_content: null, utm_id: 'cmp-1', fbclid: 'IwAR-test' },
+      landing: 'https://flacso.edu.uy/diploma-davia/',
+      referrer: 'https://l.instagram.com/',
+      fbc: 'fb.1.1700000000.IwAR-test',
     });
   });
 

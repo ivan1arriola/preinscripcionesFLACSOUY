@@ -112,6 +112,7 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
         's.id', 's.target_id', sql<Date>`s.submitted_at::timestamptz`.as('submitted_at'),
         't.kind', 't.title', 'p.status', 'c.id as tracking_id', 'c.nombre', 'c.apellido', 'c.correo', 'c.oferta', 'c.edicion',
         'c.utm_source', 'c.utm_medium', 'c.utm_campaign', 'c.utm_content', 'c.utm_term', 'c.utm_id', 'c.fbclid',
+        'c.landing_url', 'c.referrer', 'c.fbc',
       ])
       .orderBy('s.submitted_at')
       .orderBy('s.id')
@@ -148,6 +149,9 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
           id: row.utm_id,
         },
         fbclid: row.fbclid,
+        fbc: row.fbc,
+        landingUrl: row.landing_url,
+        referrer: row.referrer,
       })),
     };
   }
@@ -251,6 +255,9 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
               utm_campaign: tracking.utm.utm_campaign,
               utm_term: tracking.utm.utm_term,
               utm_content: tracking.utm.utm_content,
+              landing_url: tracking.landing ?? null,
+              referrer: tracking.referrer ?? null,
+              fbc: tracking.fbc ?? null,
             })
             .execute();
         }

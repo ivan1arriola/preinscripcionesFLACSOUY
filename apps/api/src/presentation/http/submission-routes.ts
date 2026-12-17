@@ -83,6 +83,11 @@ const submissionSchema = z.object({
     utm_id: z.string().max(200).optional(),
     fbclid: z.string().max(200).optional(),
   }).optional(),
+  // Página de entrada y referente de la sesión; el servidor deja solo origen y ruta.
+  entry: z.object({
+    landing: z.string().max(2000).optional(),
+    referrer: z.string().max(2000).optional(),
+  }).optional(),
   files: z.array(z.object({
     token: z.string(), fieldKey: z.string(), originalName: z.string(), size: z.number(), mimeType: z.string(),
   })).max(MAX_SUBMISSION_FILES).default([]).refine(
@@ -265,6 +270,10 @@ export function createSubmissionRoutes(
           values: parsed.data.values,
           files: parsed.data.files,
           utm: parsed.data.utm as Record<string, string> | undefined,
+          entry: {
+            ...parsed.data.entry,
+            fbc: readMetaCookies(req.headers.cookie).fbc ?? buildFbcFromFbclid(parsed.data.utm?.fbclid),
+          },
         }, {
           isMauticContactSyncEnabled: mauticDependencies?.isContactSyncEnabled,
           isMauticEnrollmentNotifyEnabled: mauticDependencies?.isEnrollmentNotifyEnabled,

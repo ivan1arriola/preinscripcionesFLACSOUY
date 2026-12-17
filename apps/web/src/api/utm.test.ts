@@ -25,3 +25,30 @@ describe('getUtm', () => {
     expect((await load())()).toEqual({});
   });
 });
+
+describe('getEntry', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('guarda la página de entrada sin consulta y la conserva en la siguiente página', async () => {
+    window.history.replaceState({}, '', '/diploma-davia?utm_source=ig&fbclid=abc');
+    vi.resetModules();
+    const first = await import('./utm');
+    expect(first.getEntry().landing).toBe(`${window.location.origin}/diploma-davia`);
+    window.history.replaceState({}, '', '/otra-pagina');
+    vi.resetModules();
+    const second = await import('./utm');
+    expect(second.getEntry().landing).toBe(`${window.location.origin}/diploma-davia`);
+    expect(second.getUtm()).toEqual({ utm_source: 'ig', fbclid: 'abc' });
+  });
+
+  it('sin UTM igual guarda la página de entrada', async () => {
+    window.history.replaceState({}, '', '/maestria?x=1');
+    vi.resetModules();
+    const { getEntry, getUtm } = await import('./utm');
+    expect(getEntry().landing).toBe(`${window.location.origin}/maestria`);
+    expect(getUtm()).toEqual({});
+  });
+});

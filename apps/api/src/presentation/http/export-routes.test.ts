@@ -20,6 +20,9 @@ const row: PreinscriptionExportRow = {
   values: { email: '  Ana.Perez@Example.TEST ', nombre1: 'Ana', nombre2: 'María', apellido1: 'Pérez', paisResidencia: 'Uruguay', ciudadResidencia: 'ana@example.test', paisNacimiento: 'Chile' },
   utm: { source: 'ig', medium: 'ana%40example.test', campaign: 'c1', content: null, term: 'ana@example.test', id: '1202' },
   fbclid: 'IwAR-test',
+  fbc: 'fb.1.1700000000.IwAR-test',
+  landingUrl: 'https://flacso.edu.uy/diploma-davia/',
+  referrer: 'https://l.facebook.com/l.php',
 };
 
 describe('GET /api/export/preinscripciones', () => {
@@ -78,16 +81,21 @@ describe('GET /api/export/preinscripciones', () => {
         targetId: 'davia-c11',
         targetKind: 'academic_offer',
         offerWpId: 12295,
+        offerCode: 'davia',
         offerName: 'Diploma Superior en Aprendizaje Visual e Inteligencia Artificial',
         programTitle: 'DAVIA Cohorte 11',
         edition: null,
         processingStatus: 'success',
         residenceCountry: 'Uruguay',
+        residenceCountryCode: 'UY',
         residenceCity: null,
         birthCountry: 'Chile',
         emailHash: crypto.createHmac('sha256', HASH_KEY).update('ana.perez@example.test').digest('hex'),
         utm: { source: 'ig', medium: null, campaign: 'c1', content: null, term: null, id: '1202' },
         fbclid: 'IwAR-test',
+        hasFbclid: true,
+        landingUrl: 'https://flacso.edu.uy/diploma-davia/',
+        referrer: 'https://l.facebook.com/l.php',
       }],
     });
   });
@@ -129,7 +137,16 @@ describe('GET /api/export/preinscripciones', () => {
   it('con el token personal agrega nombre, apellido y correo, y nada más', async () => {
     const [analytic] = await items(TOKEN);
     const [personal] = await items(PII_TOKEN);
-    expect(personal).toStrictEqual({ ...analytic, firstName: 'Ana María', lastName: 'Pérez', email: 'ana.perez@example.test' });
+    expect(personal).toStrictEqual({ ...analytic, firstName: 'Ana María', lastName: 'Pérez', email: 'ana.perez@example.test', fbc: 'fb.1.1700000000.IwAR-test' });
+  });
+
+  it('el token sin datos personales nunca incluye fbc ni nombre, y marca si hubo fbclid', async () => {
+    const [withClick] = await items(TOKEN);
+    expect(withClick).toMatchObject({ hasFbclid: true, residenceCountryCode: 'UY' });
+    expect(withClick).not.toHaveProperty('fbc');
+    listForExport.mockResolvedValueOnce({ rows: [{ ...row, fbclid: null, fbc: null, landingUrl: 'https://x.test/?e=ana@example.test', referrer: null }], total: 1 });
+    const [noClick] = await items(TOKEN);
+    expect(noClick).toMatchObject({ hasFbclid: false, landingUrl: null, referrer: null });
   });
 
   it('prefiere lo registrado en el seguimiento de campañas, como el CSV', async () => {
