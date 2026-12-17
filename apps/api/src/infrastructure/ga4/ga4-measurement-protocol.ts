@@ -6,6 +6,12 @@ export interface Ga4SubmitApplicationEvent {
   contentName?: string;
   offerCode?: string;
   country?: string;
+  /** Página del formulario (cabecera Referer): GA4 deriva de ella el host (hostName) y la página. */
+  pageLocation?: string;
+  /** Origen de la campaña tal como llegó al portal; permite segmentar el evento por canal. */
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
   /** Cabecera Cookie de la petición: de ahí salen el client_id y la sesión de GA4. */
   cookieHeader?: string;
 }
@@ -43,6 +49,21 @@ export async function sendGa4TrackingTestEvent(
   });
   if (!response.ok) throw new Error(`GA4 respondió HTTP ${response.status}.`);
   return { ok: true, message: 'GA4 recibió la solicitud de prueba. La respuesta HTTP no valida el secreto: confirmá el evento «tracking_config_test» en Tiempo real.' };
+}
+
+/**
+ * Deja solo origen y ruta de la página (http/https): sin consulta ni fragmento, para no enviar
+ * identificadores del clic ni datos del formulario a GA4. Devuelve undefined si no es una URL válida.
+ */
+export function sanitizePageLocation(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
+    return `${url.origin}${url.pathname}`.slice(0, 1000);
+  } catch {
+    return undefined;
+  }
 }
 
 /** `_ga` = GA1.<n>.<client>.<ts>: el client_id son los dos últimos tramos. */
@@ -88,6 +109,11 @@ export function createGa4Tracker(options: Ga4Options): Ga4Tracker {
         if (event.offerCode) params.offer_code = event.offerCode.slice(0, 100);
         if (event.country) params.country = event.country.slice(0, 100);
         if (sessionId) params.session_id = sessionId;
+        const pageLocation = sanitizePageLocation(event.pageLocation);
+        if (pageLocation) params.page_location = pageLocation;
+        if (event.utmSource) params.utm_source = event.utmSource.slice(0, 100);
+        if (event.utmMedium) params.utm_medium = event.utmMedium.slice(0, 100);
+        if (event.utmCampaign) params.utm_campaign = event.utmCampaign.slice(0, 100);
         const url = `https://www.google-analytics.com/mp/collect?measurement_id=${encodeURIComponent(options.measurementId)}&api_secret=${encodeURIComponent(options.apiSecret)}`;
         const res = await doFetch(url, {
           method: 'POST',

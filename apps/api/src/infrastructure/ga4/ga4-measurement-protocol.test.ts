@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGa4Tracker, createGa4TrackerFromEnv, readGaClientId, readGaSessionId, sendGa4TrackingTestEvent } from './ga4-measurement-protocol.js';
+import { createGa4Tracker, createGa4TrackerFromEnv, readGaClientId, readGaSessionId, sanitizePageLocation, sendGa4TrackingTestEvent } from './ga4-measurement-protocol.js';
 
 describe('ga4-measurement-protocol', () => {
   it('lee el client_id y la sesión de las cookies de GA4', () => {
@@ -20,6 +20,35 @@ describe('ga4-measurement-protocol', () => {
     expect(body.client_id).toBe('11.22');
     expect(body.events[0]).toMatchObject({ name: 'submit_application', params: { content_name: 'Diploma', offer_code: 'dgen', session_id: '99', flacso_event_id: 'sub-1' } });
     expect(JSON.stringify(body)).not.toMatch(/@/);
+  });
+
+  it('envía la página (host), la oferta y el origen de campaña, sin consulta ni fbclid', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    const tracker = createGa4Tracker({ measurementId: 'G-ABC123', apiSecret: 'x', fetch: fetchMock as never });
+    await tracker.sendSubmitApplication({
+      eventId: 'sub-3',
+      offerCode: 'dgen',
+      pageLocation: 'https://preinscripciones.flacso.edu.uy/diploma-en-genero?fbclid=IwAR1&utm_source=ig#paso-2',
+      utmSource: 'instagram',
+      utmMedium: 'paid',
+      utmCampaign: 'posgrados-2027',
+    });
+    const params = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).events[0].params;
+    expect(params).toMatchObject({
+      page_location: 'https://preinscripciones.flacso.edu.uy/diploma-en-genero',
+      offer_code: 'dgen',
+      utm_source: 'instagram',
+      utm_medium: 'paid',
+      utm_campaign: 'posgrados-2027',
+    });
+    expect(JSON.stringify(params)).not.toContain('fbclid');
+  });
+
+  it('sanitizePageLocation descarta lo que no es una URL http(s)', () => {
+    expect(sanitizePageLocation(undefined)).toBeUndefined();
+    expect(sanitizePageLocation('no es una url')).toBeUndefined();
+    expect(sanitizePageLocation('javascript:alert(1)')).toBeUndefined();
+    expect(sanitizePageLocation('https://preinscripciones.flacso.edu.uy/x?a=1')).toBe('https://preinscripciones.flacso.edu.uy/x');
   });
 
   it('sin cookie _ga deriva un client_id estable', async () => {
