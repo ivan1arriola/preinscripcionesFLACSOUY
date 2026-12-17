@@ -8,7 +8,7 @@ import { driveTargetDescriptor } from '../domain/google-drive-naming.js';
 import type { AcademicTarget, FormDefinition, SubmissionFileToken } from '@flacso/contracts';
 import { buildSpreadsheetSchema, buildSpreadsheetValues } from '../domain/spreadsheet-schema.js';
 import { buildMauticContactSync } from '../domain/mautic-contact.js';
-import { buildCampaignTracking } from '../domain/campaign-tracking.js';
+import { buildCampaignTracking, type CampaignEntry } from '../domain/campaign-tracking.js';
 import { buildMauticEnrollmentNotice } from '../domain/mautic-enrollment.js';
 
 /** Antigüedad máxima del catálogo guardado para aceptar preinscripciones con WordPress caído. */
@@ -45,6 +45,7 @@ export interface SubmitPreinscriptionCommand {
   values: Record<string, string>;
   files?: SubmissionFileToken[];
   utm?: Record<string, string>;
+  entry?: CampaignEntry;
 }
 
 export type SubmitPreinscriptionResult =
@@ -191,7 +192,7 @@ export async function submitPreinscription(
     targetKind: target.kind,
     values: normalizedValues,
     files: command.files,
-    campaignTracking: buildCampaignTracking(target, normalizedValues, command.utm),
+    campaignTracking: buildCampaignTracking(target, normalizedValues, command.utm, command.entry),
     profileVersionId: CANONICAL_SCHEMA_VERSION,
     profileSnapshot: form as any,
     catalogValidation,

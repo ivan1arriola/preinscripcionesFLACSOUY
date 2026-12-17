@@ -1,6 +1,6 @@
 import type { DiagnosticTarget, FormDefinition, SubmissionFileToken } from '@flacso/contracts';
 import { UploadProgressEstimator } from '../domain/upload-progress.js';
-import { getUtm } from './utm.js';
+import { getEntry, getUtm } from './utm.js';
 
 const resumableUploads = new WeakMap<File, string>();
 const UPLOAD_CHUNK_BYTES = 1024 * 1024;
@@ -180,7 +180,7 @@ export const apiClient = {
         'x-preinscription-session': apiClient.sessionId(),
         ...(recaptchaToken ? { 'x-recaptcha-token': recaptchaToken } : {}),
       },
-      body: JSON.stringify({ configRevision, values, files, clientSubmissionId, utm: getUtm() }),
+      body: JSON.stringify({ configRevision, values, files, clientSubmissionId, utm: getUtm(), entry: getEntry() }),
     });
 
     if (!res.ok) {

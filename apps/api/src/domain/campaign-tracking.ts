@@ -14,6 +14,30 @@ export interface CampaignTrackingRecord {
   edicion: string | null;
   pais: string | null;
   utm: Record<UtmKey, string | null>;
+  /** Primera página del sitio que vio la persona (origen y ruta, sin consulta) y de dónde venía. */
+  landing?: string | null;
+  referrer?: string | null;
+  /** Cookie `_fbc` (o la derivada del fbclid): identificador del clic en el anuncio de Meta. */
+  fbc?: string | null;
+}
+
+/** Datos de entrada que manda el navegador; el servidor los depura antes de guardarlos. */
+export interface CampaignEntry {
+  landing?: string;
+  referrer?: string;
+  fbc?: string;
+}
+
+/** Solo origen y ruta de una URL http(s): sin consulta ni fragmento, que pueden traer datos personales. */
+export function entryUrlOf(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return `${url.origin}${url.pathname}`.slice(0, 500);
+  } catch {
+    return null;
+  }
 }
 
 export interface CampaignTrackingRow extends CampaignTrackingRecord {
@@ -42,6 +66,7 @@ export function buildCampaignTracking(
   target: AcademicTarget,
   values: Record<string, string>,
   utm: Record<string, string | undefined> = {},
+  entry: CampaignEntry = {},
 ): CampaignTrackingRecord {
   return {
     nombre: joinNames(values.nombre1, values.nombre2),
@@ -51,6 +76,9 @@ export function buildCampaignTracking(
     ofertaTipo: target.kind,
     pais: values.paisResidencia?.trim() || null,
     utm: Object.fromEntries(UTM_KEYS.map((key) => [key, utm[key]?.trim() || null])) as Record<UtmKey, string | null>,
+    landing: entryUrlOf(entry.landing),
+    referrer: entryUrlOf(entry.referrer),
+    fbc: entry.fbc?.trim().slice(0, 256) || null,
   };
 }
 

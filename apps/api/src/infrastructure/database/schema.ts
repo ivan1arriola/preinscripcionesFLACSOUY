@@ -69,6 +69,9 @@ export interface CampaignTrackingTable {
   utm_campaign: string | null;
   utm_term: string | null;
   utm_content: string | null;
+  landing_url: string | null;
+  referrer: string | null;
+  fbc: string | null;
   created_at: Generated<Date>;
 }
 

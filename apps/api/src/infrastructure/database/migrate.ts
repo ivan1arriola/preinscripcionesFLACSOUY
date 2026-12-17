@@ -29,6 +29,7 @@ import * as campaignTrackingSchema from './migrations/029_campaign_tracking.js';
 import * as campaignTrackingCountryIdsSchema from './migrations/030_campaign_tracking_country_ids.js';
 import * as adminAllowedEmailsSchema from './migrations/031_admin_allowed_emails.js';
 import * as dropAdminUsersSchema from './migrations/032_drop_admin_users.js';
+import * as campaignTrackingEntrySchema from './migrations/033_campaign_tracking_entry.js';
 
 export async function runMigrations(db = createKyselyDb()): Promise<void> {
   console.log('Running migrations...');
@@ -62,6 +63,7 @@ export async function runMigrations(db = createKyselyDb()): Promise<void> {
   await campaignTrackingCountryIdsSchema.up(db);
   await adminAllowedEmailsSchema.up(db);
   await dropAdminUsersSchema.up(db);
+  await campaignTrackingEntrySchema.up(db);
   console.log('Migrations complete.');
 }
 
