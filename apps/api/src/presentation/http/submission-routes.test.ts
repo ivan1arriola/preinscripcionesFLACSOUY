@@ -165,16 +165,17 @@ describe('Submission HTTP Routes', () => {
   });
 
   it('arma fbc desde fbclid sin cookie _fbc y toma external_id de la cookie flacso_external_id', async () => {
+    const fbclid = `IwAR-${'x'.repeat(207)}`; // los clics reales superan los 200 caracteres
     const before = metaEvents.length;
     const res = await fetch(`${baseUrl}/api/targets/davia-c11/submissions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-preinscription-session': 'session-test', Cookie: 'flacso_external_id=ext-123' },
-      body: JSON.stringify({ ...validPayload, clientSubmissionId: 'fbc-test-1', utm: { fbclid: 'IwAR-xyz' } }),
+      body: JSON.stringify({ ...validPayload, clientSubmissionId: 'fbc-test-1', utm: { fbclid } }),
     });
     expect(res.status).toBe(201);
     expect(metaEvents).toHaveLength(before + 1);
     expect(metaEvents[before]).toMatchObject({ externalId: 'ext-123' });
-    expect(metaEvents[before]!.fbc).toMatch(/^fb\.1\.\d{13}\.IwAR-xyz$/);
+    expect(metaEvents[before]!.fbc).toMatch(new RegExp(`^fb\\.1\\.\\d{13}\\.${fbclid}$`));
   });
 
   it('no envía eventos de servidor si falta la sesión de archivos (400)', async () => {

@@ -29,6 +29,23 @@ describe('meta-capi', () => {
     expect(custom(1)).not.toHaveProperty('content_ids');
   });
 
+  it('no envía si la página de origen no es la de producción', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    const tracker = createMetaCapiTracker({ pixelId: '1', accessToken: 't', fetch: fetchMock as never });
+    for (const eventSourceUrl of ['http://localhost:5173/x', 'https://pruebas.flacso.edu.uy/x', 'no-es-url']) {
+      await tracker.sendSubmitApplication({ eventId: 'a', eventSourceUrl });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    await tracker.sendSubmitApplication({ eventId: 'b', eventSourceUrl: 'https://preinscripciones.flacso.edu.uy/x' });
+    await tracker.sendSubmitApplication({ eventId: 'c' }); // sin referente no se pierde la conversión
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('lee una cookie _fbc con un fbclid largo', () => {
+    const fbc = `fb.1.1700000000000.${'a'.repeat(300)}`;
+    expect(readMetaCookies(`_fbc=${fbc}`).fbc).toBe(fbc);
+  });
+
   it('nunca lanza si Meta falla', async () => {
     const tracker = createMetaCapiTracker({ pixelId: '1', accessToken: 't', fetch: (async () => { throw new Error('red'); }) as never });
     vi.spyOn(console, 'warn').mockImplementation(() => {});

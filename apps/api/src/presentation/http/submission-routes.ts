@@ -81,7 +81,7 @@ const submissionSchema = z.object({
     utm_term: z.string().max(200).optional(),
     utm_content: z.string().max(200).optional(),
     utm_id: z.string().max(200).optional(),
-    fbclid: z.string().max(200).optional(),
+    fbclid: z.string().max(500).optional(),
   }).optional(),
   // Página de entrada y referente de la sesión; el servidor deja solo origen y ruta.
   entry: z.object({

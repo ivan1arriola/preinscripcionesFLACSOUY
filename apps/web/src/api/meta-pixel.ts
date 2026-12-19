@@ -33,7 +33,7 @@ function pageLocationForAnalytics(value: string): string {
     const url = new URL(value, window.location.origin);
     const params = new URLSearchParams();
     for (const [key, rawValue] of url.searchParams) {
-      const campaignValue = rawValue.trim().slice(0, 200);
+      const campaignValue = rawValue.trim().slice(0, key === 'fbclid' ? 500 : 200);
       if (!TRACKING_QUERY_PARAMS.has(key) || !campaignValue) continue;
       const digits = campaignValue.replace(/\D/g, '');
       const looksLikePhone = /^[+()\d.\-\s]+$/.test(campaignValue) && digits.length >= 9 && digits.length <= 15;
@@ -54,6 +54,10 @@ function pagePathForAnalytics(value: string): string {
   const url = new URL(safeLocation);
   return `${url.pathname}${url.search}`;
 }
+
+/** Solo producción alimenta el conjunto de datos de Meta: en cualquier otro host no hay píxel. */
+const metaPixelId = (config: PublicConfig): string | null =>
+  window.location.hostname === 'preinscripciones.flacso.edu.uy' ? config.meta?.pixelId ?? null : null;
 
 /** Código base oficial de Meta Pixel; solo se instala una vez. */
 function installPixel(pixelId: string): void {
@@ -211,7 +215,8 @@ export function initTracking(
     const safeUrl = new URL(pageLocation);
     window.history.replaceState(window.history.state, document.title, `${safeUrl.pathname}${safeUrl.search}`);
   }
-  if (config.meta?.pixelId) initPixel(config.meta.pixelId);
+  const pixelId = metaPixelId(config);
+  if (pixelId) initPixel(pixelId);
   if (config.ga4?.measurementId) initGa4(config.ga4.measurementId);
   const pageKey = `${pagePath}\n${pageLocation}`;
   if (lastTrackedPage === pageKey) return;
@@ -219,7 +224,7 @@ export function initTracking(
   lastTrackedPage = pageKey;
   lastTrackedLocation = pageLocation;
 
-  if (config.meta?.pixelId) window.fbq!('track', 'PageView');
+  if (pixelId) window.fbq!('track', 'PageView');
   if (config.ga4?.measurementId) {
     window.gtag!('event', 'page_view', {
       page_path: pagePathForAnalytics(pagePath),
@@ -241,15 +246,16 @@ export async function trackSubmitApplication(eventId: string, contentName?: stri
     const config = await apiClient.getPublicConfig();
     initTracking(config);
     const country = findCountryByName(values.paisResidencia ?? '')?.code.toLowerCase();
-    if (config.meta?.pixelId) {
+    const pixelId = metaPixelId(config);
+    if (pixelId) {
       const phone = values.celular?.trim();
       const userData = Object.fromEntries(
         Object.entries({ external_id: externalIdFromCookie(), em: values.email, fn: values.nombre1, ln: values.apellido1, ph: phone?.startsWith('+') ? phone : undefined, country })
           .map(([key, value]) => [key, value?.trim()])
           .filter(([, value]) => value && value !== '-')
       );
-      window.fbq!('set', 'autoConfig', false, config.meta.pixelId);
-      window.fbq!('init', config.meta.pixelId, userData);
+      window.fbq!('set', 'autoConfig', false, pixelId);
+      window.fbq!('init', pixelId, userData);
       window.fbq!('track', 'SubmitApplication', { content_category: 'preinscripcion', ...(contentName ? { content_name: contentName } : {}), ...(offerCode ? { offer_code: offerCode, content_ids: [offerCode] } : {}) }, { eventID: eventId });
     }
     // Con serverEvents el servidor ya lo envía a GA4: repetirlo desde el navegador lo contaría dos veces.

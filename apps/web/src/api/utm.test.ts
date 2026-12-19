@@ -20,6 +20,12 @@ describe('getUtm', () => {
     expect((await load())()).toEqual({ utm_source: 'ig', fbclid: 'abc' });
   });
 
+  it('no recorta un fbclid de más de 200 caracteres', async () => {
+    const fbclid = 'a'.repeat(212);
+    window.history.replaceState({}, '', `/?utm_source=ig&fbclid=${fbclid}`);
+    expect((await load())().fbclid).toBe(fbclid);
+  });
+
   it('ignora lo vencido', async () => {
     localStorage.setItem('flacso:utm', JSON.stringify({ utm: { utm_source: 'old' }, exp: Date.now() - 1 }));
     expect((await load())()).toEqual({});
