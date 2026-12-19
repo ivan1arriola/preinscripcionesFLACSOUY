@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://preinscripciones.flacso.edu.uy/" }
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // El módulo guarda estado ("ya inicializado"), por eso se importa de nuevo en cada prueba.
@@ -31,7 +33,7 @@ afterEach(() => {
 
 describe('medición del formulario', () => {
   afterEach(() => {
-    document.cookie.split(';').forEach((c) => { document.cookie = `${c.split('=')[0]!.trim()}=; max-age=0; path=/`; });
+    document.cookie.split(';').forEach((c) => { for (const domain of ['', '; domain=.flacso.edu.uy']) document.cookie = `${c.split('=')[0]!.trim()}=; max-age=0; path=/${domain}`; });
     localStorage.clear();
   });
 
@@ -217,6 +219,15 @@ describe('trackSubmitApplication', () => {
       page_referrer: window.location.href,
     }]);
     expect(gtagCalls().find((call) => call[0] === 'config')?.[2]).toEqual({ send_page_view: false });
+  });
+
+  it('conserva en la URL un fbclid de más de 200 caracteres', async () => {
+    const fbclid = 'a'.repeat(212);
+    window.history.replaceState({}, '', `/?fbclid=${fbclid}`);
+    const cfg = { recaptcha: { enabled: false } };
+    const { initTracking } = await load(cfg);
+    initTracking(cfg, '/', 'Inicio');
+    expect(window.location.search).toBe(`?fbclid=${fbclid}`);
   });
 
   it('does not install or send analytics for admin paths', async () => {

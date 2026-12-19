@@ -31,7 +31,7 @@ function capture(): Captured {
     const params = new URLSearchParams(window.location.search);
     const found: Record<string, string> = {};
     for (const key of KEYS) {
-      const value = params.get(key)?.trim().slice(0, 200);
+      const value = params.get(key)?.trim().slice(0, key === 'fbclid' ? 500 : 200);
       if (value) found[key] = value;
     }
     const stored = readStored();

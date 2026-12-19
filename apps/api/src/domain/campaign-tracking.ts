@@ -78,7 +78,7 @@ export function buildCampaignTracking(
     utm: Object.fromEntries(UTM_KEYS.map((key) => [key, utm[key]?.trim() || null])) as Record<UtmKey, string | null>,
     landing: entryUrlOf(entry.landing),
     referrer: entryUrlOf(entry.referrer),
-    fbc: entry.fbc?.trim().slice(0, 256) || null,
+    fbc: entry.fbc?.trim().slice(0, 512) || null,
   };
 }
 

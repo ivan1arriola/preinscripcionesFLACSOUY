@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isoCountryByName } from '../../domain/country-iso.js';
 
 const GRAPH_API_VERSION = 'v25.0';
+const PRODUCTION_HOST = 'preinscripciones.flacso.edu.uy';
 
 export interface SubmitApplicationEvent {
   /** Mismo valor que usa el navegador como eventID: Meta deduplica Pixel y CAPI por este identificador. */
@@ -71,7 +72,7 @@ export function readMetaCookies(cookieHeader: string | undefined): { fbp?: strin
   for (const part of (cookieHeader ?? '').split(';')) {
     const [name, ...rest] = part.trim().split('=');
     const value = rest.join('=').trim();
-    if (!value || value.length > 256) continue;
+    if (!value || value.length > 512) continue;
     if (name === '_fbp') result.fbp = value;
     if (name === '_fbc') result.fbc = value;
     if (name === 'flacso_external_id') result.externalId = value;
@@ -110,6 +111,8 @@ export function createMetaCapiTracker(options: MetaCapiOptions): MetaCapiTracker
   return {
     pixelId: options.pixelId,
     async sendSubmitApplication(event) {
+      // Entornos de prueba fuera del conjunto de datos. Sin referente se envía: hay navegadores que lo ocultan.
+      if (event.eventSourceUrl && URL.parse(event.eventSourceUrl)?.hostname !== PRODUCTION_HOST) return;
       try {
         const userData: Record<string, string> = { external_id: hashed(event.externalId || event.eventId) };
         if (event.clientIp) userData.client_ip_address = event.clientIp;
