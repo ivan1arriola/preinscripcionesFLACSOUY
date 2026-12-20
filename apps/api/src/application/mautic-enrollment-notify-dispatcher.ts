@@ -122,6 +122,12 @@ export class MauticEnrollmentNotifyDispatcher {
             eb.and([eb('status', '=', 'processing'), eb('locked_until', '<', now)]),
           ]),
           eb('available_at', '<=', now),
+          // El aviso nunca crea el contacto: mientras su alta esté en cola daría 409 y agotaría los intentos.
+          eb.not(eb.exists(
+            eb.selectFrom('mautic_contact_sync').select('mautic_contact_sync.id')
+              .whereRef('mautic_contact_sync.submission_id', '=', 'mautic_enrollment_notify.submission_id')
+              .where('mautic_contact_sync.status', 'in', ['pending', 'processing']),
+          )),
         ]))
         .orderBy('available_at', 'asc')
         .limit(Math.max(1, Math.min(limit, 100))).forUpdate().skipLocked().execute();
@@ -154,7 +160,8 @@ export class MauticEnrollmentNotifyDispatcher {
       locked_until: null, locked_by: null, last_error: outcome.safeCode, updated_at: now,
     }).where('id', '=', row.id).where('locked_by', '=', row.locked_by ?? '').execute();
 
-    if (outcome.status === 'failed' && this.options.onPermanentFailure) {
+    // 409: la persona no está en Mautic, así que no recibe ninguna campaña y no hay nada que revisar.
+    if (outcome.status === 'failed' && outcome.safeCode !== 'mautic_http_409' && this.options.onPermanentFailure) {
       try {
         await this.options.onPermanentFailure({ submissionId: row.submission_id, safeCode: outcome.safeCode });
       } catch (error) {

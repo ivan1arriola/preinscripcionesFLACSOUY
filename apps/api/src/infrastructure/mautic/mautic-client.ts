@@ -46,6 +46,8 @@ export interface MauticClientOptions {
 export type MauticContactFields = Record<string, string>;
 
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
+/** Largo de los campos de texto en Mautic: uno más largo hace rechazar el contacto entero con HTTP 400. */
+const MAX_FIELD_LENGTH = 64;
 
 export class MauticClient {
   private readonly baseUrl: string;
@@ -85,7 +87,8 @@ export class MauticClient {
   /** Crea o actualiza el contacto. Los tags se agregan; nunca se quitan los existentes. */
   async upsertContact(email: string, fields: MauticContactFields = {}, tags: string[] = []): Promise<number> {
     const normalized = normalizeEmail(email);
-    const body: Record<string, unknown> = { ...fields, email: normalized };
+    const trimmed = Object.entries(fields).map(([key, value]) => [key, truncateField(value)]);
+    const body: Record<string, unknown> = { ...Object.fromEntries(trimmed), email: normalized };
     if (tags.length > 0) body.tags = [...new Set(tags)];
 
     const existingId = await this.findContactIdByEmail(normalized);
@@ -198,6 +201,11 @@ function normalizeEmail(email: string): string {
     throw new MauticError('Correo de contacto inválido para Mautic.', 'permanent');
   }
   return normalized;
+}
+
+function truncateField(value: string): string {
+  const characters = Array.from(value);
+  return characters.length > MAX_FIELD_LENGTH ? `${characters.slice(0, MAX_FIELD_LENGTH - 1).join('').trimEnd()}…` : value;
 }
 
 function extractErrorMessage(data: any): string {

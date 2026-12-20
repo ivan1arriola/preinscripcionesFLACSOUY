@@ -53,7 +53,9 @@ La sincronización usa el outbox `mautic_contact_sync`, escrito en la misma
 transacción que la preinscripción. El despachador en segundo plano de la API lo procesa con
 reintentos y backoff. Un rechazo de datos (4xx) o 20 intentos fallidos dejan la
 fila en `failed` y generan una alerta de Telegram. Al sincronizar, el payload se
-vacía y queda el ID del contacto.
+vacía y queda el ID del contacto. Los textos de más de 64 caracteres se acortan al
+enviarlos, porque Mautic rechaza el contacto entero; la preinscripción conserva el
+texto completo.
 
 ## Aviso de inscripción
 
@@ -64,7 +66,8 @@ Cada oferta académica tiene en Mautic una campaña de seguimiento para quienes 
 - El despachador en segundo plano de la API hace `POST {URL de Mautic}/flacso/enrollments` con `{eventId, email, offerWpId}`, firmado con HMAC-SHA256 en `X-Flacso-Timestamp` y `X-Flacso-Signature`.
   - Mautic es idempotente por `eventId`.
   - 401, 503, 5xx y los fallos de red se reintentan con backoff.
-  - Un 422 o 20 intentos dejan la fila en `failed` con una alerta de Telegram.
+  - Espera a que termine el alta del contacto de la misma preinscripción, si está en cola.
+  - Un 422 o 20 intentos dejan la fila en `failed` con una alerta de Telegram. Un 409 (la persona no está en Mautic) no alerta: no recibe campañas.
   - Al confirmar, el payload se vacía.
 
 ## Correos con plantillas
