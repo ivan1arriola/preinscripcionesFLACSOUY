@@ -160,14 +160,25 @@ export class MauticEnrollmentNotifyDispatcher {
       locked_until: null, locked_by: null, last_error: outcome.safeCode, updated_at: now,
     }).where('id', '=', row.id).where('locked_by', '=', row.locked_by ?? '').execute();
 
-    // 409: la persona no está en Mautic, así que no recibe ninguna campaña y no hay nada que revisar.
-    if (outcome.status === 'failed' && outcome.safeCode !== 'mautic_http_409' && this.options.onPermanentFailure) {
+    if (outcome.status === 'failed' && this.options.onPermanentFailure && await this.deservesAlert(row, outcome.safeCode)) {
       try {
         await this.options.onPermanentFailure({ submissionId: row.submission_id, safeCode: outcome.safeCode });
       } catch (error) {
         console.error('[MauticEnrollments] no se pudo avisar el fallo definitivo:', error instanceof Error ? error.message : 'error');
       }
     }
+  }
+
+  /**
+   * Un 409 sin alta sincronizada no se alerta: la persona no está en Mautic y no
+   * recibe campañas (no aceptó comunicaciones, o el alta falló y ya alertó). Si el
+   * alta se sincronizó, el contacto desapareció de Mautic y sí hay que revisarlo.
+   */
+  private async deservesAlert(row: NotifyRow, safeCode: string): Promise<boolean> {
+    if (safeCode !== 'mautic_http_409') return true;
+    const sync = await this.db.selectFrom('mautic_contact_sync').select('status')
+      .where('submission_id', '=', row.submission_id).executeTakeFirst();
+    return sync?.status === 'synced';
   }
 
   start(intervalMs = 10_000): () => void {

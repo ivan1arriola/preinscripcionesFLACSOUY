@@ -83,4 +83,16 @@ integrationDescribe('MauticEnrollmentNotifyDispatcher (Integración)', () => {
     expect(await row()).toMatchObject({ status: 'failed', last_error: `mautic_http_${httpStatus}` });
     expect(onPermanentFailure).toHaveBeenCalledTimes(alerts);
   });
+
+  it('alerts a final 409 when the contact sync succeeded', async () => {
+    await enqueue(MAX_NOTIFY_ATTEMPTS - 1);
+    await db.insertInto('mautic_contact_sync').values({
+      id: `mcs_${submissionId}`, submission_id: submissionId, payload_json: '{}', status: 'synced', attempt_count: 1,
+      available_at: past, locked_until: null, locked_by: null, last_error: null, mautic_contact_id: 7, synced_at: past,
+    }).execute();
+    const { run, onPermanentFailure } = dispatcher(409);
+    await run();
+    expect((await row()).status).toBe('failed');
+    expect(onPermanentFailure).toHaveBeenCalledTimes(1);
+  });
 });

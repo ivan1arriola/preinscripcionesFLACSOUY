@@ -67,7 +67,7 @@ Cada oferta académica tiene en Mautic una campaña de seguimiento para quienes 
   - Mautic es idempotente por `eventId`.
   - 401, 503, 5xx y los fallos de red se reintentan con backoff.
   - Espera a que termine el alta del contacto de la misma preinscripción, si está en cola.
-  - Un 422 o 20 intentos dejan la fila en `failed` con una alerta de Telegram. Un 409 (la persona no está en Mautic) no alerta: no recibe campañas.
+  - Un 422 o 20 intentos dejan la fila en `failed` con una alerta de Telegram. Un 409 (la persona no está en Mautic) no alerta, porque no recibe campañas, salvo que su alta se haya sincronizado: entonces el contacto desapareció de Mautic y sí alerta.
   - Al confirmar, el payload se vacía.
 
 ## Correos con plantillas
