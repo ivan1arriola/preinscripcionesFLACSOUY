@@ -77,6 +77,20 @@ describe('MauticClient', () => {
     expect(fetchMock.mock.calls.at(-1)![0]).toBe('https://mautic.flacso.edu.uy/api/contacts/new');
   });
 
+  it('shortens text fields to the 64 characters Mautic accepts', async () => {
+    const fetchMock = fakeFetch((_url, init) =>
+      init.method === 'GET' ? json(200, { total: 0, contacts: [] }) : json(201, { contact: { id: 31 } })
+    );
+    const exact = 'ñ'.repeat(64);
+
+    await new MauticClient(credentials, { fetch: fetchMock })
+      .upsertContact('nuevo@example.com', { flacso_profesion: `${exact}x`, lastname: exact });
+
+    const body = JSON.parse(String(fetchMock.mock.calls.at(-1)![1].body));
+    expect(body.flacso_profesion).toBe(`${'ñ'.repeat(63)}…`);
+    expect(body.lastname).toBe(exact);
+  });
+
   it('sends a template with per-delivery tokens', async () => {
     const fetchMock = fakeFetch(() => json(200, { success: true }));
     await new MauticClient(credentials, { fetch: fetchMock }).sendTemplateEmail(12, 31, { '{preinscripcion_id}': 'sub_1' });

@@ -122,6 +122,12 @@ export class MauticEnrollmentNotifyDispatcher {
             eb.and([eb('status', '=', 'processing'), eb('locked_until', '<', now)]),
           ]),
           eb('available_at', '<=', now),
+          // El aviso nunca crea el contacto: mientras su alta esté en cola daría 409 y agotaría los intentos.
+          eb.not(eb.exists(
+            eb.selectFrom('mautic_contact_sync').select('mautic_contact_sync.id')
+              .whereRef('mautic_contact_sync.submission_id', '=', 'mautic_enrollment_notify.submission_id')
+              .where('mautic_contact_sync.status', 'in', ['pending', 'processing']),
+          )),
         ]))
         .orderBy('available_at', 'asc')
         .limit(Math.max(1, Math.min(limit, 100))).forUpdate().skipLocked().execute();
@@ -154,13 +160,25 @@ export class MauticEnrollmentNotifyDispatcher {
       locked_until: null, locked_by: null, last_error: outcome.safeCode, updated_at: now,
     }).where('id', '=', row.id).where('locked_by', '=', row.locked_by ?? '').execute();
 
-    if (outcome.status === 'failed' && this.options.onPermanentFailure) {
+    if (outcome.status === 'failed' && this.options.onPermanentFailure && await this.deservesAlert(row, outcome.safeCode)) {
       try {
         await this.options.onPermanentFailure({ submissionId: row.submission_id, safeCode: outcome.safeCode });
       } catch (error) {
         console.error('[MauticEnrollments] no se pudo avisar el fallo definitivo:', error instanceof Error ? error.message : 'error');
       }
     }
+  }
+
+  /**
+   * Un 409 sin alta sincronizada no se alerta: la persona no está en Mautic y no
+   * recibe campañas (no aceptó comunicaciones, o el alta falló y ya alertó). Si el
+   * alta se sincronizó, el contacto desapareció de Mautic y sí hay que revisarlo.
+   */
+  private async deservesAlert(row: NotifyRow, safeCode: string): Promise<boolean> {
+    if (safeCode !== 'mautic_http_409') return true;
+    const sync = await this.db.selectFrom('mautic_contact_sync').select('status')
+      .where('submission_id', '=', row.submission_id).executeTakeFirst();
+    return sync?.status === 'synced';
   }
 
   start(intervalMs = 10_000): () => void {
