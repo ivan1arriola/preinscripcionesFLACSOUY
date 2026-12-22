@@ -136,6 +136,10 @@ export function buildSubmissionNotificationSnapshot(params: BuildSnapshotParams)
       displayVal = String(rawVal).trim();
     }
 
+    if (field.key === 'convenioWordpressId' && displayVal !== '-') {
+      displayVal = formDefinition?.agreements?.find((agreement) => agreement.id === displayVal)?.label ?? displayVal;
+    }
+
     if (field.key === 'email' || field.type === 'email') {
       displayVal = displayVal.toLowerCase();
       applicantEmail = displayVal;

@@ -67,6 +67,7 @@ export async function createPreinscriptionNotifications(
     submissionId: input.submissionId,
     target: input.target,
     offerType: input.form.offerType,
+    formDefinition: input.form,
     fields: [
       ...input.form.inputs.map((inp) => ({ key: inp.key, label: inp.label, type: inp.type, required: inp.required })),
       ...(input.form.documents ?? []).map((doc) => ({ key: doc.key, label: doc.label, type: 'file', required: doc.required })),
