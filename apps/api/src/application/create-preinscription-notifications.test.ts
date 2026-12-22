@@ -95,6 +95,26 @@ describe('createPreinscriptionNotifications & buildNotificationRecipients', () =
       );
       expect(jobs[0]?.status).toBe('pending');
     });
+
+    it('guarda el nombre del convenio en las notificaciones', async () => {
+      const repository = new InMemoryEmailNotificationRepository();
+      const form = {
+        ...mockForm,
+        inputs: [
+          ...mockForm.inputs,
+          { key: 'tieneConvenio', label: '¿Te corresponde algún convenio?', type: 'text' },
+          { key: 'convenioWordpressId', label: '¿Cuál convenio te corresponde?', type: 'text' },
+        ],
+        agreements: [{ id: '27120', label: 'Convenio FLACSO - Udelar' }],
+      } as FormDefinition;
+      const jobs = await createPreinscriptionNotifications(repository, {
+        submissionId: 'sub_convenio', target: mockTarget, form,
+        values: { email: 'postulante@example.com', tieneConvenio: 'Si', convenioWordpressId: '27120' },
+        spreadsheetRowUrl: '', documentsFolderUrl: '', masterRecipients: [],
+      });
+
+      expect(jobs[0]?.payload.values.convenioWordpressId?.value).toBe('Convenio FLACSO - Udelar');
+    });
   });
 });
 
