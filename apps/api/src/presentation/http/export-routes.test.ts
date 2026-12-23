@@ -57,6 +57,21 @@ describe('GET /api/export/preinscripciones', () => {
     expect(listForExport).not.toHaveBeenCalled();
   });
 
+  it('marca los correos del equipo y los excluye sólo si se pide', async () => {
+    let body = await (await get()).json();
+    expect(body.items[0].internal).toBe(false);
+    expect(listForExport.mock.lastCall).toEqual([expect.objectContaining({ excludeInternal: undefined })]);
+
+    vi.stubEnv('EXPORT_INTERNAL_EMAILS', ' Ana.Perez@Example.TEST ');
+    body = await (await get('?excludeInternal=1')).json();
+    expect(body.items[0].internal).toBe(true);
+    expect(listForExport.mock.lastCall).toEqual([expect.objectContaining({
+      excludeInternal: { domains: ['flacso.edu.uy'], emails: ['ana.perez@example.test'] },
+    })]);
+
+    expect((await get('?excludeInternal=si')).status).toBe(400);
+  });
+
   it('responde 401 sin token o con uno incorrecto', async () => {
     for (const token of [null, 'x'.repeat(32), `${TOKEN}x`]) {
       expect((await get('', token)).status).toBe(401);
@@ -91,6 +106,7 @@ describe('GET /api/export/preinscripciones', () => {
         residenceCity: null,
         birthCountry: 'Chile',
         emailHash: crypto.createHmac('sha256', HASH_KEY).update('ana.perez@example.test').digest('hex'),
+        internal: false,
         utm: { source: 'ig', medium: null, campaign: 'c1', content: null, term: null, id: '1202' },
         fbclid: 'IwAR-test',
         hasFbclid: true,

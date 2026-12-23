@@ -11,8 +11,10 @@ Cabecera `Authorization: Bearer <token>`. Las variables van en `.env.production`
 | `EXPORT_API_TOKEN` | Sí | Acceso analítico, sin nombre, apellido, correo ni teléfono. |
 | `EXPORT_HASH_KEY` | Sí | Clave del `emailHash`. Si cambia, cambian todos los hashes. |
 | `EXPORT_PII_TOKEN` | No | Acceso con datos personales: agrega `firstName`, `lastName` y `email`. |
+| `EXPORT_INTERNAL_DOMAINS` | No | Dominios del equipo, separados por comas, sin subdominios. Por defecto `flacso.edu.uy`. |
+| `EXPORT_INTERNAL_EMAILS` | No | Direcciones sueltas del equipo, separadas por comas. |
 
-Todas requieren 32 caracteres o más. `EXPORT_PII_TOKEN` además debe ser distinto de `EXPORT_API_TOKEN`; si es corto o igual, se ignora.
+Los tokens y la clave requieren 32 caracteres o más. `EXPORT_PII_TOKEN` además debe ser distinto de `EXPORT_API_TOKEN`; si es corto o igual, se ignora.
 
 ## Límite y registro
 
@@ -28,6 +30,7 @@ Todas requieren 32 caracteres o más. `EXPORT_PII_TOKEN` además debe ser distin
 | `offerWpId` | id de la oferta en WordPress | todas |
 | `limit` | 1 a 500 | 100 |
 | `offset` | 0 o más | 0 |
+| `excludeInternal` | `1` saca los correos del equipo de `items` y `total` | `0` |
 
 ## Respuesta
 
@@ -49,6 +52,7 @@ Todas requieren 32 caracteres o más. `EXPORT_PII_TOKEN` además debe ser distin
 | `residenceCountryCode` | país de residencia en ISO 3166-1 alfa-2 (por ejemplo `UY`) o `null` si no se reconoce | |
 | `residenceCity`, `birthCountry` | ciudad de residencia y país de nacimiento | |
 | `emailHash` | HMAC-SHA256 en hexadecimal del correo en minúsculas y sin espacios | |
+| `internal` | `true` si el correo es del equipo | |
 | `utm.source`, `utm.medium`, `utm.campaign`, `utm.term`, `utm.content`, `utm.id` | parámetros de campaña | `utm_*` |
 | `fbclid` | identificador de clic de Meta | `fbclid` |
 | `hasFbclid` | `true` si la persona llegó desde un clic en un anuncio de Meta | |

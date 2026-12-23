@@ -8,12 +8,35 @@ export const EXPORT_VALUE_KEYS = [
   'paisResidencia', 'ciudadResidencia', 'paisNacimiento', 'email', 'nombre1', 'nombre2', 'apellido1', 'apellido2',
 ] as const;
 
+/** Correos del equipo: dominios exactos y direcciones sueltas, en minúsculas. */
+export interface InternalContacts {
+  domains: string[];
+  emails: string[];
+}
+
+/** Lee las listas separadas por comas; sin `domains` configurado vale `flacso.edu.uy`. */
+export function internalContacts(domains: string | undefined, emails: string | undefined): InternalContacts {
+  const items = (list: string) => list.split(',').map((item) => item.trim().toLowerCase().replace(/^@/, '')).filter(Boolean);
+  return {
+    // Un dominio con comodines de LIKE excluiría de más: se ignora.
+    domains: items(domains?.trim() || 'flacso.edu.uy').filter((domain) => /^[a-z0-9.-]+$/.test(domain)),
+    emails: items(emails ?? ''),
+  };
+}
+
+export function isInternalEmail(email: string, internal: InternalContacts): boolean {
+  const at = email.lastIndexOf('@');
+  return at >= 0 && (internal.domains.includes(email.slice(at + 1)) || internal.emails.includes(email));
+}
+
 export interface PreinscriptionExportFilter {
   /** Instante inicial incluido. */
   from?: Date;
   /** Instante final excluido. */
   before?: Date;
   targetIds?: string[];
+  /** Si viene, las preinscripciones de estos correos no se listan ni se cuentan. */
+  excludeInternal?: InternalContacts;
   limit: number;
   offset: number;
 }
@@ -53,6 +76,7 @@ export function toExportItem(
   target: AcademicTarget | undefined,
   hashKey: string,
   includePersonalData: boolean,
+  internal: InternalContacts = internalContacts(undefined, undefined),
 ) {
   const email = row.values.email?.trim().toLowerCase();
   const offer = row.tracking ?? (target ? campaignOfferOf(target) : null);
@@ -72,6 +96,7 @@ export function toExportItem(
     residenceCity: withoutEmail(row.values.ciudadResidencia),
     birthCountry: withoutEmail(row.values.paisNacimiento),
     emailHash: email ? crypto.createHmac('sha256', hashKey).update(email).digest('hex') : null,
+    internal: email ? isInternalEmail(email, internal) : false,
     utm: {
       source: withoutEmail(row.utm.source),
       medium: withoutEmail(row.utm.medium),
