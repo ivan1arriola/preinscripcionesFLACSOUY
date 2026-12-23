@@ -407,5 +407,12 @@ integrationDescribe('PostgresSubmissionRepository (Integration with PostgreSQL)'
     expect((await repository.listForExport({ ...page, before: day.from })).total).toBe(0);
     expect((await repository.listForExport({ ...page, from: day.before, before: new Date('2001-03-12T03:00:00Z') })).total).toBe(0);
     expect(await repository.listForExport({ ...page, targetIds: [] })).toEqual({ rows: [], total: 0 });
+
+    // Sin los correos del equipo; las preinscripciones sin correo se conservan.
+    const without = async (domains: string[], emails: string[]) =>
+      (await repository.listForExport({ ...page, excludeInternal: { domains, emails } })).rows.map((r) => r.submissionId);
+    expect(await without(['example.test'], [])).toEqual([second.id]);
+    expect(await without([], ['ana@example.test'])).toEqual([second.id]);
+    expect(await without(['flacso.edu.uy'], [])).toHaveLength(2);
   });
 });

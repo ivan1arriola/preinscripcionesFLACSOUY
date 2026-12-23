@@ -40,6 +40,9 @@ services:
       EXPORT_HASH_KEY: ${EXPORT_HASH_KEY:-}
       # Habilita nombre, apellido y correo en la exportación; 32+ caracteres y distinto de EXPORT_API_TOKEN.
       EXPORT_PII_TOKEN: ${EXPORT_PII_TOKEN:-}
+      # Correos del equipo, separados por comas; sin dominios vale flacso.edu.uy.
+      EXPORT_INTERNAL_DOMAINS: ${EXPORT_INTERNAL_DOMAINS:-}
+      EXPORT_INTERNAL_EMAILS: ${EXPORT_INTERNAL_EMAILS:-}
       GOOGLE_OIDC_CLIENT_ID: ${GOOGLE_OIDC_CLIENT_ID:-}
       GOOGLE_OIDC_CLIENT_SECRET: ${GOOGLE_OIDC_CLIENT_SECRET:-}
       GOOGLE_OIDC_REDIRECT_URI: ${GOOGLE_OIDC_REDIRECT_URI:-}

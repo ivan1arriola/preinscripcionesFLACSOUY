@@ -102,6 +102,20 @@ export class PostgresSubmissionRepository implements SubmissionRepository {
     if (filter.from) base = base.where(sql<boolean>`s.submitted_at >= ${filter.from}::timestamptz`);
     if (filter.before) base = base.where(sql<boolean>`s.submitted_at < ${filter.before}::timestamptz`);
     if (filter.targetIds) base = base.where('s.target_id', 'in', filter.targetIds);
+    if (filter.excludeInternal) {
+      const { domains, emails } = filter.excludeInternal;
+      const email = sql`lower(btrim(v.value))`;
+      const matches = [
+        ...domains.map((domain) => sql<boolean>`${email} like ${`%@${domain}`}`),
+        ...emails.map((address) => sql<boolean>`${email} = ${address}`),
+      ];
+      if (matches.length > 0) {
+        base = base.where(sql<boolean>`not exists (
+          select 1 from submission_values v
+          where v.submission_id = s.id and v.input_key = 'email' and (${sql.join(matches, sql` or `)})
+        )`);
+      }
+    }
 
     const { total } = await base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
     const page = await base

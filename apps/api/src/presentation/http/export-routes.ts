@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { AcademicCatalog } from '../../ports/academic-catalog.js';
 import type { SubmissionRepository } from '../../ports/submission-repository.js';
 import { montevideoDayStart, nextMontevideoMidnight } from '../../domain/campaign-tracking.js';
-import { offerWpIdOf, toExportItem } from '../../domain/preinscription-export.js';
+import { internalContacts, offerWpIdOf, toExportItem } from '../../domain/preinscription-export.js';
 
 const MIN_SECRET_LENGTH = 32;
 
@@ -15,6 +15,7 @@ const querySchema = z.object({
   offerWpId: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
+  excludeInternal: z.enum(['0', '1']).default('0'),
 });
 
 function tokenMatches(authorization: string | undefined, expected: string): boolean {
@@ -48,7 +49,8 @@ export function createExportRoutes(catalog: AcademicCatalog, repository: Submiss
       res.status(400).json({ error: { code: 'INVALID_QUERY', message: 'Parámetros de consulta inválidos.' } });
       return;
     }
-    const { from, to, offerWpId, limit, offset } = query.data;
+    const { from, to, offerWpId, limit, offset, excludeInternal } = query.data;
+    const internal = internalContacts(process.env.EXPORT_INTERNAL_DOMAINS, process.env.EXPORT_INTERNAL_EMAILS);
 
     // El id del destino es un hash de la cohorte: la oferta de WordPress sólo se conoce por el catálogo vigente.
     // shortcut: un destino que WordPress ya no publica queda sin offerWpId; si hace falta el histórico, guardarlo en `targets`.
@@ -57,6 +59,7 @@ export function createExportRoutes(catalog: AcademicCatalog, repository: Submiss
       from: from ? montevideoDayStart(from) : undefined,
       before: to ? nextMontevideoMidnight(montevideoDayStart(to)) : undefined,
       targetIds: offerWpId ? [...targets.values()].filter((t) => offerWpIdOf(t) === offerWpId).map((t) => t.id) : undefined,
+      excludeInternal: excludeInternal === '1' ? internal : undefined,
       limit,
       offset,
     });
@@ -67,7 +70,7 @@ export function createExportRoutes(catalog: AcademicCatalog, repository: Submiss
 
     res.json({
       ok: true,
-      items: rows.map((row) => toExportItem(row, targets.get(row.targetId), hashKey, personalData)),
+      items: rows.map((row) => toExportItem(row, targets.get(row.targetId), hashKey, personalData, internal)),
       total,
       limit,
       offset,
